@@ -2112,8 +2112,8 @@ impl ProfileManager {
     app_handle: tauri::AppHandle,
     profile: &BrowserProfile,
   ) -> Result<bool, Box<dyn std::error::Error + Send + Sync>> {
-    // Handle Wayfern profiles using WayfernManager-based status checking
-    if profile.browser == "wayfern" {
+    // Chromium profiles (Wayfern, Fury) are tracked by the WayfernManager
+    if profile.drives_over_cdp() {
       return self.check_wayfern_status(&app_handle, profile).await;
     }
 

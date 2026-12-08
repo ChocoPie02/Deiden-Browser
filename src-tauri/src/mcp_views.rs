@@ -208,10 +208,10 @@ fn matches(profile: &BrowserProfile, names: &Names, query: &ProfileQuery) -> boo
 /// The `list_profiles` answer. Only Wayfern profiles can be driven over MCP;
 /// the others are counted, so an agent knows they exist.
 pub fn list_profiles(profiles: &[BrowserProfile], names: &Names, query: &ProfileQuery) -> Value {
-  let hidden = profiles.iter().filter(|p| p.browser != "wayfern").count();
+  let hidden = profiles.iter().filter(|p| !p.drives_over_cdp()).count();
   let mut found: Vec<&BrowserProfile> = profiles
     .iter()
-    .filter(|p| p.browser == "wayfern" && matches(p, names, query))
+    .filter(|p| p.drives_over_cdp() && matches(p, names, query))
     .collect();
   found.sort_by(|a, b| {
     a.name

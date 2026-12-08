@@ -2990,7 +2990,12 @@
     "agentHookBusy": "Too many webhook calls wait for this routine.",
     "agentRoutineDisabled": "The routine is off.",
     "agentActionCap": "The daily action cap was reached.",
-    "furyCoreChecksumMismatch": "The downloaded Fury core ({{asset}}) does not match the pinned checksum, so it was not installed."
+    "furyCoreChecksumMismatch": "The downloaded Fury core ({{asset}}) does not match the pinned checksum, so it was not installed.",
+    "furyCoreNotInstalled": "The Fury core is not installed yet.",
+    "furyPersonaMissing": "This profile has no Fury persona.",
+    "furyPersonaInvalid": "This profile's Fury persona is inconsistent: {{problems}}",
+    "furyCoreConfigInvalid": "Fury could not build a fingerprint config it would accept: {{problems}}",
+    "furyLaunchFailed": "Fury could not start: {{detail}}"
   },
   "rail": {
     "profiles": "Profiles",

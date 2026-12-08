@@ -283,6 +283,9 @@ impl Downloader {
 
         Ok(download_url)
       }
+      // The pinned core is installed with its checksum checked (6.4c); until
+      // then it is placed in binaries/fury/<version>/ by hand.
+      BrowserType::Fury => Err(crate::fury::install::not_installed().into()),
       BrowserType::Camoufox => {
         // Camoufox releases live on GitHub; the API returns a flat list of
         // assets per tag. Fetch the latest, pick the asset matching host

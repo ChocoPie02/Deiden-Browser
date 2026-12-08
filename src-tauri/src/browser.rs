@@ -23,6 +23,9 @@ pub enum BrowserType {
   /// gate (`WAYFERN_CROSS_OS_REQUIRES_PLAN`) refuses without a signed token.
   /// Open-source (MPL-2.0), no plan gate. See `src/camoufox.rs`.
   Camoufox,
+  /// Fury core: Chromium with its fingerprint set from a persona and a
+  /// per-profile seed (`src/fury/`). Replaces Wayfern and Camoufox.
+  Fury,
 }
 
 impl BrowserType {
@@ -30,6 +33,7 @@ impl BrowserType {
     match self {
       BrowserType::Wayfern => "wayfern",
       BrowserType::Camoufox => "camoufox",
+      BrowserType::Fury => "fury",
     }
   }
 
@@ -39,6 +43,7 @@ impl BrowserType {
     match self {
       BrowserType::Wayfern => "Wayfern",
       BrowserType::Camoufox => "Camoufox",
+      BrowserType::Fury => "Fury",
     }
   }
 
@@ -46,6 +51,7 @@ impl BrowserType {
     match s {
       "wayfern" => Ok(BrowserType::Wayfern),
       "camoufox" => Ok(BrowserType::Camoufox),
+      "fury" => Ok(BrowserType::Fury),
       _ => Err(format!("Unknown browser type: {s}")),
     }
   }
@@ -344,6 +350,32 @@ impl Browser for CamoufoxBrowser {
   }
 }
 
+pub struct FuryBrowser;
+
+impl Browser for FuryBrowser {
+  fn get_executable_path(&self, install_dir: &Path) -> Result<PathBuf, Box<dyn std::error::Error>> {
+    crate::fury::install::executable_in(install_dir)
+      .ok_or_else(|| crate::fury::install::not_installed().into())
+  }
+
+  fn is_version_downloaded(&self, version: &str, binaries_dir: &Path) -> bool {
+    crate::fury::install::executable_in(&binaries_dir.join("fury").join(version)).is_some()
+  }
+
+  fn prepare_executable(&self, executable_path: &Path) -> Result<(), Box<dyn std::error::Error>> {
+    #[cfg(unix)]
+    {
+      use std::os::unix::fs::PermissionsExt;
+      let mut permissions = std::fs::metadata(executable_path)?.permissions();
+      permissions.set_mode(permissions.mode() | 0o755);
+      std::fs::set_permissions(executable_path, permissions)?;
+    }
+    #[cfg(not(unix))]
+    let _ = executable_path;
+    Ok(())
+  }
+}
+
 pub struct BrowserFactory;
 
 impl BrowserFactory {
@@ -359,6 +391,7 @@ impl BrowserFactory {
     match browser_type {
       BrowserType::Wayfern => Box::new(WayfernBrowser::new()),
       BrowserType::Camoufox => Box::new(CamoufoxBrowser::new()),
+      BrowserType::Fury => Box::new(FuryBrowser),
     }
   }
 }

@@ -2990,7 +2990,12 @@
     "agentHookBusy": "Zu viele Webhook-Aufrufe warten auf diese Routine.",
     "agentRoutineDisabled": "Die Routine ist aus.",
     "agentActionCap": "Das tägliche Aktionslimit ist erreicht.",
-    "furyCoreChecksumMismatch": "Der heruntergeladene Fury-Kern ({{asset}}) stimmt nicht mit der festgelegten Prüfsumme überein und wurde nicht installiert."
+    "furyCoreChecksumMismatch": "Der heruntergeladene Fury-Kern ({{asset}}) stimmt nicht mit der festgelegten Prüfsumme überein und wurde nicht installiert.",
+    "furyCoreNotInstalled": "Der Fury-Kern ist noch nicht installiert.",
+    "furyPersonaMissing": "Dieses Profil hat keine Fury-Persona.",
+    "furyPersonaInvalid": "Die Fury-Persona dieses Profils ist widersprüchlich: {{problems}}",
+    "furyCoreConfigInvalid": "Fury konnte keine gültige Fingerprint-Konfiguration erstellen: {{problems}}",
+    "furyLaunchFailed": "Fury konnte nicht starten: {{detail}}"
   },
   "rail": {
     "profiles": "Profile",
