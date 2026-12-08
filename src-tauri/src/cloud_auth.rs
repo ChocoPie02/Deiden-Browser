@@ -190,7 +190,9 @@ pub struct Entitlements {
 
 /// Local fallback mirror of the backend plan -> capability matrix, used only when
 /// the server hasn't sent an entitlements object (older cached state / backend).
-/// Deiden fork: ignores inputs and returns a fully-unlocked set.
+/// Deiden fork: ignores inputs and returns a fully-unlocked set. Only the
+/// tests call it now, so it is compiled only for them.
+#[cfg(test)]
 fn derive_entitlements(
   _plan: &str,
   _plan_period: Option<&str>,

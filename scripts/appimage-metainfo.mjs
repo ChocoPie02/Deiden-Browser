@@ -1,7 +1,7 @@
 // The AppStream metainfo the AppImage carries, made from the shared one
 // before Tauri bundles (`beforeBundleCommand`). AppImage tools look for
 // `usr/share/metainfo/*.appdata.xml`, and the AppImage's desktop entry is
-// `Donut.desktop`, not the Flatpak's `com.deiden.browser.DeidenBrowser.desktop`.
+// `Deiden.desktop`, not the Flatpak's `com.deiden.browser.DeidenBrowser.desktop`.
 // The URL types AppStream 0.15 does not know (Ubuntu 22.04, the oldest
 // system the AppImage runs on) are left out, so the file validates there.
 // The version being bundled becomes the newest release, as
