@@ -207,7 +207,7 @@ pub fn get_executable_path(install_dir: &Path) -> Result<PathBuf, String> {
     bin.push("Contents");
     bin.push("MacOS");
     bin.push("camoufox");
-    return Ok(bin);
+    Ok(bin)
   }
   #[cfg(target_os = "linux")]
   {
@@ -215,7 +215,7 @@ pub fn get_executable_path(install_dir: &Path) -> Result<PathBuf, String> {
     if bin.exists() {
       return Ok(bin);
     }
-    return Err(format!("camoufox not found in {}", install_dir.display()));
+    Err(format!("camoufox not found in {}", install_dir.display()))
   }
   #[cfg(target_os = "windows")]
   {
@@ -223,10 +223,10 @@ pub fn get_executable_path(install_dir: &Path) -> Result<PathBuf, String> {
     if bin.exists() {
       return Ok(bin);
     }
-    return Err(format!(
+    Err(format!(
       "camoufox.exe not found in {}",
       install_dir.display()
-    ));
+    ))
   }
   #[cfg(not(any(target_os = "macos", target_os = "linux", target_os = "windows")))]
   {
