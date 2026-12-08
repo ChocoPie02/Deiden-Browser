@@ -418,7 +418,7 @@ impl BrowserRunner {
     url: Option<String>,
     remote_debugging_port: Option<u16>,
     headless: bool,
-    kind: crate::wayfern_manager::LaunchKind,
+    kind: crate::chromium_common::LaunchKind,
     gate: &crate::launch_gate::FingerprintGate,
   ) -> Result<BrowserProfile, Box<dyn std::error::Error + Send + Sync>> {
     // Handle Wayfern profiles using WayfernManager
@@ -965,7 +965,7 @@ impl BrowserRunner {
       if headless {
         launched.push_str(" headless=true");
       }
-      if kind == crate::wayfern_manager::LaunchKind::Automation {
+      if kind == crate::chromium_common::LaunchKind::Automation {
         launched.push_str(" kind=automation");
       }
       if fingerprint_generated {
@@ -1085,7 +1085,7 @@ impl BrowserRunner {
         url,
         remote_debugging_port,
         headless,
-        crate::wayfern_manager::LaunchKind::Automation,
+        crate::chromium_common::LaunchKind::Automation,
         gate,
       )
       .await
@@ -1163,7 +1163,7 @@ impl BrowserRunner {
           url,
           None,
           false,
-          crate::wayfern_manager::LaunchKind::Interactive,
+          crate::chromium_common::LaunchKind::Interactive,
           gate,
         )
         .await

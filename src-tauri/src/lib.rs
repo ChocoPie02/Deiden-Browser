@@ -180,6 +180,7 @@ pub mod bypass_rules;
 mod camoufox;
 mod cdp_target;
 mod checksum;
+mod chromium_common;
 mod default_browser;
 mod diagnostics;
 mod dialer;
