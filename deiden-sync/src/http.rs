@@ -227,6 +227,8 @@ fn route_path(path: &str) -> String {
   trimmed.to_ascii_lowercase()
 }
 
+const ROOT_BODY: &str = "Deiden Sync Service";
+
 async fn route(state: &Arc<AppState>, parts: &Parts, body: Body) -> Response<ResBody> {
   let method = if parts.method == Method::HEAD {
     Method::GET
@@ -237,8 +239,8 @@ async fn route(state: &Arc<AppState>, parts: &Parts, body: Body) -> Response<Res
   match (&method, path.as_str()) {
     (&Method::GET, "/") => Response::builder()
       .header(header::CONTENT_TYPE, "text/html; charset=utf-8")
-      .header(header::CONTENT_LENGTH, "18")
-      .body(full("Deiden Sync Service"))
+      .header(header::CONTENT_LENGTH, ROOT_BODY.len())
+      .body(full(ROOT_BODY))
       .expect("static response parts are valid"),
     (&Method::GET, "/health") => json_response(200, &json!({ "status": "ok" })),
     (&Method::GET, "/readyz") => readiness(state).await,
