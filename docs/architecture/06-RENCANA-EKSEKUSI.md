@@ -30,7 +30,7 @@ Status: **Terkonfirmasi** = sudah dicek di kode atau sumber resmi. **Dugaan kuat
 | B12 | **Syncthing di 2 device.** Kalau `.git`, `src-tauri/target/`, dan `node_modules/` ikut disinkron, `.git` bisa korup bila kedua device commit bersamaan, dan sync bisa sangat berat. | Risiko | Info dari user | Fase 0.2 |
 | B13 | **Teks yang diketik bisa bocor.** Handler MCP `type_text` / `run_actions` mungkin menyertakan teks yang diketik di hasil atau log. Ini harus dicek sebelum secret dialirkan lewat tools itu. | Dugaan | Hasil `run_actions` memuat teks hasil setiap step | Fase 3.3 |
 | B14 | **AGENTS.md masih milik upstream.** Isinya menyapa maintainer upstream dan memuat aturan PR upstream (melarang trailer AI, aturan git ketat). Perlu disesuaikan untuk fork ini. | Terkonfirmasi | AGENTS.md | Fase 0.4 |
-| B15–B23 | **Engine Fury:** Linux bukan target, proyek muda, 31 CDP `Wayfern.*` tanpa padanan, CDP mati secara default, tanpa persona mobile/Firefox, build Windows unsigned, skema persona belum terdokumentasi, migrasi profil lama. Rincian di [07-ENGINE-FURY](07-ENGINE-FURY.md) §4 | Terkonfirmasi, K1–K3 **Terbuka** | README Fury, grep repo | Fase 6 |
+| B15–B23 | **Engine Fury:** Linux bukan target, proyek muda, 31 CDP `Wayfern.*` tanpa padanan, CDP mati secara default, tanpa persona mobile/Firefox, build Windows unsigned, skema persona belum terdokumentasi, migrasi profil lama. Rincian di [07-ENGINE-FURY](07-ENGINE-FURY.md) §4 | Terkonfirmasi. K1–K3 **diputuskan** 2026-12-08 (07 §5) | README Fury, grep repo | Fase 6 |
 
 ---
 
@@ -188,7 +188,7 @@ Rencana lengkap, tabel perubahan, register B15–B23, dan keputusan K1–K3 ada 
 - **6.6** Harness QA: `fingerprintjs` v5 lokal + detect-suite Fury di `e2e:browser` (`visitorId` stabil per profil, berbeda antar profil, cocok dengan persona dan proxy)
 - **6.7** UI pemilih persona + i18n; profil baru selalu Fury
 - **6.8** Migrasi profil lama, lalu hapus kode Wayfern (terms, token, downloader) dan Camoufox (K2)
-- **6.9** Linux sesuai K1
+- **6.9** Linux sesuai K1 (tidak didukung dulu sampai Windows stabil)
 
 Persona mobile (B4) dipindah ke fase terpisah memakai device Android asli.
 

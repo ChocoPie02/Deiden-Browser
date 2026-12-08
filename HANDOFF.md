@@ -216,6 +216,11 @@ cd deiden-sync && cargo test --lib
 - Belum diverifikasi kompilasi: laptop ini tidak punya Rust toolchain dan `node_modules`. Jalankan `cd deiden-sync && cargo check --locked && cargo test --lib --locked` dan `pnpm exec tsc --noEmit` di mesin yang punya toolchain.
 ---
 
+### Sesi 9 (2026-12-08: keputusan K1–K3 + spike Fury 6.0)
+- K1–K3 diputuskan user: Linux ditunda sampai Fury di Windows stabil; Wayfern/Camoufox dihapus setelah paritas fitur inti; agent tasks dibekukan lalu dibangun ulang di atas CDP.
+- Spike 6.0 bagian riset kode selesai (`docs/architecture/07-ENGINE-FURY.md` §8.1): Fury kini Chromium 158, config core lewat handle warisan (`--fury-fp-file-handle`), CDP cukup `--remote-debugging-port`, skema persona terbaca, persona Android sudah ada di Fury.
+- Uji di Windows (§8.2) belum dijalankan.
+
 ## 6. Open items / TODO lanjutan
 
 Rencana rinci ada di [`docs/architecture/06-RENCANA-EKSEKUSI.md`](docs/architecture/06-RENCANA-EKSEKUSI.md) (DRAFT, menunggu approval user sebelum implementasi). Ringkasnya, dalam urutan prioritas:
