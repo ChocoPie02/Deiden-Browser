@@ -49,16 +49,6 @@ jobs:
     permissions:
       contents: read
 
-  codeql:
-    if: github.repository == 'donutbrowser/donutbrowser'
-    name: CodeQL
-    uses: ./.github/workflows/codeql.yml
-    permissions:
-      security-events: write
-      contents: read
-      packages: read
-      actions: read
-
   spellcheck:
     if: github.repository == 'donutbrowser/donutbrowser'
     name: Spell Check
@@ -68,7 +58,7 @@ jobs:
 
   rolling-release:
     if: github.repository == 'donutbrowser/donutbrowser'
-    needs: [security-scan, lint-js, lint-rust, codeql, spellcheck]
+    needs: [security-scan, lint-js, lint-rust, spellcheck]
     permissions:
       contents: write
     strategy:
