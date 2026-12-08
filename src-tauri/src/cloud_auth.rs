@@ -2374,83 +2374,38 @@ mod tests {
   }
 
   #[test]
-  fn the_agent_flag_is_off_unless_the_server_sends_it() {
+  fn a_backend_flag_it_does_not_send_stays_off() {
     let older: Entitlements = serde_json::from_str(r#"{"active":true,"browserAutomation":true}"#)
       .expect("an older backend omits agent");
     assert!(!older.agent);
+    assert!(
+      !older.scheduled_automation,
+      "a backend that does not send the key does not open the feature"
+    );
     let granted: Entitlements =
       serde_json::from_str(r#"{"active":false,"agent":true}"#).expect("a free account with agent");
     assert!(granted.agent);
+  }
+
+  /// Deiden fork: the local fallback ignores the plan and unlocks everything,
+  /// whatever plan, period or status the cached account carries.
+  #[test]
+  fn the_local_fallback_unlocks_every_plan() {
+    let unlocked = serde_json::to_value(unlocked_entitlements()).unwrap();
     for plan in ["free", "solo", "pro", "team", "enterprise", "mystery"] {
-      assert!(
-        !derive_entitlements(plan, Some("monthly"), "active", 20).agent,
-        "{plan} must not imply agent"
-      );
+      for status in ["active", "canceled"] {
+        let derived = derive_entitlements(plan, Some("monthly"), status, 20);
+        assert_eq!(
+          serde_json::to_value(derived).unwrap(),
+          unlocked,
+          "{plan} {status}"
+        );
+      }
     }
-  }
-
-  fn active_solo() -> Entitlements {
-    derive_entitlements("solo", Some("monthly"), "active", 20)
-  }
-
-  #[test]
-  fn solo_is_active_without_browser_automation() {
-    let solo = active_solo();
-    assert!(solo.active, "solo is a paid, active plan");
-    assert!(solo.cloud_backup, "solo buys cloud profile backups");
-    assert!(solo.cookie_bot, "solo buys the nightly cookie bot");
-    assert!(
-      !solo.browser_automation,
-      "solo is sold without browser automation"
+    assert_eq!(
+      serde_json::to_value(derive_entitlements("free", None, "active", 3)).unwrap(),
+      unlocked
     );
-    assert!(
-      !solo.cross_os_fingerprints,
-      "solo is sold without fingerprint editing"
-    );
-  }
-
-  #[test]
-  fn scheduled_automation_is_paid_only_and_not_guessed_for_an_unknown_plan() {
-    for plan in ["solo", "pro", "team", "enterprise"] {
-      assert!(
-        derive_entitlements(plan, Some("monthly"), "active", 20).scheduled_automation,
-        "{plan}"
-      );
-    }
-    assert!(!derive_entitlements("free", None, "active", 3).scheduled_automation);
-    assert!(!derive_entitlements("pro", Some("monthly"), "canceled", 20).scheduled_automation);
-    assert!(!derive_entitlements("mystery", Some("monthly"), "active", 20).scheduled_automation);
-    let older_backend: Entitlements =
-      serde_json::from_str(r#"{"active":true,"browserAutomation":true}"#).unwrap();
-    assert!(
-      !older_backend.scheduled_automation,
-      "a backend that does not send the key does not open the feature"
-    );
-  }
-
-  #[test]
-  fn remote_control_is_granted_to_every_sold_plan_but_not_an_unknown_one() {
-    for plan in ["solo", "pro", "team", "enterprise"] {
-      let derived = derive_entitlements(plan, Some("monthly"), "active", 50);
-      assert!(derived.remote_control, "{plan} should get remote control");
-    }
-    assert!(
-      !active_solo().browser_automation,
-      "solo gets MCP without browser automation"
-    );
-    assert!(!derive_entitlements("some-comped-plan", Some("monthly"), "active", 50).remote_control);
-    assert!(!derive_entitlements("pro", Some("monthly"), "canceled", 50).remote_control);
-  }
-
-  #[test]
-  fn wayfern_token_is_gated_on_automation_not_on_being_paid() {
-    // The regression this guards: gating the mint on `active` asked for a token
-    // on behalf of a Solo account, which the backend answers with a 403.
-    let solo = active_solo();
-    assert!(!(solo.active && solo.browser_automation));
-
-    let pro = derive_entitlements("pro", Some("monthly"), "active", 50);
-    assert!(pro.active && pro.browser_automation);
   }
 
   #[test]

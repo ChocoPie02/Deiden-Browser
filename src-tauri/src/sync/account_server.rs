@@ -469,7 +469,7 @@ mod tests {
   fn donut_clouds_address_is_never_a_token_server() {
     for stored in [
       "https://sync.deiden.example",
-      "https://Sync.DeidenBrowser.com/",
+      "https://Sync.Deiden.Example/",
       "http://sync.deiden.example:80",
     ] {
       let legacy = settings(None, Some(stored), Some(SyncSourceKind::SelfHosted));
