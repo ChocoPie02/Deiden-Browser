@@ -735,6 +735,7 @@ mod tests {
 
   fn create_test_profile(name: &str, browser: &str, version: &str) -> BrowserProfile {
     BrowserProfile {
+      fury_config: None,
       id: uuid::Uuid::new_v4(),
       name: name.to_string(),
       browser: browser.to_string(),

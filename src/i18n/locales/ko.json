@@ -2989,7 +2989,8 @@
     "agentHookNotFound": "이 루틴에는 웹훅이 없습니다.",
     "agentHookBusy": "이 루틴을 기다리는 웹훅 호출이 너무 많습니다.",
     "agentRoutineDisabled": "루틴이 꺼져 있습니다.",
-    "agentActionCap": "하루 작업 한도에 도달했습니다."
+    "agentActionCap": "하루 작업 한도에 도달했습니다.",
+    "furyCoreChecksumMismatch": "다운로드한 Fury 코어({{asset}})가 고정된 체크섬과 일치하지 않아 설치하지 않았습니다."
   },
   "rail": {
     "profiles": "프로필",

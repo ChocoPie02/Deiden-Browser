@@ -2989,7 +2989,8 @@
     "agentHookNotFound": "このルーティンには Webhook がありません。",
     "agentHookBusy": "このルーティンを待つ Webhook 呼び出しが多すぎます。",
     "agentRoutineDisabled": "ルーティンはオフです。",
-    "agentActionCap": "1日のアクション上限に達しました。"
+    "agentActionCap": "1日のアクション上限に達しました。",
+    "furyCoreChecksumMismatch": "ダウンロードした Fury コア ({{asset}}) が固定されたチェックサムと一致しないため、インストールしませんでした。"
   },
   "rail": {
     "profiles": "プロファイル",

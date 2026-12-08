@@ -1073,6 +1073,7 @@ impl ProfileImporter {
 
       if config.fingerprint.is_none() && config.identity_id.is_none() {
         let temp_profile = BrowserProfile {
+          fury_config: None,
           id: profile_id,
           name: new_profile_name.to_string(),
           browser: mapped.to_string(),
@@ -1153,6 +1154,7 @@ impl ProfileImporter {
     };
 
     let profile = BrowserProfile {
+      fury_config: None,
       id: profile_id,
       name: new_profile_name.to_string(),
       browser: mapped.to_string(),

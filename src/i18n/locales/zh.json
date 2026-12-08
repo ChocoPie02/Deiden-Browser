@@ -2989,7 +2989,8 @@
     "agentHookNotFound": "此例程没有 Webhook。",
     "agentHookBusy": "等待此例程的 Webhook 调用过多。",
     "agentRoutineDisabled": "例程已关闭。",
-    "agentActionCap": "已达到每日操作上限。"
+    "agentActionCap": "已达到每日操作上限。",
+    "furyCoreChecksumMismatch": "下载的 Fury 内核（{{asset}}）与固定的校验和不一致，因此未安装。"
   },
   "rail": {
     "profiles": "配置文件",

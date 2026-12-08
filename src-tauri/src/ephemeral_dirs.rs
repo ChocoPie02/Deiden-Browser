@@ -773,6 +773,7 @@ mod tests {
 
   fn make_test_profile(id: uuid::Uuid, ephemeral: bool) -> BrowserProfile {
     BrowserProfile {
+      fury_config: None,
       id,
       name: "test".to_string(),
       browser: "wayfern".to_string(),

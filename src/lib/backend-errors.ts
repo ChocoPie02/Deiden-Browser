@@ -71,6 +71,7 @@ export type BackendErrorCode =
   | "SYNC_SERVER_NO_ACCOUNTS"
   | "SYNC_SERVER_ADDRESS_MISMATCH"
   | "REMOTE_NEEDS_DEIDEN_SYNC"
+  | "FURY_CORE_CHECKSUM_MISMATCH"
   | "PROXY_NOT_FOUND"
   | "GROUP_NOT_FOUND"
   | "GROUP_ALREADY_EXISTS"
@@ -665,6 +666,10 @@ export function translateBackendError(t: TFunction, err: unknown): string {
       });
     case "REMOTE_NEEDS_DEIDEN_SYNC":
       return t("backendErrors.remoteNeedsDeidenSync");
+    case "FURY_CORE_CHECKSUM_MISMATCH":
+      return t("backendErrors.furyCoreChecksumMismatch", {
+        asset: parsed.params?.asset ?? "",
+      });
     case "PROXY_NOT_FOUND":
       return t("backendErrors.proxyNotFound");
     case "GROUP_NOT_FOUND":

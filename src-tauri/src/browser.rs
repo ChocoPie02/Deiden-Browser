@@ -685,6 +685,7 @@ mod tests {
     use crate::profile::BrowserProfile;
     let profiles_dir = std::path::PathBuf::from("/fake/profiles");
     let profile = BrowserProfile {
+      fury_config: None,
       id: uuid::Uuid::parse_str("12345678-1234-1234-1234-123456789abc").unwrap(),
       name: "test".to_string(),
       browser: "wayfern".to_string(),

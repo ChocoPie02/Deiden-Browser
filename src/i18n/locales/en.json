@@ -2989,7 +2989,8 @@
     "agentHookNotFound": "This routine has no webhook.",
     "agentHookBusy": "Too many webhook calls wait for this routine.",
     "agentRoutineDisabled": "The routine is off.",
-    "agentActionCap": "The daily action cap was reached."
+    "agentActionCap": "The daily action cap was reached.",
+    "furyCoreChecksumMismatch": "The downloaded Fury core ({{asset}}) does not match the pinned checksum, so it was not installed."
   },
   "rail": {
     "profiles": "Profiles",

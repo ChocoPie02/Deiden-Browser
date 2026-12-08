@@ -2989,7 +2989,8 @@
     "agentHookNotFound": "Diese Routine hat keinen Webhook.",
     "agentHookBusy": "Zu viele Webhook-Aufrufe warten auf diese Routine.",
     "agentRoutineDisabled": "Die Routine ist aus.",
-    "agentActionCap": "Das tägliche Aktionslimit ist erreicht."
+    "agentActionCap": "Das tägliche Aktionslimit ist erreicht.",
+    "furyCoreChecksumMismatch": "Der heruntergeladene Fury-Kern ({{asset}}) stimmt nicht mit der festgelegten Prüfsumme überein und wurde nicht installiert."
   },
   "rail": {
     "profiles": "Profile",
