@@ -234,11 +234,13 @@ mod tests {
     );
   }
 
-  async fn fake_endpoint(headers: HeaderMap, body: String) -> axum::response::Response {
+  async fn fake_endpoint(
+    headers: HeaderMap,
+    axum::Json(message): axum::Json<Value>,
+  ) -> axum::response::Response {
     if headers.get("authorization").and_then(|v| v.to_str().ok()) != Some("Bearer good") {
       return StatusCode::UNAUTHORIZED.into_response();
     }
-    let message: Value = serde_json::from_str(&body).unwrap();
     let session = headers
       .get("mcp-session-id")
       .and_then(|v| v.to_str().ok())
