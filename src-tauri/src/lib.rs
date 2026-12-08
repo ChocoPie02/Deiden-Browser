@@ -4221,6 +4221,11 @@ mod tests {
       "delete_extension_group",
       "delete_vpn_config",
       "delete_profile_template",
+      // Profile secrets for scripts; their page comes with the script editor
+      // (Fase 7). The entities suite drives them meanwhile.
+      "list_profile_secrets",
+      "set_profile_secret",
+      "delete_profile_secret",
     ];
 
     // Extract command names from the generate_handler! macro in this file
