@@ -8,6 +8,8 @@
 //! - `validator`: structural checks that need no browser
 //! - `driver`: the engine-agnostic `AutomationDriver` trait
 //! - `executor`: walks a graph against a driver and records a `RunTrace`
+//! - `template`: `{{profile|vars|secrets|totp.*}}` tokens
+//! - `redactor`: masks the secrets and codes a run used (B13)
 //!
 //! Nothing outside this module calls into it yet: the Tauri commands, the MCP
 //! `scripts` toolset and the Wayfern driver come in the next phases (see
@@ -17,5 +19,7 @@
 pub mod driver;
 pub mod executor;
 pub mod model;
+pub mod redactor;
 pub mod store;
+pub mod template;
 pub mod validator;
