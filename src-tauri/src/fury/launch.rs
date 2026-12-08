@@ -1,0 +1,459 @@
+//! Turning a profile into a running Fury core.
+//!
+//! Ported from Fury's own launcher (`agent/src/launcher.rs` and the launch path
+//! in `agent/src/ipc.rs`, AGPL, pinned in Cargo.toml): the same switches and
+//! the same core config, so a profile behaves the same whether Fury or Deiden
+//! starts it. What Deiden does differently is only where the pieces come from:
+//! the proxy is Deiden's own local worker, and the exit facts come from
+//! `fingerprint_consistency`.
+
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command, Stdio};
+
+use fury_platform::Carrier;
+use fury_shared::persona::{Persona, ProfileContext};
+use serde_json::Value;
+
+use super::persona::FuryConfig;
+use super::release::{FURY_CHROMIUM_VERSION, FURY_VERSION};
+
+/// What the profile's exit told us. Every field may be missing: a proxy that
+/// does not answer the probe still launches, with the fallbacks Fury uses.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct ExitFacts {
+  pub ip: Option<String>,
+  /// ISO 3166-1 alpha-2.
+  pub country_code: Option<String>,
+  /// IANA zone.
+  pub timezone: Option<String>,
+  pub location: Option<(f64, f64)>,
+}
+
+fn chrome_major() -> u32 {
+  FURY_CHROMIUM_VERSION
+    .split('.')
+    .next()
+    .and_then(|m| m.parse().ok())
+    .expect("FURY_CHROMIUM_VERSION starts with the major")
+}
+
+/// The context the persona is derived against: timezone, languages and
+/// position from the exit, falling back to UTC and en-US exactly as Fury does
+/// when the exit did not answer.
+pub fn profile_context(exit: &ExitFacts) -> ProfileContext {
+  let locale = exit
+    .country_code
+    .as_deref()
+    .and_then(fury_shared::locale::for_country)
+    .unwrap_or(fury_shared::locale::FALLBACK);
+  ProfileContext {
+    timezone: exit.timezone.clone().unwrap_or_else(|| "UTC".to_string()),
+    languages: locale.languages.iter().map(|s| (*s).to_string()).collect(),
+    ui_locale: locale.ui.to_string(),
+    geolocation: exit.location,
+    chrome_major: chrome_major(),
+    chrome_full_version: FURY_CHROMIUM_VERSION.to_string(),
+  }
+}
+
+fn error(code: &str, problems: &[String]) -> String {
+  serde_json::json!({
+    "code": code,
+    "params": { "problems": problems.join(", ") }
+  })
+  .to_string()
+}
+
+/// The config the core reads at startup, or `FURY_PERSONA_INVALID` /
+/// `FURY_CORE_CONFIG_INVALID`. Fails closed: a core started without a config
+/// it understands reports the real machine.
+pub fn core_config(
+  config: &FuryConfig,
+  ctx: &ProfileContext,
+  exit_ip: Option<&str>,
+) -> Result<Value, String> {
+  let problems = super::persona::validate(&config.persona);
+  if !problems.is_empty() {
+    return Err(error("FURY_PERSONA_INVALID", &problems));
+  }
+  let persona: Persona = serde_json::to_value(&config.persona)
+    .and_then(serde_json::from_value)
+    .map_err(|e| error("FURY_PERSONA_INVALID", &[e.to_string()]))?;
+  persona.validate().map_err(|errs| {
+    let problems: Vec<String> = errs.iter().map(|e| e.to_string()).collect();
+    error("FURY_PERSONA_INVALID", &problems)
+  })?;
+  let mut core = persona.derive_core_config(config.seed.max(1), ctx);
+  fury_shared::overrides::MachineOverrides::default().apply_config(&mut core);
+  add_webrtc_exit(&mut core, exit_ip);
+  fury_shared::fingerprint::check_core_config(&core)
+    .map_err(|problems| error("FURY_CORE_CONFIG_INVALID", &problems))?;
+  Ok(core)
+}
+
+/// Patch 0071: the exit address a page's srflx candidate carries, and a fresh
+/// mDNS host name per launch. IPv4 only, as in Fury.
+fn add_webrtc_exit(config: &mut Value, exit_ip: Option<&str>) {
+  let Some(ip) = exit_ip.filter(|ip| ip.parse::<std::net::Ipv4Addr>().is_ok()) else {
+    return;
+  };
+  let Some(webrtc) = config.get_mut("webrtc").and_then(|v| v.as_object_mut()) else {
+    return;
+  };
+  webrtc.insert("publicIp".into(), serde_json::json!(ip));
+  webrtc.insert(
+    "hostName".into(),
+    serde_json::json!(format!("{}.local", uuid::Uuid::new_v4())),
+  );
+}
+
+/// Everything about one launch except the config itself.
+#[derive(Debug, Clone)]
+pub struct LaunchSpec {
+  pub user_data_dir: PathBuf,
+  /// The local deiden-proxy worker. `None` only for a profile with no proxy,
+  /// which then goes out directly, as a Wayfern profile does.
+  pub proxy_port: Option<u16>,
+  pub ui_locale: String,
+  pub extensions: Vec<PathBuf>,
+  pub headless: bool,
+  pub debug_port: Option<u16>,
+  pub start_urls: Vec<String>,
+}
+
+/// Chromium keeps only the last `--disable-features`, so every feature Fury
+/// turns off goes in this one list.
+#[cfg(target_os = "macos")]
+const DISABLED_FEATURES: &[&str] = &[
+  "DeviceBoundSessions",
+  "KeychainKeyProviderUserDataDirProtection",
+];
+#[cfg(not(target_os = "macos"))]
+const DISABLED_FEATURES: &[&str] = &["DeviceBoundSessions"];
+
+/// The core's command line, minus the config switch (that comes from the
+/// carrier at spawn). Fury explains each switch in `agent/src/launcher.rs`.
+pub fn build_args(spec: &LaunchSpec, config: &Value) -> Vec<String> {
+  let mut args = vec![format!("--user-data-dir={}", spec.user_data_dir.display())];
+  if let Some(port) = spec.proxy_port {
+    args.push(format!("--proxy-server=http://127.0.0.1:{port}"));
+    args.push("--proxy-bypass-list=<-loopback>".to_string());
+  }
+  args.extend(
+    [
+      "--no-default-browser-check",
+      "--no-first-run",
+      "--restore-last-session",
+      "--disable-background-networking",
+      "--disable-domain-reliability",
+      "--disable-breakpad",
+      "--safebrowsing-disable-auto-update",
+      "--disable-quic",
+      "--disable-field-trial-config",
+    ]
+    .map(String::from),
+  );
+  args.push(format!("--lang={}", spec.ui_locale));
+  #[cfg(windows)]
+  args.push("--do-not-de-elevate".to_string());
+
+  if !spec.extensions.is_empty() {
+    let list = spec
+      .extensions
+      .iter()
+      .map(|p| p.display().to_string())
+      .collect::<Vec<_>>()
+      .join(",");
+    args.push(format!("--disable-extensions-except={list}"));
+    args.push(format!("--load-extension={list}"));
+  }
+
+  if spec.headless {
+    args.push("--headless=new".to_string());
+    if let Some(info) = headless_screen_info(config) {
+      args.push(format!("--screen-info={info}"));
+    }
+  }
+
+  args.push("--enable-features=BoundSessionCredentialsKillSwitch".to_string());
+  args.push(format!(
+    "--disable-features={}",
+    DISABLED_FEATURES.join(",")
+  ));
+
+  if let Some(port) = spec.debug_port {
+    args.push(format!("--remote-debugging-port={port}"));
+    args.push("--remote-allow-origins=*".to_string());
+  }
+
+  args.extend(spec.start_urls.iter().cloned());
+  args
+}
+
+/// A headless window has no monitor, so it is given the persona's screen.
+fn headless_screen_info(config: &Value) -> Option<String> {
+  let screen = &config["screen"];
+  let n = |k: &str| screen[k].as_u64().map(|v| v as u32);
+  let (w, h) = (n("width")?, n("height")?);
+  let depth = n("colorDepth").unwrap_or(24);
+  let (aw, ah) = (n("availWidth").unwrap_or(w), n("availHeight").unwrap_or(h));
+  let reserved_h = h.saturating_sub(ah);
+  let top = n("availTop").unwrap_or(0).min(reserved_h);
+  let dpr = screen["devicePixelRatio"].as_f64().unwrap_or(1.0);
+  Some(format!(
+    "{{{w}x{h} devicePixelRatio={dpr} colorDepth={depth} workAreaTop={top} \
+     workAreaBottom={} workAreaRight={}}}",
+    reserved_h - top,
+    w.saturating_sub(aw)
+  ))
+}
+
+/// Starts the core with its config on an inherited file (fd 3 on Unix, a
+/// handle on Windows), never on the command line or on disk.
+pub fn spawn(core_binary: &Path, args: &[String], config: &Value) -> Result<Child, String> {
+  let failed = |e: std::io::Error| {
+    serde_json::json!({
+      "code": "FURY_LAUNCH_FAILED",
+      "params": { "detail": e.to_string() }
+    })
+    .to_string()
+  };
+  let json = serde_json::to_vec(config).map_err(|e| failed(std::io::Error::other(e)))?;
+  let carrier = Carrier::new(&json, 3).map_err(failed)?;
+  let mut cmd = Command::new(core_binary);
+  cmd
+    .args(args)
+    .arg(carrier.switch("fury-fp"))
+    .stdin(Stdio::null())
+    .stdout(Stdio::null())
+    .stderr(Stdio::null());
+  carrier.attach(&mut cmd);
+  keep_config_fd_open(&mut cmd);
+  let child = cmd.spawn().map_err(failed)?;
+  drop(carrier);
+  log::info!(
+    "Fury core spawned pid={} fury={FURY_VERSION} chromium={FURY_CHROMIUM_VERSION}",
+    child.id()
+  );
+  Ok(child)
+}
+
+/// `Carrier::attach` passes fd 3 on with `dup2(file, 3)`, which clears
+/// close-on-exec only when the two differ. When the carrier's own file already
+/// is fd 3 (a process with nothing else open, such as a test), `dup2` does
+/// nothing and the core starts without its config. Clearing the flag after it
+/// covers both cases.
+#[cfg(unix)]
+fn keep_config_fd_open(cmd: &mut Command) {
+  use std::os::unix::process::CommandExt;
+  // SAFETY: runs in the forked child before exec; fcntl is async-signal-safe.
+  unsafe {
+    cmd.pre_exec(|| {
+      if libc::fcntl(3, libc::F_SETFD, 0) == -1 {
+        return Err(std::io::Error::last_os_error());
+      }
+      Ok(())
+    });
+  }
+}
+
+#[cfg(not(unix))]
+fn keep_config_fd_open(_cmd: &mut Command) {}
+
+#[cfg(test)]
+mod tests {
+  use super::*;
+  use crate::fury::persona::{builtin_personas, FuryConfig};
+
+  fn spec() -> LaunchSpec {
+    LaunchSpec {
+      user_data_dir: PathBuf::from("/tmp/profile"),
+      proxy_port: Some(18080),
+      ui_locale: "de".into(),
+      extensions: vec![],
+      headless: false,
+      debug_port: Some(9333),
+      start_urls: vec!["about:blank".into()],
+    }
+  }
+
+  #[test]
+  fn context_follows_the_exit_country_and_falls_back_like_fury() {
+    let de = profile_context(&ExitFacts {
+      country_code: Some("de".into()),
+      timezone: Some("Europe/Berlin".into()),
+      location: Some((52.5, 13.4)),
+      ..Default::default()
+    });
+    assert_eq!(de.timezone, "Europe/Berlin");
+    assert_eq!(de.languages.first().map(String::as_str), Some("de-DE"));
+    assert_eq!(de.ui_locale, "de");
+    assert_eq!(de.geolocation, Some((52.5, 13.4)));
+    assert_eq!(de.chrome_major, 158);
+
+    let unknown = profile_context(&ExitFacts::default());
+    assert_eq!(unknown.timezone, "UTC");
+    assert_eq!(unknown.languages, ["en-US", "en"]);
+    assert_eq!(unknown.ui_locale, "en-US");
+    assert_eq!(unknown.geolocation, None);
+  }
+
+  #[test]
+  fn every_builtin_persona_derives_a_config_the_core_accepts() {
+    let ctx = profile_context(&ExitFacts {
+      country_code: Some("US".into()),
+      timezone: Some("America/New_York".into()),
+      ..Default::default()
+    });
+    for persona in builtin_personas() {
+      let id = persona.id.clone();
+      let config = FuryConfig::new(persona);
+      let core = core_config(&config, &ctx, None).unwrap_or_else(|e| panic!("{id}: {e}"));
+      assert_eq!(
+        core,
+        core_config(&config, &ctx, None).unwrap(),
+        "{id} is stable"
+      );
+    }
+  }
+
+  #[test]
+  fn seeds_change_the_config_and_personas_are_checked() {
+    let ctx = profile_context(&ExitFacts::default());
+    let persona = builtin_personas().remove(0);
+    let a = core_config(
+      &FuryConfig {
+        persona: persona.clone(),
+        seed: 2,
+      },
+      &ctx,
+      None,
+    )
+    .unwrap();
+    let b = core_config(
+      &FuryConfig {
+        persona: persona.clone(),
+        seed: 3,
+      },
+      &ctx,
+      None,
+    )
+    .unwrap();
+    assert_ne!(a, b);
+
+    let mut broken = persona;
+    broken.os.user_agent_template = String::new();
+    let err = core_config(
+      &FuryConfig {
+        persona: broken,
+        seed: 2,
+      },
+      &ctx,
+      None,
+    )
+    .unwrap_err();
+    assert!(err.contains("FURY_PERSONA_INVALID"), "{err}");
+  }
+
+  #[test]
+  fn webrtc_gets_an_ipv4_exit_only() {
+    let ctx = profile_context(&ExitFacts::default());
+    let config = FuryConfig::new(builtin_personas().remove(0));
+    let with = core_config(&config, &ctx, Some("203.0.113.7")).unwrap();
+    if with.get("webrtc").is_some() {
+      assert_eq!(with["webrtc"]["publicIp"], "203.0.113.7");
+      assert!(with["webrtc"]["hostName"]
+        .as_str()
+        .unwrap()
+        .ends_with(".local"));
+    }
+    let v6 = core_config(&config, &ctx, Some("2001:db8::1")).unwrap();
+    assert!(v6["webrtc"].get("publicIp").is_none());
+  }
+
+  #[test]
+  fn args_route_through_the_worker_and_open_cdp() {
+    let args = build_args(&spec(), &Value::Null);
+    assert_eq!(args[0], "--user-data-dir=/tmp/profile");
+    assert!(args.contains(&"--proxy-server=http://127.0.0.1:18080".to_string()));
+    assert!(args.contains(&"--proxy-bypass-list=<-loopback>".to_string()));
+    assert!(args.contains(&"--lang=de".to_string()));
+    assert!(args.contains(&"--remote-debugging-port=9333".to_string()));
+    assert_eq!(
+      args
+        .iter()
+        .filter(|a| a.starts_with("--disable-features="))
+        .count(),
+      1
+    );
+    assert_eq!(args.last().map(String::as_str), Some("about:blank"));
+    assert!(!args.iter().any(|a| a.starts_with("--fury-fp")));
+
+    let direct = build_args(
+      &LaunchSpec {
+        proxy_port: None,
+        debug_port: None,
+        ..spec()
+      },
+      &Value::Null,
+    );
+    assert!(!direct.iter().any(|a| a.starts_with("--proxy-server")));
+    assert!(!direct
+      .iter()
+      .any(|a| a.starts_with("--remote-debugging-port")));
+  }
+
+  #[test]
+  fn headless_takes_the_persona_screen() {
+    let config = serde_json::json!({ "screen": {
+      "width": 1920, "height": 1080, "availWidth": 1920, "availHeight": 1032,
+      "colorDepth": 24, "devicePixelRatio": 1.0
+    }});
+    let args = build_args(
+      &LaunchSpec {
+        headless: true,
+        ..spec()
+      },
+      &config,
+    );
+    assert!(args.contains(&"--headless=new".to_string()));
+    let info = args
+      .iter()
+      .find(|a| a.starts_with("--screen-info="))
+      .unwrap();
+    assert!(
+      info.contains("1920x1080") && info.contains("workAreaBottom=48"),
+      "{info}"
+    );
+  }
+
+  #[cfg(unix)]
+  #[test]
+  fn spawn_hands_the_config_over_on_fd_3() {
+    let dir = tempfile::tempdir().unwrap();
+    let out = dir.path().join("seen");
+    let script = dir.path().join("core.sh");
+    std::fs::write(
+      &script,
+      format!(
+        "#!/bin/sh\necho \"$@\" > {0}\ncat <&3 >> {0}\n",
+        out.display()
+      ),
+    )
+    .unwrap();
+    use std::os::unix::fs::PermissionsExt;
+    std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
+
+    let config = serde_json::json!({ "schema_version": 1 });
+    let mut child = spawn(&script, &["--x".into()], &config).unwrap();
+    let status = child.wait().unwrap();
+    assert!(
+      status.success(),
+      "{status:?} {:?}",
+      std::fs::read_to_string(&out)
+    );
+    let seen = std::fs::read_to_string(&out).unwrap();
+    assert!(seen.starts_with("--x --fury-fp-fd=3\n"), "{seen}");
+    assert!(seen.ends_with(&config.to_string()), "{seen}");
+  }
+}

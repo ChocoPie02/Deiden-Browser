@@ -4,5 +4,6 @@
 // land, only the tests use this module.
 #![allow(dead_code)]
 
+pub mod launch;
 pub mod persona;
 pub mod release;
