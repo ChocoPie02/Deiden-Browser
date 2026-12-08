@@ -196,6 +196,7 @@ mod feedback;
 mod file_stamp;
 mod fingerprint_consistency;
 mod fs_secure;
+mod fury;
 mod geoip_downloader;
 mod geolocation;
 mod group_bookmarks;
@@ -2118,6 +2119,7 @@ async fn generate_sample_fingerprint(
   config_json: String,
 ) -> Result<SampleFingerprint, String> {
   let temp_profile = crate::profile::BrowserProfile {
+    fury_config: None,
     id: uuid::Uuid::new_v4(),
     name: "temp_fingerprint_gen".to_string(),
     browser: browser.clone(),

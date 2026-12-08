@@ -435,6 +435,7 @@ impl ProfileManager {
         // A stand-in for fingerprint generation. It carries the new profile's
         // id so the generation's log lines name the profile being created.
         let temp_profile = BrowserProfile {
+          fury_config: None,
           id: profile_id,
           name: name.to_string(),
           browser: browser.to_string(),
@@ -557,6 +558,7 @@ impl ProfileManager {
     };
 
     let profile = BrowserProfile {
+      fury_config: None,
       id: profile_id,
       name: name.to_string(),
       browser: browser.to_string(),
@@ -1779,6 +1781,7 @@ impl ProfileManager {
     }
 
     let mut new_profile = BrowserProfile {
+      fury_config: None,
       id: new_id,
       name: clone_name,
       browser: source.browser,

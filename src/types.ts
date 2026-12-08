@@ -22,6 +22,7 @@ export interface BrowserProfile {
   last_launch?: number;
   release_type: string;
   wayfern_config?: WayfernConfig; // Wayfern configuration
+  fury_config?: FuryConfig;
   group_id?: string; // Reference to profile group
   tags?: string[];
   note?: string; // User note
@@ -592,6 +593,18 @@ export interface PersonaField {
 export interface ScreenSize {
   width: number;
   height: number;
+}
+
+/** A Fury persona, in the JSON shape of Fury's shared/personas files. */
+export interface FuryPersona {
+  id: string;
+  weight: number;
+  [field: string]: unknown;
+}
+
+export interface FuryConfig {
+  persona: FuryPersona;
+  seed: number;
 }
 
 export interface WayfernConfig {

@@ -3009,7 +3009,8 @@
     "agentHookNotFound": "Cette routine n’a pas de webhook.",
     "agentHookBusy": "Trop d’appels de webhook attendent cette routine.",
     "agentRoutineDisabled": "La routine est désactivée.",
-    "agentActionCap": "La limite quotidienne d’actions est atteinte."
+    "agentActionCap": "La limite quotidienne d’actions est atteinte.",
+    "furyCoreChecksumMismatch": "Le cœur Fury téléchargé ({{asset}}) ne correspond pas à la somme de contrôle attendue ; il n'a pas été installé."
   },
   "rail": {
     "profiles": "Profils",

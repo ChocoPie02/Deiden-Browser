@@ -40,6 +40,8 @@ pub struct BrowserProfile {
   pub release_type: String,
   #[serde(default)]
   pub wayfern_config: Option<WayfernConfig>, // Wayfern configuration
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub fury_config: Option<crate::fury::persona::FuryConfig>,
   #[serde(default)]
   pub group_id: Option<String>, // Reference to profile group
   #[serde(default)]

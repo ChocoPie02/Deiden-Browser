@@ -313,6 +313,7 @@ mod tests {
 
   fn profile_with(version: &str, config: WayfernConfig) -> BrowserProfile {
     BrowserProfile {
+      fury_config: None,
       id: uuid::Uuid::parse_str("7d1f0f4e-9e36-4a0b-8c55-3f0c2c9f5a11").unwrap(),
       name: "stored".to_string(),
       browser: "wayfern".to_string(),

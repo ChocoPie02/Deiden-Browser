@@ -2989,7 +2989,8 @@
     "agentHookNotFound": "Quy trình này không có webhook.",
     "agentHookBusy": "Có quá nhiều lệnh gọi webhook đang chờ quy trình này.",
     "agentRoutineDisabled": "Quy trình đang tắt.",
-    "agentActionCap": "Đã đạt giới hạn thao tác hằng ngày."
+    "agentActionCap": "Đã đạt giới hạn thao tác hằng ngày.",
+    "furyCoreChecksumMismatch": "Lõi Fury đã tải ({{asset}}) không khớp với mã kiểm tra đã ghim nên không được cài đặt."
   },
   "rail": {
     "profiles": "Profile",

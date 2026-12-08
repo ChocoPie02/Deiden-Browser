@@ -2989,7 +2989,8 @@
     "agentHookNotFound": "Bu rutinin webhook’u yok.",
     "agentHookBusy": "Bu rutini bekleyen çok fazla webhook çağrısı var.",
     "agentRoutineDisabled": "Rutin kapalı.",
-    "agentActionCap": "Günlük eylem sınırına ulaşıldı."
+    "agentActionCap": "Günlük eylem sınırına ulaşıldı.",
+    "furyCoreChecksumMismatch": "İndirilen Fury çekirdeği ({{asset}}) sabitlenen sağlama toplamıyla eşleşmiyor, bu yüzden kurulmadı."
   },
   "rail": {
     "profiles": "Profiller",

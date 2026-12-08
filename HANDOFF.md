@@ -221,6 +221,11 @@ cd deiden-sync && cargo test --lib
 - Spike 6.0 bagian riset kode selesai (`docs/architecture/07-ENGINE-FURY.md` §8.1): Fury kini Chromium 158, config core lewat handle warisan (`--fury-fp-file-handle`), CDP cukup `--remote-debugging-port`, skema persona terbaca, persona Android sudah ada di Fury.
 - Uji di Windows (§8.2) selesai di laptop: CDP dan persona inti cocok, `visitorId` stabil per seed, profil Wayfern lama terbuka dengan cookie utuh. Layar dan media devices memakai nilai asli mesin, disengaja oleh Fury (B24); registry ekstensi Chrome (B25).
 
+### Sesi 10 (2026-12-08: Fase 6.1 + 6.2)
+- `src-tauri/src/fury/release.rs`: Fury 0.8.6 dipin, SHA-256 core Windows, `verify()` dengan error `FURY_CORE_CHECKSUM_MISMATCH` (semua locale).
+- `src-tauri/src/fury/persona.rs`: `FuryPersona` (field tak dikenal disimpan utuh), validator, 2 persona bawaan Fury (Apache-2.0, `personas/NOTICE`), `FuryConfig { persona, seed }` dengan seed acak unik di bawah 2^53. Field profil `fury_config`.
+- Belum: unduhan core lewat `downloader.rs` (butuh mirror rilis Deiden), launcher (6.4).
+
 ## 6. Open items / TODO lanjutan
 
 Rencana rinci ada di [`docs/architecture/06-RENCANA-EKSEKUSI.md`](docs/architecture/06-RENCANA-EKSEKUSI.md) (DRAFT, menunggu approval user sebelum implementasi). Ringkasnya, dalam urutan prioritas:
