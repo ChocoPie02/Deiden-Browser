@@ -1,9 +1,16 @@
 name: "CodeQL"
 
-# Pushes to main reach this through rolling-release.yml and tags through
-# release.yml. A push trigger of its own analyzed each push to main twice.
+# Upstream reaches this from rolling-release.yml and release.yml, which only
+# run on donutbrowser/donutbrowser, so this fork analyzes main on push.
 on:
   workflow_call: {}
+  push:
+    branches: ["main"]
+    paths-ignore:
+      - "**/*.md"
+      - "LICENSE"
+      - "assets/**"
+      - ".github/ISSUE_TEMPLATE/**"
   pull_request:
     branches: ["main"]
     paths-ignore:
