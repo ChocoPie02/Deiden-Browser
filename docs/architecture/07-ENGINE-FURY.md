@@ -1,0 +1,140 @@
+# Rencana Engine: Fury menggantikan Wayfern & Camoufox
+
+**Status:** DRAFT. Arah sudah diputuskan user (2026-12-08), keputusan teknis K1–K3 masih terbuka. Belum ada kode engine yang diubah.
+**Tanggal:** 2026-12-08 · **Acuan:** [00-OVERVIEW](00-OVERVIEW.md) · [06-RENCANA-EKSEKUSI](06-RENCANA-EKSEKUSI.md) (Fase 6) · [Tahap 2](02-TAHAP-2-CROSS-OS-FINGERPRINT-POOL.md)
+**Sumber:** https://github.com/furyteamtop/fury-antidetect-browser · https://github.com/fingerprintjs/fingerprintjs
+
+---
+
+## 1. Keputusan
+
+Keputusan user (2026-12-08): **Wayfern dan Camoufox diganti.**
+- **Engine browser:** Fury core, yaitu Chromium 155 dengan patch C++ anti-fingerprint dari `furyteamtop/fury-antidetect-browser`. Deiden menjadi **satu engine Chromium**.
+- **QA fingerprint:** `fingerprintjs` v5 (MIT), dipakai bersama detect-suite Fury untuk menguji bahwa setiap profil stabil dan saling berbeda.
+
+Konsekuensinya:
+- Satu protokol otomasi, yaitu CDP standar. Driver Camoufox (Marionette/BiDi/Juggler) tidak perlu lagi.
+- Tidak ada binary tertutup, token, atau gate plan. Cross-OS desktop ditentukan oleh persona.
+- Persona Firefox dan persona mobile **tidak ada** (lihat B4/B19).
+
+## 2. Apa itu Fury
+
+| Aspek | Fakta (per Des 2026) | Status |
+|---|---|---|
+| Bentuk | Fork Chromium 155.0.8059.39 dengan 29 patch C++ di `core/patches/`, plus `fury-agent` (Rust), app desktop Tauri, server tim, `tools/detect-suite` | Terkonfirmasi (README) |
+| Lisensi | `core/patches/`: BSD-3. agent/desktop/server/tools: **AGPL-3.0-or-later** (sama dengan Deiden). `shared/` schema: Apache-2.0. Widevine tidak disertakan | Terkonfirmasi |
+| Konsekuensi lisensi | Deiden boleh memakai, mengadaptasi, mendistribusikan, dan mirror binary maupun patch, asal atribusi dan `NOTICE` dijaga | Terkonfirmasi |
+| Platform | Windows x64 (unsigned) dan macOS (signed + notarised). **Linux bukan target** | Terkonfirmasi |
+| Rilis | Pre-release, misalnya `fury-core-0.1.2-windows-x64.tar.xz`, installer NSIS, DMG macOS | Terkonfirmasi |
+| Fingerprint | **Persona JSON** (misalnya `shared/personas/windows-11-rtx4060-1920x1080.json`) dengan noise deterministik per profil. Area: platform, UA, Client Hints, WebGL renderer, layar, timezone, noise canvas/WebGL, font, speech voices, WebRTC ICE dimatikan | Terkonfirmasi. **Skema field belum terdokumentasi** (B21) |
+| Launch | `fury-agent launch <persona.json> --proxy socks5://… --timezone Europe/Berlin`. Env `FURY_CORE` menunjuk binary core | Terkonfirmasi. Flag core-nya sendiri belum diketahui |
+| Otomasi | API lokal (6 endpoint, bearer, `FURY_API_PORT`), contoh Playwright/Puppeteer. **CDP mati secara default (`cdp: false`)** | Terkonfirmasi (B18) |
+| Build sendiri | `core/build/fetch.sh` meminta 150 GB disk kosong (terpakai ±39 GB). Build penuh ±2j42m di Apple M5. Incremental 5–30 menit; ccache/sccache tidak membantu | Terkonfirmasi |
+| Kebocoran yang diakui | voices lintas OS, QUIC/HTTP-3 lewat SOCKS5 (hanya h2), timing `Runtime.enable` CDP, Linux | Terkonfirmasi |
+| Kematangan | ±110 star, 543 commit, label "in development", klaim belum diverifikasi pihak lain | Terkonfirmasi |
+
+`fingerprintjs`: library open-source (MIT, v5) yang menghitung `visitorId` dari atribut browser. Untuk Deiden, library ini **alat ukur QA**, bukan bagian dari engine.
+
+## 3. Yang berubah di Deiden
+
+| Bagian | Hari ini (Wayfern / Camoufox) | Dengan Fury |
+|---|---|---|
+| Identitas / fingerprint | `Wayfern.createIdentity/setIdentity/getIdentity/getScreenOptions/setFingerprint`, `--wayfern-identity-file`, `identity_overrides`; `CAMOU_CONFIG` | `FuryPersona` per profil, ditulis ke file JSON di folder profil saat launch. Ganti persona = relaunch |
+| Token, terms, gate | `WAYFERN_TOKEN` dari `cloud_auth` (URL cloud masih placeholder), terms Wayfern, `WAYFERN_CROSS_OS_REQUIRES_PLAN`, `getGenerationAllowance` | **Dihapus semua** |
+| Unduh binary | `download.wayfern.com/version.json`, rilis Camoufox | Rilis Fury core dengan versi dipin + SHA-256, di-mirror ke rilis GitHub Deiden (boleh, karena BSD/AGPL) |
+| Agent tasks | `Wayfern.agent*` | Tidak ada padanan. Dibuat ulang di Rust di atas CDP standar, atau dibekukan (K3) |
+| Persepsi & locator MCP | `capturePagePerception`, `resolveLocator`, `extractStructured`, element picker | CDP standar `DOM`/`Accessibility`/`Runtime` (driver Fase 3). Snapshot aksesibilitas dengan ref ala camofox-browser bisa jadi acuan |
+| Recorder & synchronizer | `enableInputCapture` / `inputCaptured` | `Runtime.addBinding` + listener. Uji deteksi dulu |
+| Download | `getDownloads`, `confirmDownload` | `Browser.setDownloadBehavior` + `Browser.downloadProgress` |
+| Proxy | worker `deiden-proxy` lokal | Sama. Fury diarahkan ke worker lokal, auth tetap diurus worker |
+| Timezone/locale/geo | `fingerprint_consistency.rs` → identitas Wayfern / `CAMOU_CONFIG` | `fingerprint_consistency.rs` → field persona + `--timezone` |
+| Data profil | Chromium 151 (Wayfern), Firefox (Camoufox) | Chromium 155. Profil Wayfern kemungkinan bisa dipakai ulang (perlu diuji). Profil Camoufox hanya bisa memindahkan cookie |
+
+## 4. Register risiko (menggantikan B15–B19 CloakBrowser di 06)
+
+| ID | Temuan | Status |
+|---|---|---|
+| B15 | **Linux bukan target Fury.** Deiden di Linux harus build Fury core sendiri (±39 GB, ±3 jam per build, runner besar) atau Linux di-drop | Terkonfirmasi, **keputusan K1** |
+| B16 | **Proyek muda.** Pre-release, tim kecil, klaim belum diverifikasi. Mitigasi: pin versi, fork patch ke repo Deiden supaya tidak bergantung pada upstream | Terkonfirmasi |
+| B17 | **31 method CDP `Wayfern.*`** dipakai di 19 file Rust dan tidak ada di Fury | Terkonfirmasi (grep repo) |
+| B18 | **CDP mati secara default** di Fury, dan timing `Runtime.enable` bisa terdeteksi. Deiden selalu butuh CDP, jadi cara menyalakannya dan dampak deteksinya harus diuji | Terkonfirmasi |
+| B19 | **Tidak ada persona mobile maupun Firefox.** B4 (mobile di Camoufox) gugur. Mobile dipindah ke fase terpisah dengan device Android asli | Terkonfirmasi |
+| B20 | **Build Windows tidak ditandatangani** (muncul SmartScreen). Deiden perlu menandatangani sendiri atau menerima peringatan itu | Terkonfirmasi |
+| B21 | **Skema persona JSON tidak terdokumentasi.** Harus dibaca dari `shared/` (Apache-2.0) dan dari contoh persona saat spike | Terbuka |
+| B22 | **Migrasi profil lama.** Identitas Wayfern tidak bisa diterjemahkan 1:1 ke persona. Profil Camoufox (Firefox) tidak bisa dibuka di Chromium | Terkonfirmasi |
+| B23 | `fingerprintjs` OSS hanya memberi `visitorId` dari sinyal open-source. Dipakai sebagai metrik **stabilitas dan keunikan antar profil**, bukan jaminan lolos deteksi | Terkonfirmasi |
+
+## 5. Keputusan teknis yang masih terbuka
+
+- **K1. Linux.** (a) Build Fury core sendiri di CI untuk Linux; (b) Linux tidak didukung untuk sementara **[disarankan sampai Windows stabil]**.
+- **K2. Kapan Wayfern & Camoufox dihapus dari kode.** (a) Setelah Fury mencapai paritas fitur inti (launch, proxy, MCP `core`, sync) **[disarankan]**; (b) langsung di awal.
+- **K3. Agent tasks** (`Wayfern.agent*`). (a) Dibekukan, lalu dibangun ulang di atas CDP setelah Fase 4 **[disarankan]**; (b) dibuang.
+
+## 6. Rencana bertahap (Fase 6 di 06-RENCANA-EKSEKUSI)
+
+**6.0 Spike Fury (1–2 hari, di Windows user)**
+- Unduh `fury-core` Windows. Launch dengan persona contoh, `--proxy` ke worker `deiden-proxy`, dan CDP dinyalakan (B18).
+- Uji `cdp_target.rs` + tools MCP `core` (navigate, click, type, screenshot).
+- Baca skema persona di `shared/` (B21).
+- Jalankan detect-suite Fury (`fury-detect gate`), halaman `fingerprintjs`, browserleaks, dan CreepJS.
+- Coba buka folder profil Wayfern lama (B22).
+- **Selesai jika:** tabel hasil tertulis di §8.
+
+**6.1 Vendoring & distribusi.** Fork atau submodule `core/patches` + `shared/` ke organisasi GitHub Deiden, dengan atribusi dan `NOTICE`. Versi dipin, SHA-256 dicatat, dan binary di-mirror ke rilis Deiden. `downloader.rs` mengunduh dari sana.
+
+**6.2 Model persona.** Struct `FuryPersona` mengikuti skema `shared/`, plus validator (test: setiap field ada di skema versi yang dipin). Field profil `persona: Option<FuryPersona>` dengan serde default. Preset persona bawaan Fury disalin.
+
+**6.3 `chromium_common.rs`.** Bagian generik di `wayfern_manager.rs` dipindahkan: whitelist launch args, port debug, sesi, ekstensi, proxy. Tidak ada perubahan perilaku.
+
+**6.4 `BrowserType::Fury` + `fury_manager.rs`.** Launch/stop/status, registrasi PID, file persona di folder profil, CDP aktif, proxy ke worker lokal, timezone/locale dari `fingerprint_consistency.rs`. Error berupa kode JSON + terjemahan di semua locale.
+- **Selesai jika:** profil Fury launch dan stop dari Windows, persona stabil antar launch, dan sync jalan.
+
+**6.5 Gate fitur + padanan CDP standar** (B17). Tabel kapabilitas per engine. Urutan: download → persepsi/locator (driver Fase 3) → recorder/synchronizer → agent tasks (K3). Satu PR per fitur.
+
+**6.6 Harness QA fingerprint.**
+- `fingerprintjs` v5 dibundel sebagai halaman uji lokal (tanpa jaringan), plus detect-suite Fury, di `e2e:browser`.
+- Assertion:
+  - `visitorId` sama antar relaunch profil yang sama
+  - `visitorId` berbeda antar profil
+  - nilai yang dilaporkan cocok dengan persona dan exit IP proxy
+- `fury-detect persona` dipakai untuk menangkap device asli ke pool Tahap 2.
+
+**6.7 UI & i18n.** Profil baru selalu memakai Fury. Pemilih persona (OS, GPU, layar) di create-profile menggantikan form Wayfern/Camoufox. String baru masuk ke semua locale.
+
+**6.8 Migrasi & penghapusan** (K2, B22)
+- Profil Wayfern: folder data dipakai ulang kalau spike membuktikan aman, dengan persona baru yang dipilih paling mirip.
+- Profil Camoufox: ekspor cookie, lalu buat profil Fury baru.
+- Setelah itu hapus `wayfern_manager.rs`, `wayfern_terms`, token Wayfern di `cloud_auth.rs`, kode Camoufox, dan URL unduhan lama. Perbarui `e2e/coverage-map.mjs` dan AGENTS.md.
+
+**6.9 Linux** sesuai K1.
+
+- **Selesai (keseluruhan) jika:**
+  - semua profil baru memakai Fury
+  - tools MCP `core` dan script Fase 3–5 jalan di Fury
+  - harness 6.6 hijau
+  - tidak ada lagi request ke `download.wayfern.com` atau pemanggilan `Wayfern.*`
+
+## 7. Ketergantungan
+
+```mermaid
+flowchart LR
+  F0[Fase 0] --> S[6.0 Spike] --> V[6.1 Vendoring] --> P[6.2 Persona] --> M[6.4 BrowserType::Fury]
+  S --> C[6.3 chromium_common] --> M
+  M --> Q[6.6 QA fingerprintjs] & U[6.7 UI]
+  F3[Fase 3 Driver CDP] --> G[6.5 Gate + padanan CDP]
+  M --> G --> R[6.8 Migrasi & hapus Wayfern/Camoufox]
+  Q --> R
+```
+
+## 8. Hasil spike 6.0
+
+_Belum dijalankan._
+
+## Lampiran: kandidat yang dievaluasi
+
+| Kandidat | Hasil |
+|---|---|
+| CloakBrowser (CloakHQ) | **Ditolak.** Binary proprietary: dilarang redistribusi, bundling butuh OEM, key gratis hanya 1 sesi |
+| adryfish/fingerprint-chromium | **Cadangan.** BSD-3 dan mendukung Linux, tapi hanya berbasis flag, Chromium 148, dan source patch telat sebulan. Dipakai kalau Fury berhenti dikembangkan |
+| jo-inc/camofox-browser | **Referensi saja.** Server REST/MCP di atas Camoufox (gugur bersama Camoufox). Ide snapshot aksesibilitas dengan ref dipakai di 6.5 |
+| fingerprintjs/fingerprintjs | **Dipakai** sebagai alat QA (6.6) |

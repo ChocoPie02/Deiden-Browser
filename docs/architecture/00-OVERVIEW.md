@@ -1,5 +1,7 @@
 # Deiden Browser — Master Architecture Blueprint
 
+> **Perubahan engine (2026-12-08):** "dual-engine Wayfern + Camoufox" di dokumen ini dan di Tahap 1–5 diganti oleh **satu engine Fury** (Chromium). Bagian yang menyebut Camoufox (cross-OS, persona mobile, driver Marionette) berlaku untuk Fury lewat persona JSON, kecuali persona mobile yang dipindah ke fase device Android asli. Rincian di [07-ENGINE-FURY](07-ENGINE-FURY.md).
+
 **Tujuan Utama (North Star):** Menggabungkan keunggulan ekosistem **Dolphin Anty** (Visual Script Builder, Real-Device Fingerprint Pool, Ekosistem Import/Export, Cross-OS tanpa gate, Native Profile Transfer, dan Profile History Audit) ke dalam fondasi **Deiden Browser** (Rust/Tauri performance, 100% self-hostable via `deiden-sync`, dual-engine Wayfern + Camoufox, dan kontrol penuh AI melalui **MCP**) dengan fokus utama pada **Local Visual Script Builder yang dapat dibuat, di-debug, dan dijalankan AI via MCP secara reusable lintas profile**.
 
 ---
@@ -13,6 +15,7 @@
 | **Ekosistem Dolphin Anty** | `profile_import/` baru menangani browser Chromium lokal (Chrome/Edge/Brave) dengan `os_crypt` re-seal; `cookie_manager.rs` menangani cookie JSON/Netscape. | **Dual-mode Import/Export**: (1) Direct Local API Bridge (`localhost:3001`) ke Dolphin Anty + migrasi Chromium data dir, (2) File Bundle JSON + Cookies dua arah (Deiden ↔ Dolphin Anty). | [Tahap 3: Dolphin Anty Ecosystem](03-TAHAP-3-DOLPHIN-ANTY-ECOSYSTEM.md) |
 | **Native Profile Transfer** | `profile/portable.rs` sudah mengekspor `.zip` single-profile (`manifest.json` + `profile.json` + `data/`), menolak `password_protected`, tanpa proxy/TOTP/encryption marketplace. | **Dual Transfer Mode**: (1) **Encrypted Marketplace Bundle (`.deidenpack`)** terenkripsi Argon2id + AES-256-GCM dengan toggle granular (cookies, proxy, notes, TOTP, scripts), (2) **Self-Hosted Transfer Claim** via `deiden-sync` (`/v1/transfers/*`) dengan one-time claim token. | [Tahap 4: Native Profile Transfer](04-TAHAP-4-NATIVE-TRANSFER-PROFILE.md) |
 | **Profile History Audit** | `team_activity.rs` mencatat event di memori & mengirim ke `CLOUD_API_URL` (mati/drop jika offline); `profile/activity.rs` hanya mencatat `launches` & `run_seconds` lokal. | **Append-only Local Audit Store** (SQLite/JSONL per `profile_id` dengan diff before/after, script run, transfer, launch) + **Sync/Aggregate** ke `deiden-sync` (`/v1/audit/*`) + UI Profile Inspector + MCP read tool. | [Tahap 5: Profile Audit & Self-Host](05-TAHAP-5-PROFILE-AUDIT-SELFHOST.md) |
+| **Engine browser (Fury)** | Dua engine: Wayfern (binary Chromium proprietary; 31 method CDP `Wayfern.*` untuk identitas, agent, recorder, persepsi MCP, download; token dari cloud yang URL-nya masih placeholder; cross-OS di-gate plan) dan Camoufox (Firefox, `CAMOU_CONFIG`). | **Satu engine: Fury core** (Chromium 155, patch C++ BSD-3, tooling AGPL). Fingerprint lewat persona JSON per profil, cross-OS tanpa gate, otomasi lewat CDP standar. Fitur `Wayfern.*` dibuat ulang di atas CDP. `fingerprintjs` dipakai sebagai harness QA. Wayfern & Camoufox dihapus setelah paritas. | [Engine Fury](07-ENGINE-FURY.md) |
 
 ---
 
