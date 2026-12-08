@@ -1,8 +1,9 @@
 # Deiden Sync — self-hosted profile sync server.
 #
-# Image: `donutbrowser/donut-sync:latest` (upstream, AGPL-3.0, no fork of the
-# container image required — the server speaks the same wire protocol that
-# Deiden Browser clients speak).
+# Image: built from this repo's `deiden-sync/` crate (`docker compose build`).
+# The upstream image `donutbrowser/donut-sync:latest` (AGPL-3.0) speaks the
+# same wire protocol and still works: swap `build:` for
+# `image: donutbrowser/donut-sync:latest` to skip the local build.
 #
 # S3 backend: `rclone serve s3` in a sibling container writes to a Docker
 # volume. Swap it for Cloudflare R2 / Backblaze B2 / AWS S3 by dropping the
@@ -23,7 +24,8 @@
 
 services:
   sync:
-    image: donutbrowser/donut-sync:latest
+    build: ../../deiden-sync
+    image: deiden-sync:local
     container_name: deiden-sync
     restart: unless-stopped
     ports:

@@ -7,7 +7,7 @@ mod common;
 use common::{
   SYNC_TOKEN, Server, StorageRequest, fresh_bucket, http, post, raw_store, run_command, storage_env,
 };
-use donut_sync::store::{Store, collect};
+use deiden_sync::store::{Store, collect};
 use serde_json::{Value, json};
 
 const K1: &str = "k1:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
@@ -367,7 +367,7 @@ async fn migration_seals_everything_in_place_and_a_rerun_does_nothing() {
     .collect();
   seed_plaintext(&bucket, &refs).await;
   let before = raw_store(&bucket)
-    .list_objects_v2(&donut_sync::store::ListInput::default())
+    .list_objects_v2(&deiden_sync::store::ListInput::default())
     .await
     .unwrap();
   let original_ms = before.contents[3].last_modified_ms.unwrap();
@@ -428,7 +428,7 @@ async fn migration_seals_everything_in_place_and_a_rerun_does_nothing() {
     assert_eq!(head.content_type.as_deref(), Some("application/json"));
   }
   let listed = raw
-    .list_objects_v2(&donut_sync::store::ListInput::default())
+    .list_objects_v2(&deiden_sync::store::ListInput::default())
     .await
     .unwrap();
   assert_eq!(listed.contents.len(), 25, "no temporary copy is left");
@@ -462,7 +462,7 @@ async fn migration_seals_everything_in_place_and_a_rerun_does_nothing() {
   let (_, stat) = call(&server, "stat", json!({ "key": key })).await;
   assert_eq!(
     stat["lastModified"],
-    json!(donut_sync::time::iso_from_ms(original_ms))
+    json!(deiden_sync::time::iso_from_ms(original_ms))
   );
   // rclone adds its own `mtime` to a server-side copy; ours must not show.
   assert_eq!(stat["metadata"]["updated-at"], "9");
@@ -480,7 +480,7 @@ async fn migration_seals_everything_in_place_and_a_rerun_does_nothing() {
     .await;
   assert_eq!(
     response.headers()["last-modified"],
-    donut_sync::time::http_date(original_ms).as_str()
+    deiden_sync::time::http_date(original_ms).as_str()
   );
   assert!(
     response
@@ -524,7 +524,7 @@ async fn migration_seals_everything_in_place_and_a_rerun_does_nothing() {
   let (_, stat) = call(&server, "stat", json!({ "key": copy })).await;
   assert_ne!(
     stat["lastModified"],
-    json!(donut_sync::time::iso_from_ms(original_ms))
+    json!(deiden_sync::time::iso_from_ms(original_ms))
   );
   // rclone adds its own `mtime` to a server-side copy; ours must not show.
   assert_eq!(stat["metadata"]["updated-at"], "9");
@@ -742,7 +742,7 @@ async fn older_apps_upload_directly_and_the_sealer_seals_it() {
   let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
   loop {
     let pending = raw
-      .list_objects_v2(&donut_sync::store::ListInput {
+      .list_objects_v2(&deiden_sync::store::ListInput {
         prefix: Some(".donut-sync-at-rest/pending/".to_string()),
         ..Default::default()
       })
@@ -757,13 +757,13 @@ async fn older_apps_upload_directly_and_the_sealer_seals_it() {
     );
     tokio::time::sleep(std::time::Duration::from_millis(500)).await;
   }
-  let keyring = std::sync::Arc::new(donut_sync::at_rest::Keyring::parse(K1).unwrap());
-  let sealer = donut_sync::sealer::Sealer::new(raw.clone(), keyring)
+  let keyring = std::sync::Arc::new(deiden_sync::at_rest::Keyring::parse(K1).unwrap());
+  let sealer = deiden_sync::sealer::Sealer::new(raw.clone(), keyring)
     .await
     .unwrap();
   // Nothing is rewritten while the URL can still write.
   let report = sealer
-    .pending_pass(donut_sync::time::now_ms())
+    .pending_pass(deiden_sync::time::now_ms())
     .await
     .unwrap();
   assert_eq!((report.records, report.checked), (1, 0));
@@ -771,7 +771,7 @@ async fn older_apps_upload_directly_and_the_sealer_seals_it() {
   assert_eq!(list["objects"].as_array().unwrap().len(), 1, "{list}");
   // Once it is dead, the object is sealed and the record goes.
   let report = sealer
-    .pending_pass(donut_sync::time::now_ms() + 2 * 3600 * 1000)
+    .pending_pass(deiden_sync::time::now_ms() + 2 * 3600 * 1000)
     .await
     .unwrap();
   assert_eq!(
@@ -881,7 +881,7 @@ async fn a_rollback_unseals_everything_and_the_key_can_go() {
 /// first, copies of a given version, and a copy conditional on the source.
 #[tokio::test]
 async fn the_store_keeps_what_a_settle_needs() {
-  use donut_sync::store::{CopySpec, StoreError, versions_of};
+  use deiden_sync::store::{CopySpec, StoreError, versions_of};
   let bucket = fresh_bucket("capabilities").await;
   let raw = raw_store(&bucket);
   raw.create_bucket().await.ok();
@@ -953,6 +953,6 @@ async fn the_store_keeps_what_a_settle_needs() {
   assert_eq!(history[0].version_id, marker);
   assert!(history[0].delete_marker);
   assert_eq!(history[1].version_id, restored);
-  donut_sync::migrate::purge(&raw, "k").await.unwrap();
+  deiden_sync::migrate::purge(&raw, "k").await.unwrap();
   assert!(versions_of(&raw, "k").await.unwrap().unwrap().is_empty());
 }

@@ -2912,7 +2912,7 @@
     "syncServerStorageUnreachable": "O servidor de sincronização responde, mas este computador não consegue conectar ao armazenamento em {{endpoint}}.",
     "syncServerNoAccounts": "Este servidor não aceita contas Deiden. Defina SYNC_PUBLIC_URL no servidor.",
     "syncServerAddressMismatch": "O endereço do servidor é {{address}}. Digite esse endereço.",
-    "remoteNeedsDonutSync": "Sessões remotas e o Cookie Bot obtêm os perfis da sincronização com a Deiden cloud. Este computador sincroniza com o seu próprio servidor.",
+    "remoteNeedsDeidenSync": "Sessões remotas e o Cookie Bot obtêm os perfis da sincronização com a Deiden cloud. Este computador sincroniza com o seu próprio servidor.",
     "accountSyncUnavailable": "O Deiden ainda não consegue entrar no seu próprio servidor. Tente novamente mais tarde.",
     "selfHostedTeamSeat": "Contas de equipe não podem sincronizar com um servidor que usa um token de sincronização.",
     "agentTargetInvalid": "Escolha onde a receita é executada: neste computador ou na frota remota.",

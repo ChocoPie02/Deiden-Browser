@@ -36,7 +36,7 @@ async fn root_and_health() {
   let root = client.get(&server.url).send().await.unwrap();
   assert_eq!(root.status(), 200);
   assert_eq!(root.headers()["content-type"], "text/html; charset=utf-8");
-  assert_eq!(root.text().await.unwrap(), "Donut Sync Service");
+  assert_eq!(root.text().await.unwrap(), "Deiden Sync Service");
   let health = client
     .get(format!("{}/health", server.url))
     .send()

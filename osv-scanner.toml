@@ -7,7 +7,7 @@
 # fails the scan again, which is the point. Re-check with
 #   docker run --rm -v "$PWD":/src -w /src ghcr.io/google/osv-scanner-action:v2.7.1 \
 #     --format=table -r --config=osv-scanner.toml --lockfile=pnpm-lock.yaml --lockfile=src-tauri/Cargo.lock \
-#     --lockfile=donut-sync/Cargo.lock ./
+#     --lockfile=deiden-sync/Cargo.lock ./
 
 # Fixed in glib 0.20, which the GTK stack under Tauri 2.12 does not use. Pulled
 # in on Linux targets only, through tauri -> gtk -> glib. Tauri 2.13 moves to

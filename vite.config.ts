@@ -36,7 +36,7 @@ export default defineConfig(({ command }) => ({
       ignored: [
         "**/src-tauri/**",
         "**/e2e/**",
-        "**/donut-sync/**",
+        "**/deiden-sync/**",
         "**/sdk/**",
       ],
     },

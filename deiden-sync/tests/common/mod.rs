@@ -1,11 +1,12 @@
 //! Runs the real binary against the S3 test server of
-//! `donut-sync/docker-compose.yml` (rclone on port 8987).
+//! `deiden-sync/docker-compose.yml` (rclone on port 8987).
 //!
 //! The at-rest suite can run against a real S3 store instead, to check what
 //! it relies on there (versions, conditional copies): set
-//! `DONUT_SYNC_TEST_S3_ENDPOINT`, `_REGION`, `_ACCESS_KEY_ID`,
+//! `DEIDEN_SYNC_TEST_S3_ENDPOINT`, `_REGION`, `_ACCESS_KEY_ID`,
 //! `_SECRET_ACCESS_KEY` and `_BUCKET` (a scratch bucket each test empties
-//! first, so run with `--test-threads=1`).
+//! first, so run with `--test-threads=1`). The old `DONUT_SYNC_TEST_S3_*`
+//! names are still read when the new ones are unset.
 
 #![allow(dead_code)]
 
@@ -14,15 +15,15 @@ use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use donut_sync::s3::{Location, S3Store};
-use donut_sync::sigv4::Credentials;
-use donut_sync::store::{Store, StoreError};
+use deiden_sync::s3::{Location, S3Store};
+use deiden_sync::sigv4::Credentials;
+use deiden_sync::store::{Store, StoreError};
 
 pub const S3_ENDPOINT: &str = "http://127.0.0.1:8987";
 pub const SYNC_TOKEN: &str = "test-sync-token-0123456789abcdef";
 
 /// Where the at-rest suite's storage is: the compose server, or what the
-/// `DONUT_SYNC_TEST_S3_*` variables name.
+/// `DEIDEN_SYNC_TEST_S3_*` variables name.
 pub struct Storage {
   pub endpoint: String,
   pub region: String,
@@ -32,21 +33,25 @@ pub struct Storage {
   pub bucket: Option<String>,
 }
 
+/// `DEIDEN_SYNC_TEST_S3_<name>`, falling back to the old `DONUT_SYNC_TEST_S3_<name>`.
+fn test_s3_var(name: &str) -> Option<String> {
+  for prefix in ["DEIDEN_SYNC_TEST_S3_", "DONUT_SYNC_TEST_S3_"] {
+    let value = std::env::var(format!("{prefix}{name}")).unwrap_or_default();
+    if !value.is_empty() {
+      return Some(value);
+    }
+  }
+  None
+}
+
 pub fn storage() -> Storage {
-  let var = |name: &str, default: &str| {
-    std::env::var(format!("DONUT_SYNC_TEST_S3_{name}"))
-      .ok()
-      .filter(|v| !v.is_empty())
-      .unwrap_or_else(|| default.to_string())
-  };
+  let var = |name: &str, default: &str| test_s3_var(name).unwrap_or_else(|| default.to_string());
   Storage {
     endpoint: var("ENDPOINT", S3_ENDPOINT),
     region: var("REGION", "us-east-1"),
     access_key_id: var("ACCESS_KEY_ID", "minioadmin"),
     secret_access_key: var("SECRET_ACCESS_KEY", "minioadmin"),
-    bucket: std::env::var("DONUT_SYNC_TEST_S3_BUCKET")
-      .ok()
-      .filter(|v| !v.is_empty()),
+    bucket: test_s3_var("BUCKET"),
   }
 }
 
@@ -152,7 +157,7 @@ pub async fn wait_for_s3() {
       Ok(()) | Err(StoreError::NotFound) => return,
       Err(_) if Instant::now() < deadline => tokio::time::sleep(Duration::from_millis(500)).await,
       Err(e) => panic!(
-        "No S3 test server at {S3_ENDPOINT} ({e}). Start it: docker compose -f donut-sync/docker-compose.yml up -d --wait"
+        "No S3 test server at {S3_ENDPOINT} ({e}). Start it: docker compose -f deiden-sync/docker-compose.yml up -d --wait"
       ),
     }
   }
@@ -233,9 +238,9 @@ impl Drop for Server {
 
 fn spawn(args: &[&str], env: &[(String, String)]) -> Child {
   // A directory without a `.env`, so a developer's file cannot leak in.
-  let dir = std::env::temp_dir().join("donut-sync-test-cwd");
+  let dir = std::env::temp_dir().join("deiden-sync-test-cwd");
   std::fs::create_dir_all(&dir).unwrap();
-  Command::new(env!("CARGO_BIN_EXE_donut-sync"))
+  Command::new(env!("CARGO_BIN_EXE_deiden-sync"))
     .args(args)
     .env_clear()
     .envs(env.iter().map(|(k, v)| (k.as_str(), v.as_str())))

@@ -1,5 +1,5 @@
 [package]
-name = "donut-sync"
+name = "deiden-sync"
 version = "0.1.0"
 edition = "2024"
 license = "AGPL-3.0"
@@ -7,7 +7,7 @@ publish = false
 description = "Deiden Browser sync server: S3-backed storage for profiles and settings"
 
 [[bin]]
-name = "donut-sync"
+name = "deiden-sync"
 path = "src/main.rs"
 
 [profile.release]

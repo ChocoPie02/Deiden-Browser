@@ -4,7 +4,7 @@
 mod common;
 
 use common::{SYNC_TOKEN, Server, bucket, http, post, raw_store};
-use donut_sync::store::Store;
+use deiden_sync::store::Store;
 use serde_json::{Value, json};
 
 const ROOT: &str = "profiles/p1/";
@@ -86,7 +86,7 @@ async fn an_expired_lease_frees_the_profile() {
   let server = Server::start(&name, &[]).await;
   let expired = json!({
     "token": "t", "deviceId": "dev-a", "deviceName": "A", "sub": null,
-    "acquiredAtMs": 1, "expiresAtMs": donut_sync::time::now_ms() - 1000,
+    "acquiredAtMs": 1, "expiresAtMs": deiden_sync::time::now_ms() - 1000,
   });
   raw_store(&name)
     .put_object(

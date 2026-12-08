@@ -75,11 +75,11 @@ pub struct RealDeviceProfile {
 ### 3.2 Sumber, Penyimpanan & Sync Pool
 
 1. **Bundled Snapshot (Offline-First):** Disertakan langsung di resource app (`resources/fingerprint_pool_v1.json.zst`, terkompresi zstd sehingga puluhan ribu entry hanya ~1–2 MB) yang langsung tersedia saat instalasi pertama tanpa koneksi internet.
-2. **Self-Hosted / Mirror Sync (`DEIDEN_FINGERPRINT_POOL_URL` & `donut-sync`):**
-   - App dapat menarik pembaruan pool dari URL mirror yang dikonfigurasi user atau dari endpoint statis di server `donut-sync` (`/v1/pool/manifest.json` + delta/snapshot terkompresi).
+2. **Self-Hosted / Mirror Sync (`DEIDEN_FINGERPRINT_POOL_URL` & `deiden-sync`):**
+   - App dapat menarik pembaruan pool dari URL mirror yang dikonfigurasi user atau dari endpoint statis di server `deiden-sync` (`/v1/pool/manifest.json` + delta/snapshot terkompresi).
    - Verifikasi integritas memakai SHA-256 checksum manifest.
 3. **Capture Real Device (Local Collector):**
-   - Tombol **"Capture This Device"** atau mode inspeksi yang menjalankan skrip probe non-destruktif pada browser asli pengguna untuk mengekstrak tuple koheren (`navigator`, `WebGL`, `screen`, `fonts`, `touch_points`) dan menyimpannya ke `<data_dir>/fingerprint_pool_custom.json` agar dapat dipakai ulang atau dibagikan ke tim lewat `donut-sync`.
+   - Tombol **"Capture This Device"** atau mode inspeksi yang menjalankan skrip probe non-destruktif pada browser asli pengguna untuk mengekstrak tuple koheren (`navigator`, `WebGL`, `screen`, `fonts`, `touch_points`) dan menyimpannya ke `<data_dir>/fingerprint_pool_custom.json` agar dapat dipakai ulang atau dibagikan ke tim lewat `deiden-sync`.
 
 ### 3.3 Coherence Validator & Auto-Binding ke Profile
 

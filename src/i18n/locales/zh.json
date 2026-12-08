@@ -2893,7 +2893,7 @@
     "syncServerStorageUnreachable": "同步服务器有响应，但此计算机无法连接到其位于 {{endpoint}} 的存储。",
     "syncServerNoAccounts": "此服务器不接受 Deiden 账户。在服务器上设置 SYNC_PUBLIC_URL。",
     "syncServerAddressMismatch": "服务器的地址是 {{address}}。输入该地址。",
-    "remoteNeedsDonutSync": "远程会话和 Cookie Bot 从 Deiden 云同步获取配置文件。此计算机正在与你自己的服务器同步。",
+    "remoteNeedsDeidenSync": "远程会话和 Cookie Bot 从 Deiden 云同步获取配置文件。此计算机正在与你自己的服务器同步。",
     "accountSyncUnavailable": "Deiden 暂时无法登录你自己的服务器。稍后重试。",
     "selfHostedTeamSeat": "团队账户无法与使用同步令牌的服务器同步。",
     "agentTargetInvalid": "选择配方的运行位置：这台电脑或远程机群。",

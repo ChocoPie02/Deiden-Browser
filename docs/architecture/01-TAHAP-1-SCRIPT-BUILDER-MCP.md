@@ -15,7 +15,7 @@
 
 ## 2. Data Model: `ScriptGraph` (DAG Visual Node Graph)
 
-Karena diputuskan tidak mempertahankan format linear lama (`AgentRecipe`), skema baru menggantikan `RecipeStep[]` secara penuh dengan `ScriptGraph` yang disimpan lokal di `<data_dir>/scripts/<script_id>.json` (dan ikut tersinkronisasi opsional via `donut-sync` sebagai config entity).
+Karena diputuskan tidak mempertahankan format linear lama (`AgentRecipe`), skema baru menggantikan `RecipeStep[]` secara penuh dengan `ScriptGraph` yang disimpan lokal di `<data_dir>/scripts/<script_id>.json` (dan ikut tersinkronisasi opsional via `deiden-sync` sebagai config entity).
 
 ### 2.1 Struktur Rust & TypeScript
 

@@ -4,7 +4,7 @@
  *
  * This script:
  * 1. Downloads and starts rclone's S3 server (S3-compatible storage)
- * 2. Builds and starts the donut-sync server
+ * 2. Builds and starts the deiden-sync server
  * 3. Runs the Rust sync e2e tests
  * 4. Cleans up all processes
  *
@@ -152,26 +152,26 @@ async function startS3(bin) {
 
 const SYNC_BINARY = path.join(
   ROOT_DIR,
-  "donut-sync",
+  "deiden-sync",
   "target",
   "debug",
-  process.platform === "win32" ? "donut-sync.exe" : "donut-sync",
+  process.platform === "win32" ? "deiden-sync.exe" : "deiden-sync",
 );
 
-async function buildDonutSync() {
-  log("Building donut-sync...");
+async function buildDeidenSync() {
+  log("Building deiden-sync...");
   execSync("cargo build --locked", {
-    cwd: path.join(ROOT_DIR, "donut-sync"),
+    cwd: path.join(ROOT_DIR, "deiden-sync"),
     stdio: process.env.VERBOSE ? "inherit" : "ignore",
   });
   if (!existsSync(SYNC_BINARY)) {
-    throw new Error(`donut-sync build did not produce ${SYNC_BINARY}`);
+    throw new Error(`deiden-sync build did not produce ${SYNC_BINARY}`);
   }
-  log("donut-sync built");
+  log("deiden-sync built");
 }
 
-async function startDonutSync() {
-  log(`Starting donut-sync on port ${SYNC_PORT}...`);
+async function startDeidenSync() {
+  log(`Starting deiden-sync on port ${SYNC_PORT}...`);
 
   // Started outside the project, so no developer .env reaches it.
   const proc = spawn(SYNC_BINARY, [], {
@@ -183,7 +183,7 @@ async function startDonutSync() {
       S3_ENDPOINT: `http://127.0.0.1:${S3_PORT}`,
       S3_ACCESS_KEY_ID: S3_ACCESS_KEY,
       S3_SECRET_ACCESS_KEY: S3_SECRET_KEY,
-      S3_BUCKET: "donut-sync-test",
+      S3_BUCKET: "deiden-sync-test",
       S3_FORCE_PATH_STYLE: "true",
     },
     stdio: ["ignore", "pipe", "pipe"],
@@ -193,22 +193,22 @@ async function startDonutSync() {
 
   proc.stdout.on("data", (data) => {
     if (process.env.VERBOSE) {
-      console.log(`[donut-sync] ${data.toString().trim()}`);
+      console.log(`[deiden-sync] ${data.toString().trim()}`);
     }
   });
 
   proc.stderr.on("data", (data) => {
     if (process.env.VERBOSE) {
-      console.error(`[donut-sync] ${data.toString().trim()}`);
+      console.error(`[deiden-sync] ${data.toString().trim()}`);
     }
   });
 
   proc.on("error", (err) => {
-    error(`donut-sync error: ${err.message}`);
+    error(`deiden-sync error: ${err.message}`);
   });
 
   await waitForHealth(`http://localhost:${SYNC_PORT}/health`, 30000);
-  log("donut-sync is ready");
+  log("deiden-sync is ready");
 
   return proc;
 }
@@ -325,8 +325,8 @@ async function main() {
   try {
     const s3Bin = await ensureS3Binary();
     await startS3(s3Bin);
-    await buildDonutSync();
-    await startDonutSync();
+    await buildDeidenSync();
+    await startDeidenSync();
 
     const exitCode = await runTests();
 

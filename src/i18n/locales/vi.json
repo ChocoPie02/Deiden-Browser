@@ -2893,7 +2893,7 @@
     "syncServerStorageUnreachable": "Máy chủ đồng bộ có phản hồi, nhưng máy tính này không kết nối được tới bộ lưu trữ tại {{endpoint}}.",
     "syncServerNoAccounts": "Máy chủ này không chấp nhận tài khoản Deiden. Hãy đặt SYNC_PUBLIC_URL trên máy chủ.",
     "syncServerAddressMismatch": "Địa chỉ của máy chủ là {{address}}. Hãy nhập địa chỉ đó.",
-    "remoteNeedsDonutSync": "Phiên từ xa và Cookie Bot lấy hồ sơ từ đồng bộ Deiden cloud. Máy tính này đồng bộ với máy chủ riêng của bạn.",
+    "remoteNeedsDeidenSync": "Phiên từ xa và Cookie Bot lấy hồ sơ từ đồng bộ Deiden cloud. Máy tính này đồng bộ với máy chủ riêng của bạn.",
     "accountSyncUnavailable": "Deiden chưa thể đăng nhập vào máy chủ riêng của bạn. Hãy thử lại sau.",
     "selfHostedTeamSeat": "Tài khoản nhóm không thể đồng bộ với máy chủ dùng token đồng bộ.",
     "agentTargetInvalid": "Chọn nơi chạy công thức: trên máy tính này hoặc trên đội máy từ xa.",

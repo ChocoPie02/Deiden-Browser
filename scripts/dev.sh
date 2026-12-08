@@ -11,7 +11,7 @@ NC='\033[0m' # No Color
 # Get the root directory of the project
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 ROOT_DIR="$(dirname "$SCRIPT_DIR")"
-SYNC_DIR="$ROOT_DIR/donut-sync"
+SYNC_DIR="$ROOT_DIR/deiden-sync"
 
 # Track PIDs for cleanup
 SYNC_PID=""

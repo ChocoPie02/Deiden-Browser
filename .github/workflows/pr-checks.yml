@@ -87,13 +87,13 @@ jobs:
               # Workflows run this script on issue and pull request text.
               scripts/redact-sensitive-text.mjs)
                 js=true; rust=true; ci=true ;;
-              src-tauri/*|donut-sync/*)
+              src-tauri/*|deiden-sync/*)
                 rust=true ;;
               *)
                 js=true; rust=true ;;
             esac
             case "$file" in
-              package.json|pnpm-lock.yaml|pnpm-workspace.yaml|donut-sync/Cargo.toml|donut-sync/Cargo.lock|\
+              package.json|pnpm-lock.yaml|pnpm-workspace.yaml|deiden-sync/Cargo.toml|deiden-sync/Cargo.lock|\
               src-tauri/Cargo.toml|src-tauri/Cargo.lock|osv-scanner.toml|.github/workflows/pr-checks.yml)
                 deps=true ;;
             esac
@@ -158,7 +158,7 @@ jobs:
         --config=osv-scanner.toml
         --lockfile=pnpm-lock.yaml
         --lockfile=src-tauri/Cargo.lock
-        --lockfile=donut-sync/Cargo.lock
+        --lockfile=deiden-sync/Cargo.lock
         ./
 
   # E2E suites deliberately do not run here. They need real credentials, Docker,

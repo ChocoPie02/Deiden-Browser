@@ -1,4 +1,4 @@
-//! `donut-sync migrate-at-rest`: seals the plaintext objects already in the
+//! `deiden-sync migrate-at-rest`: seals the plaintext objects already in the
 //! bucket, and re-seals objects under an older key, while the server runs.
 //!
 //! Run it after the server runs with `SYNC_AT_REST_KEY` and the S3 URLs it
@@ -53,7 +53,7 @@ const ATTEMPTS: u32 = 6;
 /// Put-backs in a row before a settle gives up on a history that keeps moving.
 const SETTLE_ROUNDS: usize = 3;
 
-const USAGE: &str = "Usage: donut-sync migrate-at-rest [--unseal] [--dry-run] [--prefix P] [--concurrency N] [--max-mib-per-sec N] [--checkpoint FILE]
+const USAGE: &str = "Usage: deiden-sync migrate-at-rest [--unseal] [--dry-run] [--prefix P] [--concurrency N] [--max-mib-per-sec N] [--checkpoint FILE]
 
 Seals every plaintext object in S3_BUCKET with the first key of SYNC_AT_REST_KEY,
 and re-seals objects under its other keys. Safe to stop and run again.

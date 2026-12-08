@@ -82,7 +82,7 @@ that call the backend will still fail against `deiden.example`:
 | Cloud profile backups | UI opens | Needs a running backend behind `CLOUD_API_URL`. |
 | Remote MCP for AI agents | UI opens | Same. The bridge dials out to `wss://<CLOUD_API_URL>/api/mcp-bridge`. |
 | Team collaboration & profile sharing | UI opens | Same. |
-| Profile Synchronizer (for Wayfern) | UI opens | `donut-sync` crate dials the sync host. |
+| Profile Synchronizer (for Wayfern) | UI opens | `deiden-sync` crate dials the sync host. |
 | Fingerprints for other systems (editor) | Yes | Local editor. |
 
 To make the server-backed features actually work, override `CLOUD_API_URL` /
@@ -130,7 +130,7 @@ self-hosted backend (not included in this fork — the Donut backend is propriet
 - `node --test` on `generate-licenses`, `cookie-bot-limits`, `cookie-bot-outcomes`,
   `agent-tasks` → **all pass** (27/27 tests, 1 unrelated skip).
 - `cargo fmt --check` on `src-tauri/` → **clean after format**.
-- `cargo check` on `donut-sync/` crate → **clean**.
+- `cargo check` on `deiden-sync/` crate → **clean**.
 - `cargo check` on `src-tauri/` → couldn't run (missing `glib-2.0` dev package
   in this build host). Not a code problem; install the system deps above.
 

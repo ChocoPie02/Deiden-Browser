@@ -253,7 +253,7 @@ pub struct AppSettings {
   pub api_token: Option<String>, // Displayed token for user to copy
   #[serde(default)]
   pub sync_server_url: Option<String>, // URL of the sync server
-  /// The customer's own donut-sync a signed-in paid account syncs with,
+  /// The customer's own deiden-sync a signed-in paid account syncs with,
   /// instead of Donut cloud (`sync::account_server`). Owned by
   /// `set_account_sync_server`, never by a settings save.
   #[serde(default)]

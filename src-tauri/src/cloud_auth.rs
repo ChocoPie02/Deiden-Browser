@@ -1172,7 +1172,7 @@ impl CloudAuthManager {
     Ok(Some(sync_token))
   }
 
-  /// A token for the customer's own donut-sync at `server`, which the Donut
+  /// A token for the customer's own deiden-sync at `server`, which the Donut
   /// API binds to that one address (`sync::account_server`).
   pub async fn server_sync_token(&self, server: &str) -> Result<String, String> {
     if !self.is_logged_in().await {

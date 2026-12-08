@@ -1,4 +1,4 @@
-//! `donut-sync verify-at-rest`: reads the bucket and reports what is sealed,
+//! `deiden-sync verify-at-rest`: reads the bucket and reports what is sealed,
 //! under which key, and what is still plaintext, then opens a random sample of
 //! sealed objects end to end. It writes nothing. Exit code 0 means every
 //! object is sealed under a key the server holds and every sample opened.
@@ -22,7 +22,7 @@ const PROGRESS_EVERY: Duration = Duration::from_secs(10);
 /// Plaintext keys named in the log, so a few can be looked at.
 const NAMED_PLAINTEXT: u64 = 20;
 
-const USAGE: &str = "Usage: donut-sync verify-at-rest [--prefix P] [--sample N] [--concurrency N]
+const USAGE: &str = "Usage: deiden-sync verify-at-rest [--prefix P] [--sample N] [--concurrency N]
 
 Reads S3_BUCKET and counts plaintext objects and objects sealed under each key
 of SYNC_AT_REST_KEY, then decrypts N random sealed objects in full. Writes

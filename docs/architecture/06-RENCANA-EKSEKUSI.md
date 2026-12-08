@@ -54,7 +54,7 @@ Status: **Terkonfirmasi** = sudah dicek di kode atau sumber resmi. **Dugaan kuat
 - **Selesai jika:** repo GitHub berisi kode, tanpa file sensitif, dan `git clone` dari container berhasil.
 
 **0.2 Syncthing aman** (B12)
-- Tambah `.stignore` yang mengecualikan `src-tauri/target`, `donut-sync/target`, `node_modules`, `dist`.
+- Tambah `.stignore` yang mengecualikan `src-tauri/target`, `deiden-sync/target`, `node_modules`, `dist`.
 - Aturan kerja: commit dan pull hanya dari satu device dalam satu waktu. Alternatifnya, `.git` dikecualikan dan tiap device memakai clone sendiri.
 - **Selesai jika:** ukuran sync turun dan tidak ada file `.sync-conflict` di `.git`.
 

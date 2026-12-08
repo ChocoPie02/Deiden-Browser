@@ -70,7 +70,7 @@ export type BackendErrorCode =
   | "SYNC_SERVER_STORAGE_UNREACHABLE"
   | "SYNC_SERVER_NO_ACCOUNTS"
   | "SYNC_SERVER_ADDRESS_MISMATCH"
-  | "REMOTE_NEEDS_DONUT_SYNC"
+  | "REMOTE_NEEDS_DEIDEN_SYNC"
   | "PROXY_NOT_FOUND"
   | "GROUP_NOT_FOUND"
   | "GROUP_ALREADY_EXISTS"
@@ -663,8 +663,8 @@ export function translateBackendError(t: TFunction, err: unknown): string {
       return t("backendErrors.syncServerAddressMismatch", {
         address: parsed.params?.address ?? "",
       });
-    case "REMOTE_NEEDS_DONUT_SYNC":
-      return t("backendErrors.remoteNeedsDonutSync");
+    case "REMOTE_NEEDS_DEIDEN_SYNC":
+      return t("backendErrors.remoteNeedsDeidenSync");
     case "PROXY_NOT_FOUND":
       return t("backendErrors.proxyNotFound");
     case "GROUP_NOT_FOUND":

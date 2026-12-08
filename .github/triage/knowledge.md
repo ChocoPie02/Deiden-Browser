@@ -9,7 +9,7 @@ Public facts only. The triage model reads this file and nothing else from the re
 - Other forks of Chromium or of Wayfern are not supported.
 - Each profile has its own fingerprint, cookies, extensions, and proxy or VPN.
 - Proxies: HTTP, HTTPS, HTTP over TLS, SOCKS4, SOCKS5, Shadowsocks, and Xray share links (VLESS, VMess, Trojan, Hysteria2). VLESS links with REALITY and the `xtls-rprx-vision` flow work. TUIC and AnyTLS are not supported. VPN: WireGuard. The full list is https://donutbrowser.com/docs/proxies.
-- Sync is optional. It uses Donut cloud or a `donut-sync` server that the user hosts. Self-hosted sync is free.
+- Sync is optional. It uses Donut cloud or a `deiden-sync` server that the user hosts. Self-hosted sync is free.
 - Automation: a local REST API, and MCP for AI agents. Some automation needs a paid plan. Plans are on https://donutbrowser.com/pricing. Never state prices or the contents of a plan.
 - Install kinds: macOS DMG or Homebrew; Windows installer or portable ZIP; Linux deb, rpm, AppImage, Flatpak, Snap, Nix.
 - Docs: https://donutbrowser.com/docs. The only sources of truth are donutbrowser.com and github.com/donutbrowser.
@@ -41,7 +41,7 @@ Ask only for a fact that is absent from the issue and that changes what the main
 - `fingerprint`: the test page and the exact value or verdict it shows. Whether the profile uses a proxy, and of which kind (residential, datacenter, mobile). Whether the profile OS is the same as the computer OS.
 - `proxy`: the proxy protocol. Whether the proxy check in the app passes. Whether the same proxy works outside Donut (for example with curl). Whether the problem occurs with no proxy. Never ask for the proxy address or credentials.
 - `vpn`: whether the same WireGuard config connects in the WireGuard app. Whether the problem occurs with no VPN.
-- `sync`: Donut cloud or self-hosted. The app version on each device. Whether encryption is on. The `donut-sync` version for a self-hosted server.
+- `sync`: Donut cloud or self-hosted. The app version on each device. Whether encryption is on. The `deiden-sync` version for a self-hosted server.
 - `automation`: REST API or MCP. The endpoint or tool name, the HTTP status and the response text. The client (Playwright, Puppeteer, Selenium, or the MCP client name). Whether the app shows a message about a plan.
 - `install`: the install kind. For Linux: the distribution and its version, and Wayland or X11. For macOS: the macOS version, and Apple Silicon or Intel. For Windows: Windows 10 or 11.
 - `ui`: a screenshot. The theme, the window size and the app language when they are related.

@@ -14,7 +14,7 @@ const PUBLIC_URL: &str = "https://sync.example.test";
 /// vouches for them by name; this server never sees a signing key.
 fn token_for(name: &str) -> String {
   let b64 = |v: Value| base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(v.to_string());
-  let exp = donut_sync::time::now_ms() / 1000 + 300;
+  let exp = deiden_sync::time::now_ms() / 1000 + 300;
   format!(
     "{}.{}.c2lnbmF0dXJl",
     b64(json!({ "alg": "HS256", "typ": "JWT" })),

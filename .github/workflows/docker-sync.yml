@@ -1,10 +1,10 @@
-name: Build and Push donut-sync Docker Image
+name: Build and Push deiden-sync Docker Image
 
 on:
   push:
     branches: [main]
     paths:
-      - "donut-sync/**"
+      - "deiden-sync/**"
   workflow_call:
     inputs:
       tag:
@@ -33,10 +33,12 @@ concurrency:
 
 env:
   REGISTRY: docker.io
+  # TODO: point at our own Docker Hub repository (e.g. <user>/deiden-sync)
+  # once it exists; this is still the upstream image name.
   IMAGE_NAME: donutbrowser/donut-sync
 
 jobs:
-  # donut-sync's own end-to-end suite covers which host it signs into presigned
+  # deiden-sync's own end-to-end suite covers which host it signs into presigned
   # URLs. That is the whole of the self-hosted sync failure in issue 534: sign
   # against an address only the server can reach and every client transfer dies
   # at connect while /health and /readyz stay green. Run it here, before the
@@ -49,7 +51,7 @@ jobs:
     timeout-minutes: 20
     defaults:
       run:
-        working-directory: ./donut-sync
+        working-directory: ./deiden-sync
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 #v7.0.1
@@ -65,7 +67,7 @@ jobs:
       - name: Rust cache
         uses: swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 #v2.9.3
         with:
-          workspaces: "donut-sync -> target"
+          workspaces: "deiden-sync -> target"
           save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Check formatting
@@ -78,7 +80,7 @@ jobs:
       - name: Start test storage
         run: docker compose -f docker-compose.yml up -d --wait
 
-      - name: Run donut-sync tests
+      - name: Run deiden-sync tests
         run: cargo test --locked
 
       - name: Stop test storage
@@ -137,8 +139,8 @@ jobs:
       - name: Build and push Docker image
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc #v7.4.0
         with:
-          context: ./donut-sync
-          file: ./donut-sync/Dockerfile
+          context: ./deiden-sync
+          file: ./deiden-sync/Dockerfile
           push: true
           tags: ${{ steps.tags.outputs.tags }}
           cache-from: type=gha

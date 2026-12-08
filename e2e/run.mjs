@@ -656,16 +656,16 @@ async function startSyncInfrastructure(runRoot, options, records) {
   records.push(s3);
   await waitForPort(s3Port, 30_000, s3);
 
-  const syncRoot = path.join(projectRoot, "donut-sync");
+  const syncRoot = path.join(projectRoot, "deiden-sync");
   run("cargo", ["build", "--locked"], syncRoot);
   const syncBinary = path.join(
     syncRoot,
     "target",
     "debug",
-    `donut-sync${executableSuffix}`,
+    `deiden-sync${executableSuffix}`,
   );
   // Started outside the project, so no developer .env reaches it.
-  const sync = startProcess("donut-sync", syncBinary, [], {
+  const sync = startProcess("deiden-sync", syncBinary, [], {
     cwd: runRoot,
     runRoot,
     verbose: options.verbose,

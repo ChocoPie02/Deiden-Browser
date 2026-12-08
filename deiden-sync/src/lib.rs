@@ -1,4 +1,4 @@
-//! Donut Sync: the server behind Deiden Browser's sync. It authenticates
+//! Deiden Sync: the server behind Deiden Browser's sync. It authenticates
 //! clients, scopes them to their namespace in one S3 bucket, and hands out
 //! presigned URLs, so profile files go straight between devices and storage.
 
@@ -355,7 +355,7 @@ pub async fn run() -> i32 {
     }
   };
   let port = listener.local_addr().map_or(port, |a| a.port());
-  println!("Donut Sync service running on port {port}");
+  println!("Deiden Sync service running on port {port}");
   serve(listener, state.clone(), stop_signal()).await;
   if let Some(direct) = state.sync.direct_uploads()
     && let Err(e) = direct.flush(state.sync.store().as_ref()).await

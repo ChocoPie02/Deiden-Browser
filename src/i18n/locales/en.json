@@ -2893,7 +2893,7 @@
     "syncServerStorageUnreachable": "The sync server answers, but this computer cannot connect to its storage at {{endpoint}}.",
     "syncServerNoAccounts": "This server does not accept Deiden accounts. Set SYNC_PUBLIC_URL on the server.",
     "syncServerAddressMismatch": "The server's address is {{address}}. Enter that address.",
-    "remoteNeedsDonutSync": "Remote sessions and Cookie Bot get profiles from Deiden cloud sync. This computer syncs with your own server.",
+    "remoteNeedsDeidenSync": "Remote sessions and Cookie Bot get profiles from Deiden cloud sync. This computer syncs with your own server.",
     "accountSyncUnavailable": "Deiden cannot sign in to your own server yet. Try again later.",
     "selfHostedTeamSeat": "Team accounts cannot sync with a server that uses a sync token.",
     "agentTargetInvalid": "Choose where the recipe runs: on this computer or on the remote fleet.",

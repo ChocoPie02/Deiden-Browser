@@ -22,7 +22,7 @@ Deiden Browser/
 ├── README.md                   ← User-facing readme (di-rebrand)
 ├── .rebrand.py                 ← Script mekanis rebrand dari upstream (bisa dijalankan ulang untuk sync upstream)
 ├── deploy/
-│   └── sync/                   ← Self-host `donut-sync` server
+│   └── sync/                   ← Self-host `deiden-sync` server
 │       ├── docker-compose.yml  ← Production-ready stack (sync + S3 rclone)
 │       ├── .env.example        ← Template secrets
 │       └── README.md           ← Deploy guide
@@ -35,8 +35,8 @@ Deiden Browser/
 │       ├── 01-TAHAP-1-SCRIPT-BUILDER-MCP.md       ← Local Visual Script Builder + MCP AI Orchestration
 │       ├── 02-TAHAP-2-CROSS-OS-FINGERPRINT-POOL.md ← Cross-OS tanpa gate (Camoufox) + Real-Device Pool
 │       ├── 03-TAHAP-3-DOLPHIN-ANTY-ECOSYSTEM.md   ← Dual-mode Import/Export Dolphin Anty
-│       ├── 04-TAHAP-4-NATIVE-TRANSFER-PROFILE.md  ← Encrypted .deidenpack + donut-sync Transfer Claim
-│       ├── 05-TAHAP-5-PROFILE-AUDIT-SELFHOST.md   ← Append-only Local Audit + donut-sync /v1/audit/*
+│       ├── 04-TAHAP-4-NATIVE-TRANSFER-PROFILE.md  ← Encrypted .deidenpack + deiden-sync Transfer Claim
+│       ├── 05-TAHAP-5-PROFILE-AUDIT-SELFHOST.md   ← Append-only Local Audit + deiden-sync /v1/audit/*
 │       └── 06-RENCANA-EKSEKUSI.md                 ← Langkah kecil Tahap 1 + Tahap 2 Camoufox mobile (DRAFT)
 ├── src/                        ← React + Tauri frontend (TypeScript)
 ├── src-tauri/                  ← Rust Tauri backend
@@ -50,7 +50,7 @@ Deiden Browser/
 │   │   └── ... (banyak)
 │   ├── Cargo.toml
 │   └── tauri.conf.json         ← productName="Deiden", bundle id com.deiden.browser
-├── donut-sync/                 ← Workspace Rust sibling crate untuk sync server
+├── deiden-sync/                 ← Workspace Rust sibling crate untuk sync server
 │                                 (source yang sama dengan Docker image upstream)
 └── sdk/                        ← API client libraries (node, python)
 ```
@@ -70,7 +70,7 @@ Semua gate client-side sudah di-unlock. Yang bakal gagal karena server-side:
 | Profile Management API | ✅ Full work | Local HTTP server, unlocked |
 | Cookie & Extension Management | ✅ Full work | Local |
 | Set as default browser | ✅ Full work | OS integration |
-| **20–100 cloud profile backups** | ⚠️ UI terbuka, server fail | Call ke `api.deiden.example` (placeholder). **Solusi**: self-host `donut-sync` (deploy/sync/) |
+| **20–100 cloud profile backups** | ⚠️ UI terbuka, server fail | Call ke `api.deiden.example` (placeholder). **Solusi**: self-host `deiden-sync` (deploy/sync/) |
 | **Nightly Cookie Bot (40–200 jam)** | ⚠️ UI terbuka, server fail | Donut tidak publish image. Butuh reverse-engineer (hari-an kerja) |
 | **Remote MCP for AI agents** | ⚠️ UI terbuka, server fail | WSS relay proprietary. Butuh bikin backend sendiri |
 | **Commercial use** | ✅ (AGPL-3.0 allows) | Legal, no technical gate |
@@ -146,10 +146,10 @@ pnpm exec tsrs --noEmit
 cd src-tauri && cargo fmt --check
 
 # Sibling crate quick compile check:
-cd donut-sync && cargo check --locked
+cd deiden-sync && cargo check --locked
 
 # Rust unit tests (sibling, no GTK needed):
-cd donut-sync && cargo test --lib
+cd deiden-sync && cargo test --lib
 ```
 
 ---
@@ -193,14 +193,14 @@ cd donut-sync && cargo test --lib
 - Enhance `.gitignore` (tambah Rust/Tauri target, Wayfern/Camoufox binaries, VS Code personal, dll, allow HANDOFF.md tracked)
 
 ### Sesi 6 (2026-12-07 — Architecture Blueprint gabungan Dolphin Anty + Deiden)
-- Audit arsitektur Deiden (`recipes.rs`, `recorder.rs`, `mcp_server.rs`, `profile_import/`, `profile/portable.rs`, `profile_totp.rs`, `team_activity.rs`, `donut-sync/`, `camoufox.rs`, `wayfern_manager.rs`)
+- Audit arsitektur Deiden (`recipes.rs`, `recorder.rs`, `mcp_server.rs`, `profile_import/`, `profile/portable.rs`, `profile_totp.rs`, `team_activity.rs`, `deiden-sync/`, `camoufox.rs`, `wayfern_manager.rs`)
 - Desain arsitektur lengkap di `docs/architecture/` (1 overview + 5 tahap):
   - `00-OVERVIEW.md` — Peta arsitektur, invariants (Local-First, Rust-Native, Secret-by-Reference di MCP, Engine-Agnostic `AutomationDriver`)
   - `01-TAHAP-1-SCRIPT-BUILDER-MCP.md` — Local Visual Script Builder (XYFlow DAG, native Rust executor, reusable `{{profile.*}}`/`{{totp.*}}`/`{{secrets.*}}`/CSV, full MCP CRUD + dry-run/step-debug + locator discovery)
   - `02-TAHAP-2-CROSS-OS-FINGERPRINT-POOL.md` — Hybrid Dual-Engine Cross-OS tanpa gate (Camoufox Phase 2.2–2.4 + Wayfern override) + Real-Device Fingerprint Pool
   - `03-TAHAP-3-DOLPHIN-ANTY-ECOSYSTEM.md` — Dual-mode Import/Export Dolphin Anty (Local API `localhost:3001` + File Bundle JSON/Cookies)
-  - `04-TAHAP-4-NATIVE-TRANSFER-PROFILE.md` — Dual Transfer Mode (`.deidenpack` Argon2id+AES-GCM + `donut-sync` `/v1/transfers/*` one-time claim)
-  - `05-TAHAP-5-PROFILE-AUDIT-SELFHOST.md` — Append-only Local Audit Store (`profile_audit.db`) + `donut-sync` `/v1/audit/*` + MCP read tool
+  - `04-TAHAP-4-NATIVE-TRANSFER-PROFILE.md` — Dual Transfer Mode (`.deidenpack` Argon2id+AES-GCM + `deiden-sync` `/v1/transfers/*` one-time claim)
+  - `05-TAHAP-5-PROFILE-AUDIT-SELFHOST.md` — Append-only Local Audit Store (`profile_audit.db`) + `deiden-sync` `/v1/audit/*` + MCP read tool
 
 
 ### Sesi 7 (2026-12-07: rencana eksekusi)
@@ -209,6 +209,11 @@ cd donut-sync && cargo test --lib
 - Tulis `docs/architecture/06-RENCANA-EKSEKUSI.md` (langkah 1.1–1.16 dan 2.0–2.8, masing-masing dengan file + kriteria selesai). Belum ada kode diubah.
 - Temuan: `CamoufoxConfig` pakai serde camelCase (`navigatorUserAgent`), padahal Camoufox kemungkinan membaca `navigator.userAgent`. Preset Pixel 8 juga pakai UA Chrome di engine Gecko. Keduanya masuk langkah 2.0.
 
+### Sesi 8 (2026-12-08: repo baru + rename sync server)
+- Repo dipindah ke history git baru (`chore: initial import`), `.git` upstream lama di-backup ke folder backup lokal. Push ke GitHub belum (laptop belum login GitHub).
+- Rename `donut-sync/` → `deiden-sync/`: crate/binary `deiden-sync` (`deiden_sync`), script `test:deiden-sync`, CI workflow, Dockerfile, e2e/harness, docs. Error code `REMOTE_NEEDS_DONUT_SYNC` → `REMOTE_NEEDS_DEIDEN_SYNC` (key `backendErrors.remoteNeedsDeidenSync` di semua locale). `deploy/sync/docker-compose.yml` sekarang build dari `deiden-sync/` lokal.
+- Kompatibilitas (sengaja TIDAK di-rename): folder profil `.donut-sync/`, prefix bucket `.donut-sync-at-rest/` dan `.donut-sync-manifest`, string HKDF/token `donut-sync ... v1` (ganti = data at-rest lama tak bisa dibuka), test vector presign (bucket `donut-sync`), `IMAGE_NAME` Docker Hub di `docker-sync.yml` (TODO image sendiri). Env test `DEIDEN_SYNC_TEST_S3_*` masih membaca `DONUT_SYNC_TEST_S3_*` sebagai fallback. Path HTTP API tidak berubah.
+- Belum diverifikasi kompilasi: laptop ini tidak punya Rust toolchain dan `node_modules`. Jalankan `cd deiden-sync && cargo check --locked && cargo test --lib --locked` dan `pnpm exec tsc --noEmit` di mesin yang punya toolchain.
 ---
 
 ## 6. Open items / TODO lanjutan

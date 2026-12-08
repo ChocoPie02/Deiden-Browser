@@ -14,7 +14,7 @@ const PUBLIC_KEY: &str = include_str!("fixtures/test-jwt-public.pem");
 const INTERNAL_KEY: &str = "test-internal-key";
 
 fn now() -> i64 {
-  donut_sync::time::now_ms() / 1000
+  deiden_sync::time::now_ms() / 1000
 }
 
 fn sign(claims: Value) -> String {
@@ -24,7 +24,7 @@ fn sign(claims: Value) -> String {
     b64(json!({ "alg": "RS256", "typ": "JWT" })),
     b64(claims)
   );
-  let der = donut_sync::jwt::pem_decode(PRIVATE_KEY).unwrap().1;
+  let der = deiden_sync::jwt::pem_decode(PRIVATE_KEY).unwrap().1;
   let pair = RsaKeyPair::from_pkcs8(&der).unwrap();
   let mut signature = vec![0; pair.public_modulus_len()];
   pair

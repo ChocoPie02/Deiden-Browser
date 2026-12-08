@@ -31,7 +31,7 @@ yarn-error.log*
 # Main Tauri crate (hundreds of MB of build artifacts)
 /src-tauri/target/
 # Workspace sibling crates
-/donut-sync/target/
+/deiden-sync/target/
 /e2e/app/target/
 /e2e/app/Cargo.lock
 # Local override for Rust toolchain / linker config — commit `.cargo/config.toml`

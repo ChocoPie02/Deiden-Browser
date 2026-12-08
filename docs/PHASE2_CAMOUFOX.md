@@ -25,7 +25,7 @@ engine. Desktop personas stay on Wayfern.
   config JSON client-side, set env var, spawn process. No cross-OS gate
   because Camoufox is open-source and client-controlled.
 - **No cookie bot / scheduled automation / cross-device sync differences.**
-  Camoufox profiles sync via `donut-sync` the same way Wayfern profiles do
+  Camoufox profiles sync via `deiden-sync` the same way Wayfern profiles do
   (the sync server is engine-agnostic; it ships the profile folder bytes).
 
 ## Sub-phases

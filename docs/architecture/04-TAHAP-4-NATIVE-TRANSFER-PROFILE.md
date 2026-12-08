@@ -1,6 +1,6 @@
 # Tahap 4: Native Profile Transfer (CPA / Marketplace)
 
-**Tujuan Tahap 4:** Menghadirkan fitur transfer profil tingkat lanjut untuk jual-beli akun CPA/marketplace maupun serah terima klien melalui dua mekanisme: **(1) Encrypted Marketplace Bundle (`.deidenpack`)** yang portabel dan aman dikirim via Telegram/marketplace, serta **(2) Self-Hosted One-Time Transfer Claim** melalui server `donut-sync`.
+**Tujuan Tahap 4:** Menghadirkan fitur transfer profil tingkat lanjut untuk jual-beli akun CPA/marketplace maupun serah terima klien melalui dua mekanisme: **(1) Encrypted Marketplace Bundle (`.deidenpack`)** yang portabel dan aman dikirim via Telegram/marketplace, serta **(2) Self-Hosted One-Time Transfer Claim** melalui server `deiden-sync`.
 
 ---
 
@@ -59,16 +59,16 @@ Saat buyer klik **Import `.deidenpack`**:
 
 ---
 
-## 3. Mode 2: Self-Hosted One-Time Transfer Claim (`donut-sync`)
+## 3. Mode 2: Self-Hosted One-Time Transfer Claim (`deiden-sync`)
 
-Untuk pengiriman ukuran besar (50–500 MB per profil) atau handover antar anggota tim / buyer yang mengakses instance `donut-sync` yang sama (atau bucket S3 presigned URL).
+Untuk pengiriman ukuran besar (50–500 MB per profil) atau handover antar anggota tim / buyer yang mengakses instance `deiden-sync` yang sama (atau bucket S3 presigned URL).
 
-### 3.1 Alur Transfer via `donut-sync`
+### 3.1 Alur Transfer via `deiden-sync`
 
 ```mermaid
 sequenceDiagram
   participant Seller as Deiden (Seller)
-  participant Sync as donut-sync (/v1/transfers)
+  participant Sync as deiden-sync (/v1/transfers)
   participant S3 as S3 Storage
   participant Buyer as Deiden (Buyer)
 
@@ -87,7 +87,7 @@ sequenceDiagram
 
 ### 3.2 Keamanan & Ketahanan Self-Host
 
-- **Zero-Knowledge Server:** `donut-sync` dan S3 hanya menyimpan blob `payload.enc` yang sudah dienkripsi di client seller dengan passphrase. Admin server `donut-sync` maupun S3 tidak dapat membaca cookies, TOTP, atau password di dalam paket.
+- **Zero-Knowledge Server:** `deiden-sync` dan S3 hanya menyimpan blob `payload.enc` yang sudah dienkripsi di client seller dengan passphrase. Admin server `deiden-sync` maupun S3 tidak dapat membaca cookies, TOTP, atau password di dalam paket.
 - **One-Time Claim + TTL:** `claim_code` (format ringkas mudah disalin, mis. `DTR-XXXX-XXXX-XXXX` dengan token acak 128-bit di balik lookup hash) otomatis kedaluwarsa setelah TTL (default 24 jam, maks 7 hari) dan otomatis dihapus dari S3 setelah `ack` dari buyer.
 - **Bulk Transfer:** Mendukung pemilihan beberapa profil sekaligus (mis. jual 10 akun ter-bundel dalam 1 batch transfer claim).
 
@@ -106,9 +106,9 @@ sequenceDiagram
 |---|---|---|
 | **Ubah** | `src-tauri/src/profile/portable.rs` | Upgrade ke v2 `.deidenpack` (Argon2id + AES-256-GCM + zstd), dukungan `password_protected` re-encryption, toggle proxy/TOTP/secrets/scripts |
 | **Ubah** | `src-tauri/src/profile_totp.rs` | Tambah fungsi internal `export_for_transfer` & `import_from_transfer` (hanya dipanggil saat flag eksplisit user aktif) |
-| **Baru** | `src-tauri/src/profile/transfer_remote.rs` | Client untuk `donut-sync` `/v1/transfers/*` (upload, claim, ack, progress events) |
-| **Baru** | `donut-sync/src/transfers.rs` | Route `/v1/transfers/init`, `ready`, `claim`, `ack`, TTL garbage collection di S3 |
-| **Ubah** | `donut-sync/src/http.rs` | Daftarkan route `/v1/transfers/*` |
+| **Baru** | `src-tauri/src/profile/transfer_remote.rs` | Client untuk `deiden-sync` `/v1/transfers/*` (upload, claim, ack, progress events) |
+| **Baru** | `deiden-sync/src/transfers.rs` | Route `/v1/transfers/init`, `ready`, `claim`, `ack`, TTL garbage collection di S3 |
+| **Ubah** | `deiden-sync/src/http.rs` | Daftarkan route `/v1/transfers/*` |
 | **Ubah** | `src-tauri/src/lib.rs` & `e2e/coverage-map.mjs` | Command baru `export_marketplace_pack`, `create_transfer_claim`, `redeem_transfer_claim` |
 | **Baru** | `src/components/transfer-profile-dialog.tsx` | UI wizard Seller (toggles + passphrase + mode file/claim link) & Buyer (claim code / file preview) |
 
@@ -118,5 +118,5 @@ sequenceDiagram
 
 - [ ] Ekspor profil dengan `cookies + proxy + TOTP + secrets` ke `.deidenpack`, lalu impor di instance/data_dir Deiden lain yang bersih: TOTP menghasilkan kode valid, proxy terpasang, dan sesi browser tetap login.
 - [ ] Paket gagal dibuka dengan passphrase salah (autentikasi AEAD gagal bersih tanpa korupsi data).
-- [ ] Alur `init -> upload -> claim -> ack` pada `donut-sync` berjalan end-to-end terhadap S3 (`rclone serve s3`), dan objek terhapus setelah claim selesai.
-- [ ] `pnpm format && pnpm lint && pnpm test` serta `cd donut-sync && cargo test` lulus.
+- [ ] Alur `init -> upload -> claim -> ack` pada `deiden-sync` berjalan end-to-end terhadap S3 (`rclone serve s3`), dan objek terhapus setelah claim selesai.
+- [ ] `pnpm format && pnpm lint && pnpm test` serta `cd deiden-sync && cargo test` lulus.

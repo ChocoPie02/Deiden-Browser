@@ -31,7 +31,7 @@ SKIP_DIRS = {
 SKIP_PATHS = {
     "LICENSE", "CONTRIBUTOR_LICENSE_AGREEMENT.md", "CODE_OF_CONDUCT.md",
     "SECURITY.md",
-    "pnpm-lock.yaml", "src-tauri/Cargo.lock", "donut-sync/Cargo.lock",
+    "pnpm-lock.yaml", "src-tauri/Cargo.lock", "deiden-sync/Cargo.lock",
     ".rebrand.py",
 }
 

@@ -32,8 +32,8 @@ async fn ensure_sync_server_available() {
           "Sync server is not healthy. Health check returned status: {}\n\
           Server URL: {}\n\
           Please ensure:\n\
-          1. MinIO is running (docker compose up -d in donut-sync/)\n\
-          2. donut-sync server is running (cd donut-sync && pnpm start:dev)\n\
+          1. MinIO is running (docker compose up -d in deiden-sync/)\n\
+          2. deiden-sync server is running (cd deiden-sync && pnpm start:dev)\n\
           3. SYNC_SERVER_URL environment variable is set correctly",
           response.status(),
           get_sync_server_url()
@@ -45,8 +45,8 @@ async fn ensure_sync_server_available() {
         "Cannot connect to sync server: {}\n\
         Server URL: {}\n\
         Please ensure:\n\
-        1. MinIO is running (docker compose up -d in donut-sync/)\n\
-        2. donut-sync server is running (cd donut-sync && pnpm start:dev)\n\
+        1. MinIO is running (docker compose up -d in deiden-sync/)\n\
+        2. deiden-sync server is running (cd deiden-sync && pnpm start:dev)\n\
         3. SYNC_SERVER_URL environment variable is set correctly\n\
         4. Network connectivity is available",
         e,

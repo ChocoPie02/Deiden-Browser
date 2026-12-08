@@ -2893,7 +2893,7 @@
     "syncServerStorageUnreachable": "同期サーバーは応答していますが、このコンピューターは {{endpoint}} のストレージに接続できません。",
     "syncServerNoAccounts": "このサーバーは Deiden アカウントを受け付けません。サーバーで SYNC_PUBLIC_URL を設定してください。",
     "syncServerAddressMismatch": "サーバーのアドレスは {{address}} です。そのアドレスを入力してください。",
-    "remoteNeedsDonutSync": "リモートセッションと Cookie Bot は Deiden クラウド同期からプロファイルを取得します。このコンピューターは独自のサーバーと同期しています。",
+    "remoteNeedsDeidenSync": "リモートセッションと Cookie Bot は Deiden クラウド同期からプロファイルを取得します。このコンピューターは独自のサーバーと同期しています。",
     "accountSyncUnavailable": "Deiden はまだ独自のサーバーにサインインできません。後でもう一度お試しください。",
     "selfHostedTeamSeat": "チームアカウントは、同期トークンを使うサーバーとは同期できません。",
     "agentTargetInvalid": "レシピを実行する場所を選んでください: このコンピューターかリモートフリートです。",

@@ -2893,7 +2893,7 @@
     "syncServerStorageUnreachable": "Eşitleme sunucusu yanıt veriyor, ancak bu bilgisayar {{endpoint}} adresindeki depolamaya bağlanamıyor.",
     "syncServerNoAccounts": "Bu sunucu Deiden hesaplarını kabul etmiyor. Sunucuda SYNC_PUBLIC_URL değerini ayarlayın.",
     "syncServerAddressMismatch": "Sunucunun adresi {{address}}. Bu adresi girin.",
-    "remoteNeedsDonutSync": "Uzak oturumlar ve Cookie Bot profilleri Deiden cloud eşitlemesinden alır. Bu bilgisayar kendi sunucunuzla eşitleniyor.",
+    "remoteNeedsDeidenSync": "Uzak oturumlar ve Cookie Bot profilleri Deiden cloud eşitlemesinden alır. Bu bilgisayar kendi sunucunuzla eşitleniyor.",
     "accountSyncUnavailable": "Deiden henüz kendi sunucunuzda oturum açamıyor. Daha sonra tekrar deneyin.",
     "selfHostedTeamSeat": "Ekip hesapları, eşitleme jetonu kullanan bir sunucuyla eşitlenemez.",
     "agentTargetInvalid": "Tarifin nerede çalışacağını seçin: bu bilgisayarda veya uzak filoda.",

@@ -1,5 +1,5 @@
 //! Where a device syncs: Donut cloud, a signed-in paid account's own
-//! donut-sync server, or a server opened by a shared `SYNC_TOKEN`.
+//! deiden-sync server, or a server opened by a shared `SYNC_TOKEN`.
 //!
 //! The app signs in to an account's own server with a short token the Donut
 //! API issues for its one address, and the server asks the API whose the token
@@ -49,7 +49,7 @@ pub struct SyncSourceState {
   pub self_hosted_server: Option<String>,
 }
 
-/// The address in the one form the Donut API and donut-sync also write: scheme,
+/// The address in the one form the Donut API and deiden-sync also write: scheme,
 /// host and port as the URL parser writes them, then the path without trailing
 /// slashes. A token is bound to this exact string.
 pub fn normalize_server_url(raw: &str) -> Option<String> {
@@ -207,7 +207,7 @@ pub async fn self_hosted_picked() -> bool {
 /// shared-token pick is already Donut cloud on disk once sync has started.
 pub fn cloud_run_refusal() -> Option<String> {
   let source = resolve(&load()?, true, false)?;
-  (source != SyncSource::Cloud).then(|| crate::backend_error("REMOTE_NEEDS_DONUT_SYNC"))
+  (source != SyncSource::Cloud).then(|| crate::backend_error("REMOTE_NEEDS_DEIDEN_SYNC"))
 }
 
 /// Forget the own server and the pick at sign-out; the next account starts on
@@ -506,7 +506,7 @@ mod tests {
 
   #[test]
   fn writes_one_form_for_every_way_to_type_the_same_address() {
-    // The same cases as the API and donut-sync: a token only matches when all
+    // The same cases as the API and deiden-sync: a token only matches when all
     // three write the address alike.
     for typed in [
       "https://Sync.Example.com",

@@ -238,7 +238,7 @@ async fn route(state: &Arc<AppState>, parts: &Parts, body: Body) -> Response<Res
     (&Method::GET, "/") => Response::builder()
       .header(header::CONTENT_TYPE, "text/html; charset=utf-8")
       .header(header::CONTENT_LENGTH, "18")
-      .body(full("Donut Sync Service"))
+      .body(full("Deiden Sync Service"))
       .expect("static response parts are valid"),
     (&Method::GET, "/health") => json_response(200, &json!({ "status": "ok" })),
     (&Method::GET, "/readyz") => readiness(state).await,
@@ -541,7 +541,7 @@ mod tests {
       "[::1]:3929",
       "[fd00::1]:3929",
       "nas.local",
-      "donut-sync:3929",
+      "deiden-sync:3929",
     ] {
       assert_eq!(scheme_for(host, true, Some("http")), "http", "{host}");
       assert_eq!(scheme_for(host, true, Some("https")), "https", "{host}");

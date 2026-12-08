@@ -3756,7 +3756,7 @@ async fn run_profile_remote(
     .ok_or((StatusCode::NOT_FOUND, "profile not found".to_string()))?;
 
   // The profile must exist in cloud storage before a remote host can open it —
-  // the VM pulls it from donut-sync, and a profile that has never synced would
+  // the VM pulls it from deiden-sync, and a profile that has never synced would
   // launch an empty browser and then push that emptiness back over the real one.
   if let Err(reason) = remote_launch_precondition(profile).await {
     return Err((StatusCode::BAD_REQUEST, reason));
@@ -6031,7 +6031,7 @@ mod tests {
   // decide whether the profile exists in cloud storage at all.
   // /run-remote exists precisely so a profile can run on a host of ITS OWN OS
   // when this machine is the wrong one. The gate is cloud sync: a remote host
-  // obtains the profile from donut-sync, so a profile that has never synced
+  // obtains the profile from deiden-sync, so a profile that has never synced
   // would launch an empty browser and push that emptiness over the real one.
   #[test]
   fn remote_launch_takes_a_built_in_blocklist_but_not_the_custom_list() {
