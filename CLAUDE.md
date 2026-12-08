@@ -4,7 +4,7 @@ This is the Deiden Browser fork (github.com/ChocoPie02/Deiden-Browser), not upst
 
 - `git add` and `git commit` need no permission. The commit message is one line, `<type>: <summary>`, under about 50 characters, no scope, no description. Types: feat, fix, refactor, perf, test, docs, chore, ci, build, style, revert.
 - Work for a step of the plan (`docs/architecture/06-RENCANA-EKSEKUSI.md`) goes on its own branch and pull request. Creating that branch, pushing it and opening the pull request need no extra permission.
-- Never push to `main` directly and never force-push a branch that is not your own. An agent may merge its own pull request once the CI checks relevant to it are green (the user's rule, 2026-12-08); pull requests opened by anyone else are merged by the user.
+- Never push to `main` directly and never force-push a branch that is not your own. An agent may merge its own pull request once the CI checks relevant to it are green (the user's rule, 2026-12-08). When a check is red, find the cause and fix it before going on. When that fix needs an earlier pull request merged first, the agent may merge the earlier one while it is still red, then open a follow-up pull request with the fix. Pull requests opened by anyone else are merged by the user.
 - Any other command that rewrites history or discards work (`reset --hard`, `rebase` of shared branches, `clean`, `stash drop`, deleting branches) needs the user's explicit authorization for that exact command. Read-only git is always allowed.
 - The working folder is mirrored between devices with Syncthing, with `.git` excluded. Each device keeps its own clone; sync code through GitHub, not through Syncthing.
 
