@@ -153,6 +153,8 @@ jobs:
       contents: read
       actions: read
     with:
+      # Code scanning is off in this repository, so SARIF uploads fail.
+      upload-sarif: false
       scan-args: |-
         -r
         --config=osv-scanner.toml
