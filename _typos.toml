@@ -30,6 +30,8 @@ bui = "bui"
 # German and French words in the tray menu labels (tray.rs).
 Alle = "Alle"
 cours = "cours"
+# "Fase" (phase) names a step of the Indonesian plan in code comments.
+Fase = "Fase"
 
 [default.extend-identifiers]
 # Chrome Web Store extension name in the known-VPN list.
