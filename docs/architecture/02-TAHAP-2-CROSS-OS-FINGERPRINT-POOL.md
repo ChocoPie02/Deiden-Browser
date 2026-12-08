@@ -1,5 +1,7 @@
 # Tahap 2: Cross-OS Tanpa Gate + Real-Device Fingerprint Pool
 
+> **Perubahan engine (2026-12-08):** Wayfern dan Camoufox diganti oleh **Fury**. Pool fingerprint dipetakan ke **persona JSON Fury**, bukan ke `CAMOU_CONFIG` atau `identity_overrides`. *Capture Real Device* memakai `fury-detect persona`, dan konsistensi pool diuji dengan `fingerprintjs` + detect-suite Fury. Persona Android/iOS dipindah ke fase device Android asli. Lihat [07-ENGINE-FURY](07-ENGINE-FURY.md).
+
 **Tujuan Tahap 2:** Menghadirkan kemampuan generate **Windows, macOS, Linux, Android, dan iOS fingerprint tanpa plan gate**, didukung oleh **Real-Device Fingerprint Pool** yang koheren secara hardware/software, sekaligus melengkapi integrasi **Camoufox** (Phase 2.2–2.4) agar dapat dijalankan penuh oleh **Script Builder** (Tahap 1).
 
 ---

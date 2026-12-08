@@ -1,8 +1,10 @@
-# Rencana Eksekusi Bertahap (v2): Tahap 1 Script Builder + MCP & Tahap 2 Camoufox
+# Rencana Eksekusi Bertahap (v2): Tahap 1 Script Builder + MCP & Engine Fury
 
 **Status:** DRAFT v2, menunggu persetujuan user. Belum ada kode yang diubah.
 **Tanggal:** 2026-12-07 · **Menggantikan:** v1 (langkah 1.1–1.16 / 2.0–2.8, isinya diserap ke fase di bawah)
-**Acuan:** [00-OVERVIEW](00-OVERVIEW.md) · [Tahap 1](01-TAHAP-1-SCRIPT-BUILDER-MCP.md) · [Tahap 2](02-TAHAP-2-CROSS-OS-FINGERPRINT-POOL.md) · [PHASE2_CAMOUFOX](../PHASE2_CAMOUFOX.md)
+**Acuan:** [00-OVERVIEW](00-OVERVIEW.md) · [Engine Fury](07-ENGINE-FURY.md) · [Tahap 1](01-TAHAP-1-SCRIPT-BUILDER-MCP.md) · [Tahap 2](02-TAHAP-2-CROSS-OS-FINGERPRINT-POOL.md) · [PHASE2_CAMOUFOX](../PHASE2_CAMOUFOX.md) (usang)
+
+> **Perubahan engine (2026-12-08, keputusan user):** Wayfern dan Camoufox diganti oleh **Fury** (Chromium 155, patch BSD-3/AGPL) sebagai satu-satunya engine, dengan `fingerprintjs` sebagai alat QA fingerprint. Fase 6 lama (Camoufox) diganti Fase 6 Fury. Rincian di [07-ENGINE-FURY](07-ENGINE-FURY.md).
 
 v2 ini lahir dari review ulang kode. Ternyata ada beberapa asumsi di blueprint Tahap 1–2 yang tidak cocok dengan kode sebenarnya. Asumsi-asumsi itu dicatat di **Register Bug & Risiko**. Fase-fasenya disusun ulang supaya pemblokir besar dikerjakan lebih dulu.
 
@@ -15,11 +17,11 @@ Status: **Terkonfirmasi** = sudah dicek di kode atau sumber resmi. **Dugaan kuat
 | ID | Temuan | Status | Bukti | Ditangani di |
 |---|---|---|---|---|
 | B1 | **Tidak ada transport MCP lokal.** Mesin MCP (`mcp_server.rs`) hanya dilayani lewat bridge cloud (`mcp_remote.rs` → cloud Deiden, yang URL-nya placeholder `api.deiden.example`). Akibatnya Claude, Cursor, dan client lain tidak bisa terhubung sama sekali. Seluruh tujuan Tahap 1 bergantung pada ini, tapi blueprint tidak menyebutnya. | Dugaan kuat | AGENTS.md: *"mcp_server.rs: MCP tool engine, served over the remote bridge"* dan *"mcp_integrations.rs: remote endpoint with bearer"*. Di file yang sudah dicek, `handle_message_with` tidak dipanggil dari tempat lain. | Fase 1 |
-| B2 | **Key `CAMOU_CONFIG` salah format.** `CamoufoxConfig` memakai `serde(rename_all="camelCase")` sehingga menghasilkan `navigatorUserAgent`. Camoufox membaca `navigator.userAgent`, `screen.width`, `webGl:vendor`, `geolocation:latitude`. Akibatnya fingerprint diabaikan. | Terkonfirmasi | `browser/settings/properties.json` di repo Camoufox | Fase 6.1 |
-| B3 | **Field yang tidak dikenal atau sudah dihapus Camoufox:** `navigator.vendor`, `navigator.deviceMemory` (tidak pernah ada); `navigator.languages`, `battery:*`, `webrtc:localipv4/6` (dihapus di 156.0.1-beta.32). Pengganti yang benar: `locale:all` / `headers.Accept-Language`, `webrtc:ipv4/ipv6`. | Terkonfirmasi | properties.json | Fase 6.1 |
-| B4 | **Persona mobile tidak bisa koheren di Camoufox.** README Camoufox: *"Camoufox presents Firefox identities only"* dan spoof touchscreen = *"a touchscreen laptop, not a phone"*. Preset Pixel 8 (UA Chrome) pasti mismatch. iOS mustahil koheren karena semua browser iOS memakai WebKit. | Terkonfirmasi, **keputusan Terbuka** | README Camoufox | Fase 6.0 |
-| B5 | **Asumsi Marionette mungkin salah.** Camoufox dibuat untuk Playwright (protokol Juggler). Belum pasti Marionette aktif di build Camoufox. Alternatif modern: WebDriver BiDi (bawaan Firefox). | Dugaan kuat | Desain Camoufox berbasis Playwright | Fase 6.7 |
-| B6 | **Batas panjang env var Windows** (32.767 karakter). `CAMOU_CONFIG` dengan daftar font + parameter WebGL bisa melewatinya. Perlu dicek apakah Camoufox menerima pecahan `CAMOU_CONFIG_1..N`. | Dugaan | Batas OS Windows | Fase 6.4 |
+| B2 | **Key `CAMOU_CONFIG` salah format.** `CamoufoxConfig` memakai `serde(rename_all="camelCase")` sehingga menghasilkan `navigatorUserAgent`. Camoufox membaca `navigator.userAgent`, `screen.width`, `webGl:vendor`, `geolocation:latitude`. Akibatnya fingerprint diabaikan. | Terkonfirmasi | `browser/settings/properties.json` di repo Camoufox | **Gugur** (Camoufox diganti Fury) |
+| B3 | **Field yang tidak dikenal atau sudah dihapus Camoufox:** `navigator.vendor`, `navigator.deviceMemory` (tidak pernah ada); `navigator.languages`, `battery:*`, `webrtc:localipv4/6` (dihapus di 156.0.1-beta.32). Pengganti yang benar: `locale:all` / `headers.Accept-Language`, `webrtc:ipv4/ipv6`. | Terkonfirmasi | properties.json | **Gugur** (Camoufox diganti Fury) |
+| B4 | **Persona mobile tidak bisa koheren di Camoufox.** README Camoufox: *"Camoufox presents Firefox identities only"* dan spoof touchscreen = *"a touchscreen laptop, not a phone"*. Preset Pixel 8 (UA Chrome) pasti mismatch. iOS mustahil koheren karena semua browser iOS memakai WebKit. | Terkonfirmasi | README Camoufox | **Gugur**: Fury juga tanpa persona mobile, jadi mobile pindah ke fase device Android asli (B19) |
+| B5 | **Asumsi Marionette mungkin salah.** Camoufox dibuat untuk Playwright (protokol Juggler). Belum pasti Marionette aktif di build Camoufox. Alternatif modern: WebDriver BiDi (bawaan Firefox). | Dugaan kuat | Desain Camoufox berbasis Playwright | **Gugur** (Camoufox diganti Fury) |
+| B6 | **Batas panjang env var Windows** (32.767 karakter). `CAMOU_CONFIG` dengan daftar font + parameter WebGL bisa melewatinya. Perlu dicek apakah Camoufox menerima pecahan `CAMOU_CONFIG_1..N`. | Dugaan | Batas OS Windows | **Gugur** (Camoufox diganti Fury) |
 | B7 | **Recorder membuang input password.** `recorder.rs::typing_step()` mengembalikan `None` kalau `is_password`. | Terkonfirmasi | `recorder.rs:122` | Fase 5.3 |
 | B8 | **Recipes hanya cloud.** `recipes.rs` adalah HTTP client ke `CLOUD_API_URL`, jadi CRUD maupun run gagal. | Terkonfirmasi | `recipes.rs:86–292` | Fase 5.4 |
 | B9 | **Repo GitHub `ChocoPie02/Deiden-Browser` masih kosong.** `.git` lokal masih menunjuk ke upstream `donutbrowser/donutbrowser` dan berupa clone *shallow*. Push dari clone shallow ke remote baru biasanya ditolak. | Terkonfirmasi | `.git/config`, `.git/shallow` | Fase 0.1 |
@@ -28,6 +30,7 @@ Status: **Terkonfirmasi** = sudah dicek di kode atau sumber resmi. **Dugaan kuat
 | B12 | **Syncthing di 2 device.** Kalau `.git`, `src-tauri/target/`, dan `node_modules/` ikut disinkron, `.git` bisa korup bila kedua device commit bersamaan, dan sync bisa sangat berat. | Risiko | Info dari user | Fase 0.2 |
 | B13 | **Teks yang diketik bisa bocor.** Handler MCP `type_text` / `run_actions` mungkin menyertakan teks yang diketik di hasil atau log. Ini harus dicek sebelum secret dialirkan lewat tools itu. | Dugaan | Hasil `run_actions` memuat teks hasil setiap step | Fase 3.3 |
 | B14 | **AGENTS.md masih milik upstream.** Isinya menyapa maintainer upstream dan memuat aturan PR upstream (melarang trailer AI, aturan git ketat). Perlu disesuaikan untuk fork ini. | Terkonfirmasi | AGENTS.md | Fase 0.4 |
+| B15–B23 | **Engine Fury:** Linux bukan target, proyek muda, 31 CDP `Wayfern.*` tanpa padanan, CDP mati secara default, tanpa persona mobile/Firefox, build Windows unsigned, skema persona belum terdokumentasi, migrasi profil lama. Rincian di [07-ENGINE-FURY](07-ENGINE-FURY.md) §4 | Terkonfirmasi, K1–K3 **Terbuka** | README Fury, grep repo | Fase 6 |
 
 ---
 
@@ -39,7 +42,7 @@ Status: **Terkonfirmasi** = sudah dicek di kode atau sumber resmi. **Dugaan kuat
 - Ada Tauri command baru → `e2e/coverage-map.mjs` diperbarui
 - Ada MCP tool baru → tool itu masuk tepat satu toolset di `mcp_toolsets.rs`, dan kalau mengubah data, ikut didaftarkan di `team_roles.rs`
 - Ada string UI baru → key-nya ada di semua `src/i18n/locales/*.json`
-- Fitur lama tidak rusak: launch Wayfern, tools MCP `core`, sync
+- Fitur lama tidak rusak: launch engine aktif (Wayfern sampai Fase 6.8, setelah itu Fury), tools MCP `core`, sync
 - Satu PR per langkah (atau per beberapa langkah kecil), dan HANDOFF.md §5 diperbarui
 
 ---
@@ -117,12 +120,12 @@ Status: **Terkonfirmasi** = sudah dicek di kode atau sumber resmi. **Dugaan kuat
 
 ---
 
-## Fase 3: Driver Wayfern + Secret
+## Fase 3: Driver CDP + Secret (Wayfern sekarang, Fury setelah 6.4)
 
 **3.1 `McpToolDriver`** (perubahan desain dari blueprint). Driver ini **memakai ulang mesin tool MCP yang sudah ada**, bukan merangkai `cdp_target` dari nol. Kode sudah punya `navigate`, `click_locator`, `type_locator`, `wait_for`, `press_key`, `scroll`, `screenshot`, `evaluate_javascript` lengkap dengan humanisasi, penanganan dialog, rate limiter, serta pause/take-over dari `agent_console`.
 - Tambah `pub(crate) async fn call_tool_internal(tool, args)` di `McpServer`, memakai caller tanpa sesi.
 - Mapping `NodeKind` → tool + argumen.
-- **Untung:** perilaku identik dengan yang dipakai AI hari ini, kodenya jauh lebih sedikit, dan kalau nanti tools MCP mendukung Camoufox, executor otomatis ikut mendukung.
+- **Untung:** perilaku identik dengan yang dipakai AI hari ini, kodenya jauh lebih sedikit, dan begitu tools MCP jalan di Fury, executor otomatis ikut jalan tanpa perubahan.
 
 **3.2 Penyimpanan secret per profil:** modul baru `profile_secrets.rs` yang memakai `vault::seal/open` (polanya sama dengan `profile_totp.rs`). Ada Tauri command untuk set/list nama/hapus. Nilai secret **tidak pernah** dikembalikan ke MCP.
 
@@ -172,44 +175,28 @@ Status: **Terkonfirmasi** = sudah dicek di kode atau sumber resmi. **Dugaan kuat
 
 ---
 
-## Fase 6: Camoufox (berjalan paralel setelah Fase 0)
+## Fase 6: Engine Fury, menggantikan Wayfern & Camoufox (paralel setelah Fase 0)
 
-**6.0 KEPUTUSAN: arah persona mobile** (B4, **masih terbuka**). Pilihannya:
-- **A.** Android sebagai *Firefox for Android* (UA Gecko yang koheren). Perilaku mobile seperti `pointer: coarse`, touch event, orientasi, dan viewport mobile **tidak** diemulasikan Camoufox, jadi tetap bisa terdeteksi oleh sosmed. iOS di-drop.
-- **B.** Camoufox dipakai untuk **cross-OS desktop** saja (Windows/macOS/Linux tanpa gate), karena di situ kekuatannya. Persona mobile dipindah ke fase terpisah memakai device/emulator Android asli (misalnya lewat ADB/scrcpy).
-- **C.** Tetap preset Pixel/iPhone seperti sekarang, dengan menerima risiko deteksi tinggi.
-- Saran sementara: **B**, dengan A sebagai mode eksperimental. Fase 6.1–6.5 tetap berguna untuk pilihan mana pun.
+Rencana lengkap, tabel perubahan, register B15–B23, dan keputusan K1–K3 ada di [07-ENGINE-FURY](07-ENGINE-FURY.md). Ringkasannya:
 
-**6.1 Perbaiki serialisasi `CamoufoxConfig`** (B2, B3)
-- `serde(rename = "navigator.userAgent")` dan seterusnya untuk tiap field
-- field yang tidak ada di properties.json dibuang
-- tambah `headers.User-Agent`, `headers.Accept-Language`, `locale:*`, `webrtc:ipv4`
-- vendor salinan `properties.json` (versi rilis yang dipakai) dan buat test: **setiap key hasil serialisasi harus ada dan tidak berstatus removed**
-- **Selesai jika:** test lulus, dan preset tersusun sesuai keputusan 6.0
+- **6.0** Spike di Windows: launch Fury core + persona + proxy `deiden-proxy` + CDP; uji tools MCP `core`, detect-suite Fury, `fingerprintjs`, browserleaks; baca skema persona; coba profil Wayfern lama
+- **6.1** Vendoring patch + `shared/` (atribusi, `NOTICE`), pin versi + SHA-256, mirror binary di rilis Deiden
+- **6.2** Model `FuryPersona` + validator, field profil `persona`
+- **6.3** `chromium_common.rs` dari bagian generik `wayfern_manager.rs`
+- **6.4** `BrowserType::Fury` + `fury_manager.rs` (launch/stop/status, persona file, CDP, proxy, timezone dari `fingerprint_consistency.rs`)
+- **6.5** Gate fitur per engine + padanan CDP standar untuk download, persepsi/locator, recorder/synchronizer, agent tasks (K3)
+- **6.6** Harness QA: `fingerprintjs` v5 lokal + detect-suite Fury di `e2e:browser` (`visitorId` stabil per profil, berbeda antar profil, cocok dengan persona dan proxy)
+- **6.7** UI pemilih persona + i18n; profil baru selalu Fury
+- **6.8** Migrasi profil lama, lalu hapus kode Wayfern (terms, token, downloader) dan Camoufox (K2)
+- **6.9** Linux sesuai K1
 
-**6.2 Field profil**: `camoufox_config: Option<CamoufoxConfig>` + `persona_os` di `profile/types.rs`. Ini terpisah dari `host_os`, yang dipakai `local_os_refusal()` untuk mengikat data dir. Serde default dipakai supaya profil lama tetap bisa dimuat.
-
-**6.3 Generator `user.js`** (fungsi murni) di `camoufox_manager.rs`: proxy ke worker `deiden-proxy` lokal (`socks_remote_dns`), port remote-control, telemetry dan update dimatikan
-
-**6.4 `launch_camoufox` + dispatch** di `browser_runner.rs`
-- env `CAMOU_CONFIG` (cek batas panjang di Windows, B6)
-- `-profile <dir>`
-- registrasi PID, Stop, dan status
-
-**6.5 Paritas proxy, geo, dan WebRTC**: lewat `fingerprint_consistency.rs` untuk timezone, locale, geolocation, dan `webrtc:ipv4`, yang mengikuti exit IP proxy
-
-**6.6 UI**: pemilih engine + preset di `create-profile-dialog.tsx` dan file baru `camoufox-config-form.tsx`, i18n
-
-**6.7 Driver otomasi Camoufox** (B5)
-- Spike dulu ½ hari untuk memastikan protokol mana yang hidup di binary Camoufox: Marionette, WebDriver BiDi, atau Juggler. Lalu implementasikan `CamoufoxDriver`.
-- Kalau pakai pendekatan 3.1, cukup buat dispatch per engine di tools MCP `core`, dan executor otomatis ikut mendukung.
-
-**6.8 Template multi-akun + MULTI_AKUN.md** diperbarui sesuai keputusan 6.0
+Persona mobile (B4) dipindah ke fase terpisah memakai device Android asli.
 
 - **Selesai jika:**
-  - profil Camoufox launch dari Windows
-  - browserleaks menunjukkan UA, platform, screen, timezone, dan WebRTC sesuai config dan proxy
-  - script yang sama jalan di Wayfern dan Camoufox
+  - semua profil baru memakai Fury
+  - tools MCP `core` dan script Fase 3–5 jalan di Fury
+  - harness 6.6 hijau
+  - tidak ada lagi pemanggilan `Wayfern.*` atau unduhan Wayfern/Camoufox
 
 ---
 
@@ -230,8 +217,8 @@ flowchart LR
   F0 --> F2[Fase 2 Inti engine]
   F1 --> F3[Fase 3 Driver+Secret]
   F2 --> F3 --> F4[Fase 4 MCP scripts] --> F5[Fase 5 Perluasan] --> F7[Fase 7 Editor XYFlow]
-  F0 --> F6[Fase 6 Camoufox]
-  F6 -.6.7 butuh.-> F3
+  F0 --> F6[Fase 6 Engine Fury]
+  F6 -.6.5 butuh.-> F3
 ```
 
 **Cara kerja yang diusulkan:** semua pekerjaan dilakukan di repo GitHub. Satu branch dan satu PR per langkah, dengan test Rust dijalankan di CI/container Linux. Test manual yang butuh app (0.3, 3.1, 4, 6.4) dijalankan di Windows kamu setelah `git pull`.
