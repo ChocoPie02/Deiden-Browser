@@ -1,0 +1,21 @@
+//! Local Script Builder: automation scripts as a node graph (`ScriptGraph`),
+//! stored on this machine and run natively in Rust against any engine through
+//! the `AutomationDriver` trait.
+//!
+//! Layout:
+//! - `model`: the graph, its nodes and edges, as stored and as sent over MCP
+//! - `store`: one JSON file per script under `<data_dir>/scripts/`
+//! - `validator`: structural checks that need no browser
+//! - `driver`: the engine-agnostic `AutomationDriver` trait
+//! - `executor`: walks a graph against a driver and records a `RunTrace`
+//!
+//! Nothing outside this module calls into it yet: the Tauri commands, the MCP
+//! `scripts` toolset and the Wayfern driver come in the next phases (see
+//! docs/architecture/06-RENCANA-EKSEKUSI.md, Fase 3 and 4).
+#![allow(dead_code)]
+
+pub mod driver;
+pub mod executor;
+pub mod model;
+pub mod store;
+pub mod validator;
