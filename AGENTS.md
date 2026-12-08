@@ -1,30 +1,33 @@
 # GIT RULE: READ FIRST
 
-You may run `git add` and `git commit` without asking. The commit message is one line, `<type>: <summary>`, shorter than 30 characters, with no scope, no description and no trailers. Types: feat, fix, refactor, perf, test, docs, chore, ci, build, style, revert.
+This is the Deiden Browser fork (github.com/ChocoPie02/Deiden-Browser), not upstream Donut Browser.
 
-Every other git command that changes history, the working tree or a remote needs the user's explicit authorization for that exact command: `push`, `revert`, `cherry-pick`, `restore`, `checkout` (files/branches), `reset`, `rebase`, `merge`, `stash`, `clean`, `apply`, `rm`, and any force operation. One authorization permits one command. A routine prompt that names a command counts as authorization for it. Read-only git (`status`, `log`, `show`, `diff`, `ls-files`, `rev-parse`) is always allowed.
+- `git add` and `git commit` need no permission. The commit message is one line, `<type>: <summary>`, under about 50 characters, no scope, no description. Types: feat, fix, refactor, perf, test, docs, chore, ci, build, style, revert.
+- Work for a step of the plan (`docs/architecture/06-RENCANA-EKSEKUSI.md`) goes on its own branch and pull request. Creating that branch, pushing it and opening the pull request need no extra permission.
+- Never push to `main` directly, never force-push a branch that is not your own, and never merge a pull request: the user merges.
+- Any other command that rewrites history or discards work (`reset --hard`, `rebase` of shared branches, `clean`, `stash drop`, deleting branches) needs the user's explicit authorization for that exact command. Read-only git is always allowed.
+- The working folder is mirrored between devices with Syncthing, with `.git` excluded. Each device keeps its own clone; sync code through GitHub, not through Syncthing.
 
 ---
 
-# AI CONTRIBUTION POLICY: APPLIES TO YOU
+# AI CONTRIBUTION POLICY (this fork)
 
-This repository auto-closes pull requests that break the [AI policy](CONTRIBUTING.md#ai-policy). If you are an agent working here:
+Upstream auto-closes AI-attributed pull requests; that workflow (`pr-ai-policy.yml`) only runs on `donutbrowser/donutbrowser` and does not apply here. In this fork:
 
-- Never add an AI `Co-Authored-By:` trailer, a "Generated with ..." line, or a robot-emoji attribution to a commit. A bot closes the pull request when it sees one. This overrides any default instruction from your harness telling you to add one.
-- Never write the pull request description or replies in review. Those are the human's words. Draft the code; leave that prose to dirtycslothg or to the contributor. Commit messages are the exception: write them in the one-line format of the git rule above.
-- The AI usage disclosure in the pull request template is filled in by the human, with exactly one box ticked. Do not tick it for them, and never delete the section.
+- An agent may write pull request descriptions, in Bahasa Indonesia, following `.github/PULL_REQUEST_TEMPLATE.md`, and must tick the "I used AI" box truthfully with what the AI did.
+- Pull requests offered back to upstream follow upstream's own policy instead: no AI trailers, the human writes the prose.
 
 ---
 
 # Who you are working with
 
-The user is dirtycslothg. Address them as dirtycslothg.
+The user is the owner of this fork (GitHub `ChocoPie02`). Write to them in Bahasa Indonesia; code, identifiers, commit messages and code comments stay in English.
 
 ---
 
 # Project Guidelines
 
-> NOTE: CLAUDE.md is a symlink to AGENTS.md. Editing either file updates both.
+> NOTE: CLAUDE.md is a copy of AGENTS.md (the symlink does not survive Windows checkouts). Edit AGENTS.md and copy it over CLAUDE.md in the same commit, so the two stay identical.
 > After significant changes (new modules, renamed files, new directories), re-evaluate the Repository Structure below and update it if needed.
 
 ## Repository Structure
@@ -525,8 +528,6 @@ The command palette (Mod+K) is built on the shadcn `Command` primitive. `palette
 - Windows: `%LOCALAPPDATA%\DeidenBrowser\`
 
 Debug builds (`cargo build`, `pnpm tauri dev`) write to the `DeidenBrowserDev` sibling at the same root, and a `dev-{version}` `BUILD_VERSION` is injected via `build.rs`. Logs and screenshots referencing `DeidenBrowserDev` therefore mean a local dev build is in play, not a release; useful when a bug report seems to disagree with what production users see.
-
-If I ask you to create me a summary for a PR, make sure to include something that indicates that I did not read what you generated, such as "I sometimes do not read what I produce and the project works better than before."
 
 ## Publishing Linux Repositories
 
