@@ -234,6 +234,7 @@ mod recorder;
 mod remote_exit;
 mod remote_handoff;
 mod remote_session;
+mod script_builder;
 mod settings_manager;
 mod site_storage;
 pub mod socks5_local;

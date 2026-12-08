@@ -1,0 +1,515 @@
+//! The data model of a script: a directed graph of nodes joined by edges.
+//!
+//! The shape is what is stored in `<data_dir>/scripts/<id>.json`, what the MCP
+//! `scripts` toolset reads and writes, and what the visual editor draws, so a
+//! field renamed here is a stored-format change: bump `SCHEMA_VERSION` and
+//! keep reading the old name with `#[serde(alias)]`.
+
+use serde::{Deserialize, Serialize};
+
+/// The stored-format version this build writes.
+pub const SCHEMA_VERSION: u32 = 1;
+
+/// Handle names an edge may leave a node by.
+pub mod handle {
+  pub const NEXT: &str = "next";
+  pub const ERROR: &str = "error";
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ScriptGraph {
+  pub id: String,
+  #[serde(default = "default_schema_version")]
+  pub schema_version: u32,
+  pub name: String,
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub description: Option<String>,
+  #[serde(default)]
+  pub tags: Vec<String>,
+  /// Parameters a run supplies: plain variables, per-profile secrets, dataset
+  /// columns. Declared up front so a caller (and the AI) knows what a script
+  /// needs without reading every node.
+  #[serde(default)]
+  pub inputs: Vec<ScriptInputParam>,
+  pub nodes: Vec<ScriptNode>,
+  #[serde(default)]
+  pub edges: Vec<ScriptEdge>,
+  #[serde(default)]
+  pub defaults: ExecutionDefaults,
+  #[serde(default)]
+  pub created_at: u64,
+  #[serde(default)]
+  pub updated_at: u64,
+}
+
+fn default_schema_version() -> u32 {
+  SCHEMA_VERSION
+}
+
+impl ScriptGraph {
+  /// An empty script holding only its `Start` node.
+  pub fn new(name: impl Into<String>) -> Self {
+    let now = now_secs();
+    Self {
+      id: uuid::Uuid::new_v4().to_string(),
+      schema_version: SCHEMA_VERSION,
+      name: name.into(),
+      description: None,
+      tags: Vec::new(),
+      inputs: Vec::new(),
+      nodes: vec![ScriptNode::new("start", NodeKind::Start)],
+      edges: Vec::new(),
+      defaults: ExecutionDefaults::default(),
+      created_at: now,
+      updated_at: now,
+    }
+  }
+
+  pub fn node(&self, id: &str) -> Option<&ScriptNode> {
+    self.nodes.iter().find(|node| node.id == id)
+  }
+
+  /// The edges that leave `node_id`, in stored order.
+  pub fn edges_from<'a>(&'a self, node_id: &'a str) -> impl Iterator<Item = &'a ScriptEdge> + 'a {
+    self.edges.iter().filter(move |edge| edge.source == node_id)
+  }
+
+  /// Where `node_id` goes on `handle`, if anywhere.
+  pub fn target_of<'a>(&'a self, node_id: &'a str, handle: &str) -> Option<&'a str> {
+    self
+      .edges_from(node_id)
+      .find(|edge| edge.handle() == handle)
+      .map(|edge| edge.target.as_str())
+  }
+}
+
+pub fn now_secs() -> u64 {
+  std::time::SystemTime::now()
+    .duration_since(std::time::UNIX_EPOCH)
+    .map(|d| d.as_secs())
+    .unwrap_or(0)
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ScriptInputParam {
+  pub key: String,
+  pub kind: InputKind,
+  #[serde(default)]
+  pub required: bool,
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub description: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum InputKind {
+  /// `{{vars.<key>}}`: a value the caller passes in, visible in traces.
+  Var,
+  /// `{{secrets.<key>}}`: a per-profile sealed secret. Only its name is ever
+  /// shown; the value is resolved at the moment of use and redacted.
+  Secret,
+  /// `{{row.<key>}}`: a column of the dataset bound to each profile in a batch.
+  Row,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ScriptNode {
+  pub id: String,
+  #[serde(flatten)]
+  pub kind: NodeKind,
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub label: Option<String>,
+  #[serde(default)]
+  pub position: NodePosition,
+  /// A disabled node is passed through: the run follows its `next` edge
+  /// without acting.
+  #[serde(default)]
+  pub disabled: bool,
+  /// On failure, follow `next` instead of stopping when there is no `error`
+  /// edge.
+  #[serde(default)]
+  pub continue_on_error: bool,
+  /// Overrides `ExecutionDefaults::node_timeout_ms` for this node.
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub timeout_ms: Option<u64>,
+}
+
+impl ScriptNode {
+  pub fn new(id: impl Into<String>, kind: NodeKind) -> Self {
+    Self {
+      id: id.into(),
+      kind,
+      label: None,
+      position: NodePosition::default(),
+      disabled: false,
+      continue_on_error: false,
+      timeout_ms: None,
+    }
+  }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
+pub struct NodePosition {
+  pub x: f64,
+  pub y: f64,
+}
+
+/// What a node does. Stored flattened into the node as `"type": "<kind>"` plus
+/// the kind's own fields.
+///
+/// This is the first set (Fase 2). Control flow (`if_else`, `loop`,
+/// `try_catch`, `sub_flow`) and data nodes (`set_var`, `extract`, `totp_code`,
+/// ...) come in Fase 5.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum NodeKind {
+  /// The single entry point of a script.
+  Start,
+  Navigate {
+    url: String,
+    #[serde(default)]
+    wait_until: WaitUntil,
+  },
+  Click {
+    target: TargetSpec,
+  },
+  Type {
+    target: TargetSpec,
+    /// May hold template tokens such as `{{secrets.password}}`.
+    text: String,
+    /// Replace what the field holds (default) instead of appending.
+    #[serde(default = "yes")]
+    clear_first: bool,
+  },
+  WaitFor {
+    condition: WaitCondition,
+  },
+  /// Pause for a random time in `[min_ms, max_ms]`.
+  Sleep {
+    min_ms: u64,
+    max_ms: u64,
+  },
+}
+
+fn yes() -> bool {
+  true
+}
+
+impl NodeKind {
+  /// The stored `type` tag, for messages.
+  pub fn name(&self) -> &'static str {
+    match self {
+      NodeKind::Start => "start",
+      NodeKind::Navigate { .. } => "navigate",
+      NodeKind::Click { .. } => "click",
+      NodeKind::Type { .. } => "type",
+      NodeKind::WaitFor { .. } => "wait_for",
+      NodeKind::Sleep { .. } => "sleep",
+    }
+  }
+
+  /// The handles an edge may leave this kind of node by.
+  pub fn handles(&self) -> &'static [&'static str] {
+    match self {
+      NodeKind::Start | NodeKind::Sleep { .. } => &[handle::NEXT],
+      NodeKind::Navigate { .. }
+      | NodeKind::Click { .. }
+      | NodeKind::Type { .. }
+      | NodeKind::WaitFor { .. } => &[handle::NEXT, handle::ERROR],
+    }
+  }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum WaitUntil {
+  /// The document has been parsed.
+  #[default]
+  DomContentLoaded,
+  /// The `load` event has fired.
+  Load,
+}
+
+/// How a node names an element: a semantic locator (preferred, it survives
+/// markup changes) or a CSS selector. Exactly one of the two.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+pub struct TargetSpec {
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub locator: Option<Locator>,
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub selector: Option<String>,
+}
+
+impl TargetSpec {
+  pub fn selector(css: impl Into<String>) -> Self {
+    Self {
+      locator: None,
+      selector: Some(css.into()),
+    }
+  }
+
+  pub fn locator(locator: Locator) -> Self {
+    Self {
+      locator: Some(locator),
+      selector: None,
+    }
+  }
+
+  /// A short, secret-free description for traces and messages.
+  pub fn describe(&self) -> String {
+    match (&self.locator, &self.selector) {
+      (Some(locator), _) => locator.describe(),
+      (None, Some(css)) => format!("css {css:?}"),
+      (None, None) => "nothing".to_string(),
+    }
+  }
+}
+
+/// The same fields as the MCP tools' `locator` argument (`click_locator`,
+/// `type_locator`), so a node maps onto those tools one to one.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Locator {
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub role: Option<String>,
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub name: Option<String>,
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub name_contains: Option<String>,
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub text: Option<String>,
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub text_contains: Option<String>,
+  #[serde(default, skip_serializing_if = "Vec::is_empty")]
+  pub attributes: Vec<LocatorAttribute>,
+}
+
+impl Locator {
+  pub fn is_empty(&self) -> bool {
+    self.role.is_none()
+      && self.name.is_none()
+      && self.name_contains.is_none()
+      && self.text.is_none()
+      && self.text_contains.is_none()
+      && self.attributes.is_empty()
+  }
+
+  pub fn describe(&self) -> String {
+    let mut parts = Vec::new();
+    if let Some(role) = &self.role {
+      parts.push(format!("role={role}"));
+    }
+    if let Some(name) = &self.name {
+      parts.push(format!("name={name:?}"));
+    }
+    if let Some(name) = &self.name_contains {
+      parts.push(format!("name~{name:?}"));
+    }
+    if let Some(text) = &self.text {
+      parts.push(format!("text={text:?}"));
+    }
+    if let Some(text) = &self.text_contains {
+      parts.push(format!("text~{text:?}"));
+    }
+    for attribute in &self.attributes {
+      parts.push(format!("[{}={:?}]", attribute.name, attribute.value));
+    }
+    parts.join(" ")
+  }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct LocatorAttribute {
+  pub name: String,
+  pub value: String,
+}
+
+/// What a `wait_for` node waits for. Mirrors the MCP `wait_for` tool.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct WaitCondition {
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub text: Option<String>,
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub selector: Option<String>,
+  /// Wait for the text or element to go away instead.
+  #[serde(default)]
+  pub gone: bool,
+}
+
+/// One directed edge: leave `source` by `source_handle`, go to `target`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ScriptEdge {
+  pub id: String,
+  pub source: String,
+  /// `next` when absent.
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub source_handle: Option<String>,
+  pub target: String,
+}
+
+impl ScriptEdge {
+  pub fn new(
+    id: impl Into<String>,
+    source: impl Into<String>,
+    source_handle: Option<&str>,
+    target: impl Into<String>,
+  ) -> Self {
+    Self {
+      id: id.into(),
+      source: source.into(),
+      source_handle: source_handle.map(str::to_string),
+      target: target.into(),
+    }
+  }
+
+  pub fn handle(&self) -> &str {
+    self.source_handle.as_deref().unwrap_or(handle::NEXT)
+  }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ExecutionDefaults {
+  /// How long one node may take before it fails with a timeout.
+  #[serde(default = "default_node_timeout_ms")]
+  pub node_timeout_ms: u64,
+  /// The most nodes one run executes, a guard against a graph that never ends.
+  #[serde(default = "default_max_steps")]
+  pub max_steps: u32,
+  /// Type with human key timing (default) instead of pasting.
+  #[serde(default = "yes")]
+  pub humanize_typing: bool,
+}
+
+pub const DEFAULT_NODE_TIMEOUT_MS: u64 = 30_000;
+pub const DEFAULT_MAX_STEPS: u32 = 2_000;
+
+fn default_node_timeout_ms() -> u64 {
+  DEFAULT_NODE_TIMEOUT_MS
+}
+
+fn default_max_steps() -> u32 {
+  DEFAULT_MAX_STEPS
+}
+
+impl Default for ExecutionDefaults {
+  fn default() -> Self {
+    Self {
+      node_timeout_ms: DEFAULT_NODE_TIMEOUT_MS,
+      max_steps: DEFAULT_MAX_STEPS,
+      humanize_typing: true,
+    }
+  }
+}
+
+#[cfg(test)]
+mod tests {
+  use super::*;
+
+  pub(crate) fn login_script() -> ScriptGraph {
+    let mut graph = ScriptGraph::new("login");
+    graph.inputs.push(ScriptInputParam {
+      key: "password".to_string(),
+      kind: InputKind::Secret,
+      required: true,
+      description: None,
+    });
+    graph.nodes.extend([
+      ScriptNode::new(
+        "open",
+        NodeKind::Navigate {
+          url: "https://example.com/login".to_string(),
+          wait_until: WaitUntil::Load,
+        },
+      ),
+      ScriptNode::new(
+        "pw",
+        NodeKind::Type {
+          target: TargetSpec::locator(Locator {
+            role: Some("textField".to_string()),
+            name: Some("Password".to_string()),
+            ..Locator::default()
+          }),
+          text: "{{secrets.password}}".to_string(),
+          clear_first: true,
+        },
+      ),
+    ]);
+    graph.edges.extend([
+      ScriptEdge::new("e1", "start", None, "open"),
+      ScriptEdge::new("e2", "open", Some("next"), "pw"),
+    ]);
+    graph
+  }
+
+  #[test]
+  fn a_graph_round_trips_through_json() {
+    let graph = login_script();
+    let json = serde_json::to_string(&graph).unwrap();
+    let back: ScriptGraph = serde_json::from_str(&json).unwrap();
+    assert_eq!(graph, back);
+  }
+
+  #[test]
+  fn a_node_is_stored_flat_with_its_type_tag() {
+    let graph = login_script();
+    let value = serde_json::to_value(&graph).unwrap();
+    let pw = &value["nodes"][2];
+    assert_eq!(pw["type"], "type");
+    assert_eq!(pw["id"], "pw");
+    assert_eq!(pw["text"], "{{secrets.password}}");
+    assert_eq!(pw["target"]["locator"]["role"], "textField");
+    assert_eq!(value["schema_version"], SCHEMA_VERSION);
+  }
+
+  #[test]
+  fn a_minimal_stored_script_fills_its_defaults() {
+    let json = r#"{
+      "id": "s1",
+      "name": "minimal",
+      "nodes": [
+        { "id": "start", "type": "start" },
+        { "id": "nap", "type": "sleep", "min_ms": 10, "max_ms": 20 }
+      ],
+      "edges": [{ "id": "e", "source": "start", "target": "nap" }]
+    }"#;
+    let graph: ScriptGraph = serde_json::from_str(json).unwrap();
+    assert_eq!(graph.schema_version, SCHEMA_VERSION);
+    assert_eq!(graph.defaults, ExecutionDefaults::default());
+    assert_eq!(graph.target_of("start", handle::NEXT), Some("nap"));
+    assert!(!graph.nodes[1].disabled);
+  }
+
+  #[test]
+  fn a_type_node_clears_the_field_unless_told_not_to() {
+    let node: ScriptNode = serde_json::from_str(
+      r##"{ "id": "t", "type": "type", "target": { "selector": "#q" }, "text": "x" }"##,
+    )
+    .unwrap();
+    assert!(matches!(
+      node.kind,
+      NodeKind::Type {
+        clear_first: true,
+        ..
+      }
+    ));
+  }
+
+  #[test]
+  fn the_locator_uses_the_mcp_tools_field_names() {
+    let target = TargetSpec::locator(Locator {
+      name_contains: Some("Sign".to_string()),
+      text_contains: Some("in".to_string()),
+      ..Locator::default()
+    });
+    let value = serde_json::to_value(&target).unwrap();
+    assert_eq!(value["locator"]["nameContains"], "Sign");
+    assert_eq!(value["locator"]["textContains"], "in");
+  }
+
+  #[test]
+  fn an_unknown_node_type_is_refused() {
+    let result: Result<ScriptNode, _> =
+      serde_json::from_str(r#"{ "id": "x", "type": "teleport" }"#);
+    assert!(result.is_err());
+  }
+}
