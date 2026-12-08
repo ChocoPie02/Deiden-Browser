@@ -1114,7 +1114,12 @@ impl ApiServer {
       .map_err(|e| crate::backend_error_with_detail("INTERNAL_ERROR", e))?
       .port();
 
-    let v1_routes = build_v1_router();
+    let v1_routes = build_v1_router().route(
+      LOCAL_MCP_PATH,
+      axum::routing::post(local_mcp_post)
+        .get(local_mcp_get)
+        .delete(local_mcp_delete),
+    );
     #[cfg(feature = "e2e")]
     let v1_routes = v1_routes.route("/v1/e2e/mcp", axum::routing::post(e2e_mcp_message));
 
@@ -1170,6 +1175,117 @@ impl ApiServer {
 
     self.port = None;
     Ok(())
+  }
+}
+
+/// Where AI clients on this machine reach the MCP tool engine.
+pub const LOCAL_MCP_PATH: &str = "/mcp";
+
+#[derive(Debug, Deserialize)]
+struct LocalMcpQuery {
+  toolsets: Option<String>,
+}
+
+/// An `Origin` a local MCP request may carry: none (a CLI or desktop client),
+/// or a page served from this machine. Anything else is a web page trying to
+/// reach the engine through the browser (DNS rebinding), which the MCP
+/// Streamable HTTP transport requires servers to refuse.
+fn is_local_origin(headers: &HeaderMap) -> bool {
+  let Some(origin) = headers.get(header::ORIGIN) else {
+    return true;
+  };
+  let Ok(origin) = origin.to_str() else {
+    return false;
+  };
+  let Some(rest) = origin
+    .strip_prefix("http://")
+    .or_else(|| origin.strip_prefix("https://"))
+  else {
+    return false;
+  };
+  let host = if let Some(bracketed) = rest.strip_prefix('[') {
+    bracketed.split(']').next().unwrap_or_default()
+  } else {
+    rest.split([':', '/']).next().unwrap_or_default()
+  };
+  matches!(
+    host.to_ascii_lowercase().as_str(),
+    "localhost" | "127.0.0.1" | "::1" | "tauri.localhost"
+  )
+}
+
+fn local_mcp_session(headers: &HeaderMap) -> Option<&str> {
+  headers
+    .get("mcp-session-id")
+    .and_then(|value| value.to_str().ok())
+    .filter(|value| !value.is_empty())
+}
+
+/// The MCP Streamable HTTP transport, answered with plain JSON (no SSE):
+/// one JSON-RPC message per POST, the session id in `Mcp-Session-Id`.
+/// Behind the same bearer token and terms check as the REST API.
+async fn local_mcp_post(
+  headers: HeaderMap,
+  Query(query): Query<LocalMcpQuery>,
+  body: axum::body::Bytes,
+) -> Response {
+  use crate::mcp_server::{McpOutcome, McpServer};
+  if !is_local_origin(&headers) {
+    log::warn!("Local MCP refused reason=foreign_origin");
+    return StatusCode::FORBIDDEN.into_response();
+  }
+  match McpServer::instance()
+    .handle_message_with(
+      local_mcp_session(&headers),
+      &body,
+      query.toolsets.as_deref(),
+    )
+    .await
+  {
+    McpOutcome::Body {
+      body,
+      new_session_id,
+    } => {
+      let mut response = Json(body).into_response();
+      if let Some(id) = new_session_id.and_then(|id| header::HeaderValue::from_str(&id).ok()) {
+        response.headers_mut().insert("mcp-session-id", id);
+      }
+      response
+    }
+    McpOutcome::Accepted => StatusCode::ACCEPTED.into_response(),
+    // 404 tells a Streamable HTTP client to initialize a new session.
+    McpOutcome::UnknownSession => StatusCode::NOT_FOUND.into_response(),
+    McpOutcome::BadRequest => StatusCode::BAD_REQUEST.into_response(),
+    McpOutcome::RateLimited { retry_after_secs } => (
+      StatusCode::TOO_MANY_REQUESTS,
+      [(header::RETRY_AFTER, retry_after_secs.to_string())],
+    )
+      .into_response(),
+  }
+}
+
+/// The engine never pushes to a client, so there is no SSE stream to open.
+async fn local_mcp_get() -> Response {
+  (
+    StatusCode::METHOD_NOT_ALLOWED,
+    [(header::ALLOW, "POST, DELETE")],
+  )
+    .into_response()
+}
+
+/// A client ending its session.
+async fn local_mcp_delete(headers: HeaderMap) -> Response {
+  if !is_local_origin(&headers) {
+    return StatusCode::FORBIDDEN.into_response();
+  }
+  match local_mcp_session(&headers) {
+    Some(session) => {
+      crate::mcp_server::McpServer::instance()
+        .end_session(session)
+        .await;
+      StatusCode::NO_CONTENT.into_response()
+    }
+    None => StatusCode::BAD_REQUEST.into_response(),
   }
 }
 
@@ -8055,3 +8171,157 @@ mod tests {
 #[cfg(all(test, feature = "e2e"))]
 #[path = "api_server_fingerprint_browser_tests.rs"]
 mod fingerprint_browser_tests;
+
+#[cfg(test)]
+mod local_mcp_tests {
+  use super::*;
+
+  async fn serve() -> String {
+    crate::mcp_server::McpServer::instance().mark_engine_ready_for_tests();
+    let app: Router = Router::new().route(
+      LOCAL_MCP_PATH,
+      axum::routing::post(local_mcp_post)
+        .get(local_mcp_get)
+        .delete(local_mcp_delete),
+    );
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    tokio::spawn(async move {
+      axum::serve(listener, app).await.unwrap();
+    });
+    format!("http://127.0.0.1:{port}{LOCAL_MCP_PATH}")
+  }
+
+  fn client() -> reqwest::Client {
+    reqwest::Client::builder().no_proxy().build().unwrap()
+  }
+
+  const INITIALIZE: &str = r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"test","version":"1"}}}"#;
+
+  #[tokio::test]
+  async fn a_client_initializes_lists_tools_and_ends_its_session() {
+    let url = serve().await;
+    let http = client();
+
+    let response = http
+      .post(&url)
+      .header("content-type", "application/json")
+      .header("accept", "application/json, text/event-stream")
+      .body(INITIALIZE)
+      .send()
+      .await
+      .unwrap();
+    assert_eq!(response.status(), 200);
+    let session = response
+      .headers()
+      .get("mcp-session-id")
+      .expect("initialize hands out a session id")
+      .to_str()
+      .unwrap()
+      .to_string();
+    let body: serde_json::Value = response.json().await.unwrap();
+    assert!(body["result"]["serverInfo"]["name"].is_string(), "{body}");
+
+    let notified = http
+      .post(&url)
+      .header("mcp-session-id", &session)
+      .body(r#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#)
+      .send()
+      .await
+      .unwrap();
+    assert_eq!(notified.status(), 202);
+
+    let listed: serde_json::Value = http
+      .post(format!("{url}?toolsets=core"))
+      .header("mcp-session-id", &session)
+      .body(r#"{"jsonrpc":"2.0","id":2,"method":"tools/list"}"#)
+      .send()
+      .await
+      .unwrap()
+      .json()
+      .await
+      .unwrap();
+    let tools = listed["result"]["tools"].as_array().expect("a tool list");
+    assert!(
+      tools.iter().any(|tool| tool["name"] == "list_profiles"),
+      "{listed}"
+    );
+
+    let ended = http
+      .delete(&url)
+      .header("mcp-session-id", &session)
+      .send()
+      .await
+      .unwrap();
+    assert_eq!(ended.status(), 204);
+
+    let after = http
+      .post(&url)
+      .header("mcp-session-id", &session)
+      .body(r#"{"jsonrpc":"2.0","id":3,"method":"tools/list"}"#)
+      .send()
+      .await
+      .unwrap();
+    assert_eq!(after.status(), 404, "an ended session must re-initialize");
+  }
+
+  #[tokio::test]
+  async fn a_web_page_from_another_origin_is_refused() {
+    let url = serve().await;
+    let refused = client()
+      .post(&url)
+      .header("origin", "https://evil.example")
+      .body(INITIALIZE)
+      .send()
+      .await
+      .unwrap();
+    assert_eq!(refused.status(), 403);
+  }
+
+  #[tokio::test]
+  async fn get_and_garbage_are_answered_by_the_transport_rules() {
+    let url = serve().await;
+    let http = client();
+    let get = http.get(&url).send().await.unwrap();
+    assert_eq!(get.status(), 405);
+    assert_eq!(get.headers()["allow"], "POST, DELETE");
+
+    let garbage = http.post(&url).body("not json").send().await.unwrap();
+    assert_eq!(garbage.status(), 400);
+
+    let no_session = http.delete(&url).send().await.unwrap();
+    assert_eq!(no_session.status(), 400);
+  }
+
+  #[test]
+  fn only_local_origins_pass() {
+    let with = |origin: &str| {
+      let mut headers = HeaderMap::new();
+      headers.insert(header::ORIGIN, origin.parse().unwrap());
+      is_local_origin(&headers)
+    };
+    assert!(
+      is_local_origin(&HeaderMap::new()),
+      "no Origin: a CLI client"
+    );
+    for origin in [
+      "http://localhost",
+      "http://localhost:5173",
+      "http://127.0.0.1:10108",
+      "https://LOCALHOST",
+      "http://[::1]:8080",
+      "http://tauri.localhost",
+    ] {
+      assert!(with(origin), "{origin}");
+    }
+    for origin in [
+      "https://evil.example",
+      "http://localhost.evil.example",
+      "http://127.0.0.1.nip.io",
+      "null",
+      "file://",
+    ] {
+      assert!(!with(origin), "{origin}");
+    }
+  }
+}
