@@ -219,7 +219,7 @@ cd deiden-sync && cargo test --lib
 ### Sesi 9 (2026-12-08: keputusan K1–K3 + spike Fury 6.0)
 - K1–K3 diputuskan user: Linux ditunda sampai Fury di Windows stabil; Wayfern/Camoufox dihapus setelah paritas fitur inti; agent tasks dibekukan lalu dibangun ulang di atas CDP.
 - Spike 6.0 bagian riset kode selesai (`docs/architecture/07-ENGINE-FURY.md` §8.1): Fury kini Chromium 158, config core lewat handle warisan (`--fury-fp-file-handle`), CDP cukup `--remote-debugging-port`, skema persona terbaca, persona Android sudah ada di Fury.
-- Uji di Windows (§8.2) selesai di laptop: CDP dan persona inti cocok, `visitorId` stabil per seed, profil Wayfern lama terbuka dengan cookie utuh. Bocor: layar dan media devices (B24); registry ekstensi Chrome (B25).
+- Uji di Windows (§8.2) selesai di laptop: CDP dan persona inti cocok, `visitorId` stabil per seed, profil Wayfern lama terbuka dengan cookie utuh. Layar dan media devices memakai nilai asli mesin, disengaja oleh Fury (B24); registry ekstensi Chrome (B25).
 
 ## 6. Open items / TODO lanjutan
 

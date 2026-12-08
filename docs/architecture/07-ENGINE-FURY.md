@@ -63,7 +63,7 @@ Konsekuensinya:
 | B21 | **Skema persona JSON.** Sudah terbaca: `shared/persona.schema.json` + struct `Persona` di `shared-rs/src/persona.rs`. Core tidak membaca persona, tapi **config core** hasil `Persona::derive_core_config(seed, ctx)` | Selesai (riset kode, §8) |
 | B22 | **Migrasi profil lama.** Identitas Wayfern tidak bisa diterjemahkan 1:1 ke persona. Profil Camoufox (Firefox) tidak bisa dibuka di Chromium | Terkonfirmasi |
 | B23 | `fingerprintjs` OSS hanya memberi `visitorId` dari sinyal open-source. Dipakai sebagai metrik **stabilitas dan keunikan antar profil**, bukan jaminan lolos deteksi | Terkonfirmasi |
-| B24 | **Layar dan media devices persona bocor** di jendela biasa (spike §8.2) | Terkonfirmasi, penyebab terbuka |
+| B24 | **Layar dan media devices memakai nilai asli mesin** di jendela biasa (spike §8.2). Ini disengaja Fury: ukuran monitor asli lolos fingerprint.com, ukuran persona ditandai (`MONITOR_KEYS` di `shared-rs/src/overrides.rs`); media devices persona bawaan kosong, jadi dibiarkan stock (`persona.rs`). Deiden harus memutuskan apakah mengikuti kebijakan ini | Terkonfirmasi, perilaku by design |
 | B25 | Core membaca registry ekstensi eksternal Chrome (`HKCU\\Software\\Google\\Chrome\\Extensions`) | Terkonfirmasi |
 
 ## 5. Keputusan teknis (diputuskan user 2026-12-08)
@@ -183,7 +183,7 @@ Perintah yang berhasil:
 **Konsekuensi untuk Deiden:**
 - Simpan `persona_seed` unik per profil (6.2). Tanpa itu, semua profil dengan persona sama punya fingerprint identik.
 - Selalu kirim proxy dan timezone. `fury-agent` menolak launch tanpa `--proxy` dan tidak mencocokkan timezone dengan IP. Deiden sudah punya worker `deiden-proxy` dan `fingerprint_consistency.rs` untuk itu.
-- **Terbuka (B24):** layar dan media devices persona tidak dipaksakan pada jendela biasa. Dugaan: config `screen.size = "real"` (kode `overrides.rs` Fury) membuat jendela memakai monitor asli. Harus diselidiki di 6.4 sebelum persona dianggap koheren.
+- **B24:** layar dan media devices tidak dipaksakan, dan ini disengaja Fury. Menurut kodenya, ukuran layar persona ditandai fingerprint.com sedangkan ukuran monitor asli lolos (`MONITOR_KEYS`, `overrides.rs`). Media devices dibiarkan stock karena persona bawaan punya `media_devices: []`; untuk menutupnya, persona perlu data hasil tangkapan dari mesin asli (Tahap 2). Konsekuensinya, profil di satu mesin berbagi ukuran layar. Keputusan ikut kebijakan ini atau tidak diambil di 6.2/6.4.
 - Core membaca `HKCU\Software\Google\Chrome\Extensions`, jadi ekstensi eksternal yang didaftarkan untuk Chrome asli bisa ikut termuat (B25). Perlu diblokir atau diuji di 6.4.
 - Core harus dipasang di folder nyata. Proses dari app MSIX (misalnya Claude desktop) memvirtualisasi AppData, dan core gagal start dengan SxS error 14001. Deiden sendiri bukan MSIX, jadi ini hanya catatan untuk tooling uji.
 
