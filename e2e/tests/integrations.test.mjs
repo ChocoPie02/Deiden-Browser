@@ -2989,3 +2989,45 @@ test("offline cloud, update, team-lock, trial, and synchronizer contracts are de
     { wayfernTermsAccepted: false },
   );
 });
+
+test("local scripts save, validate, list and delete, and a debug run needs a profile", async () => {
+  await withApp("integrations-scripts", async (app) => {
+    assert.deepEqual(await app.invoke("list_scripts"), []);
+    const script = {
+      id: "",
+      name: "Open example",
+      nodes: [
+        { id: "start", type: "start" },
+        { id: "open", type: "navigate", url: "https://example.com" },
+      ],
+      edges: [{ id: "e1", source: "start", target: "open" }],
+    };
+    const saved = await app.invoke("save_script", { script });
+    assert.ok(saved.validation.valid);
+    const id = saved.script.id;
+    assert.match(id, /^[0-9a-f-]{36}$/);
+    const listed = await app.invoke("list_scripts");
+    assert.equal(listed.length, 1);
+    assert.equal(listed[0].node_count, 2);
+    assert.equal(
+      (await app.invoke("get_script", { scriptId: id })).name,
+      "Open example",
+    );
+    const report = await app.invoke("validate_script", {
+      script: { ...script, nodes: [script.nodes[1]], edges: [] },
+    });
+    assert.equal(report.valid, false);
+    assert.match(
+      await app.invokeError("debug_run_script", {
+        scriptId: id,
+        profileId: "00000000-0000-4000-8000-000000000000",
+      }),
+      /PROFILE_NOT_FOUND/,
+    );
+    await app.invoke("delete_script", { scriptId: id });
+    assert.match(
+      await app.invokeError("get_script", { scriptId: id }),
+      /SCRIPT_NOT_FOUND/,
+    );
+  });
+});

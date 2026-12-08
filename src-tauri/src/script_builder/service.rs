@@ -201,7 +201,7 @@ mod tests {
     assert_eq!(get(&root, &saved.script.id).unwrap().name, "Login");
 
     let mut broken = saved.script.clone();
-    broken.edges.clear();
+    broken.nodes.retain(|node| node.id != "start");
     let resaved = save(&root, broken, true).unwrap();
     assert!(
       !resaved.validation.valid,

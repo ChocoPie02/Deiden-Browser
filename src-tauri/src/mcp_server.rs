@@ -231,6 +231,11 @@ const STOPS: ToolHints = hints(false, false, true, false);
 /// test forbids.
 fn tool_hints(name: &str) -> Option<ToolHints> {
   Some(match name {
+    "list_scripts" | "get_script" | "get_script_schema" | "validate_script" => READS,
+    "create_script" => ADDS,
+    "update_script" | "delete_script" => CHANGES,
+    "debug_run_script" => ACTS_ON_PAGE,
+    "inspect_page_locators" => READS_PAGE,
     "list_profiles"
     | "get_profile"
     | "list_tags"

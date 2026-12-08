@@ -1021,6 +1021,10 @@
             "label": "동기화",
             "description": "팀 잠금과 동기화 도구"
           },
+          "scripts": {
+            "label": "스크립트",
+            "description": "로컬 자동화 스크립트 작성, 검사, 디버그"
+          },
           "remote": {
             "label": "원격 플릿",
             "description": "원격 플릿에서 프로필 실행"
@@ -2849,6 +2853,11 @@
     "secretValueTooLong": "시크릿은 최대 {{max}}자까지 저장할 수 있습니다.",
     "secretLimitReached": "프로필 하나에 시크릿은 최대 {{max}}개까지 저장할 수 있습니다.",
     "secretNotFound": "이 시크릿은 더 이상 존재하지 않습니다.",
+    "scriptNotFound": "이 스크립트는 더 이상 존재하지 않습니다.",
+    "invalidScriptId": "스크립트 ID가 아닙니다.",
+    "scriptNewerSchema": "이 스크립트는 더 새로운 Deiden 버전에서 저장되었습니다(형식 {{schema}}). 열려면 Deiden을 업데이트하세요.",
+    "scriptUnreadable": "이 스크립트 파일을 읽을 수 없습니다.",
+    "scriptInvalidJson": "올바른 스크립트가 아닙니다.",
     "dnsBlocklistInvalid": "이 DNS 차단 목록 수준은 존재하지 않습니다.",
     "webrtcModeInvalid": "WebRTC는 자동, 프록시 출구만, 차단 중 하나여야 합니다.",
     "templateNotFound": "이 템플릿은 더 이상 존재하지 않습니다.",

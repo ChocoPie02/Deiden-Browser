@@ -405,6 +405,18 @@ export const commandCoverage = {
       "recipes::run_agent_recipe_now",
     ],
   },
+  scripts: {
+    suite: "integrations",
+    level: "integration",
+    commands: [
+      "script_builder::commands::list_scripts",
+      "script_builder::commands::get_script",
+      "script_builder::commands::save_script",
+      "script_builder::commands::delete_script",
+      "script_builder::commands::validate_script",
+      "script_builder::commands::debug_run_script",
+    ],
+  },
   schedules: {
     suite: "integrations",
     level: "contract",

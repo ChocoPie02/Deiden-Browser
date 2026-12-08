@@ -1030,6 +1030,10 @@
             "label": "Sincronización",
             "description": "Bloqueos de equipo y el sincronizador"
           },
+          "scripts": {
+            "label": "Scripts",
+            "description": "Escribir, revisar y depurar scripts de automatización locales"
+          },
           "remote": {
             "label": "Flota remota",
             "description": "Ejecutar perfiles en la flota remota"
@@ -2868,6 +2872,11 @@
     "secretValueTooLong": "Un secreto puede tener como máximo {{max}} caracteres.",
     "secretLimitReached": "Un perfil puede guardar como máximo {{max}} secretos.",
     "secretNotFound": "Este secreto ya no existe.",
+    "scriptNotFound": "Este script ya no existe.",
+    "invalidScriptId": "Eso no es un id de script.",
+    "scriptNewerSchema": "Este script se guardó con una versión más nueva de Deiden (formato {{schema}}). Actualiza Deiden para abrirlo.",
+    "scriptUnreadable": "No se puede leer el archivo de este script.",
+    "scriptInvalidJson": "Esto no es un script válido.",
     "dnsBlocklistInvalid": "Este nivel de lista de bloqueo DNS no existe.",
     "webrtcModeInvalid": "WebRTC debe ser Automático, Solo salida del proxy o Bloqueado.",
     "templateNotFound": "Esta plantilla ya no existe.",

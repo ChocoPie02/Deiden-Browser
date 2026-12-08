@@ -4232,6 +4232,14 @@ mod tests {
       "list_profile_secrets",
       "set_profile_secret",
       "delete_profile_secret",
+      // Local scripts; the editor page is Fase 7. MCP and the integrations
+      // suite drive them meanwhile.
+      "list_scripts",
+      "get_script",
+      "save_script",
+      "delete_script",
+      "validate_script",
+      "debug_run_script",
     ];
 
     // Extract command names from the generate_handler! macro in this file

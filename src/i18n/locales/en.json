@@ -1021,6 +1021,10 @@
             "label": "Sync",
             "description": "Team locks and the synchronizer"
           },
+          "scripts": {
+            "label": "Scripts",
+            "description": "Write, check and debug local automation scripts"
+          },
           "remote": {
             "label": "Remote fleet",
             "description": "Run profiles on the remote fleet"
@@ -2849,6 +2853,11 @@
     "secretValueTooLong": "A secret can hold at most {{max}} characters.",
     "secretLimitReached": "A profile can keep at most {{max}} secrets.",
     "secretNotFound": "This secret no longer exists.",
+    "scriptNotFound": "This script no longer exists.",
+    "invalidScriptId": "That is not a script id.",
+    "scriptNewerSchema": "This script was saved by a newer version of Deiden (format {{schema}}). Update Deiden to open it.",
+    "scriptUnreadable": "This script's file cannot be read.",
+    "scriptInvalidJson": "This is not a valid script.",
     "dnsBlocklistInvalid": "This DNS blocklist level does not exist.",
     "webrtcModeInvalid": "WebRTC must be Automatic, Proxy exit only or Blocked.",
     "templateNotFound": "This template no longer exists.",

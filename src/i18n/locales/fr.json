@@ -1030,6 +1030,10 @@
             "label": "Synchronisation",
             "description": "Verrous d'équipe et le synchroniseur"
           },
+          "scripts": {
+            "label": "Scripts",
+            "description": "Écrire, vérifier et déboguer des scripts d'automatisation locaux"
+          },
           "remote": {
             "label": "Flotte distante",
             "description": "Lancer des profils sur la flotte distante"
@@ -2868,6 +2872,11 @@
     "secretValueTooLong": "Un secret peut contenir au plus {{max}} caractères.",
     "secretLimitReached": "Un profil peut garder au plus {{max}} secrets.",
     "secretNotFound": "Ce secret n'existe plus.",
+    "scriptNotFound": "Ce script n'existe plus.",
+    "invalidScriptId": "Ce n'est pas un identifiant de script.",
+    "scriptNewerSchema": "Ce script a été enregistré par une version plus récente de Deiden (format {{schema}}). Mettez Deiden à jour pour l'ouvrir.",
+    "scriptUnreadable": "Le fichier de ce script est illisible.",
+    "scriptInvalidJson": "Ce n'est pas un script valide.",
     "dnsBlocklistInvalid": "Ce niveau de liste de blocage DNS n'existe pas.",
     "webrtcModeInvalid": "WebRTC doit être Automatique, Sortie du proxy uniquement ou Bloqué.",
     "templateNotFound": "Ce modèle n'existe plus.",
