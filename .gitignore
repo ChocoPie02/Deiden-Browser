@@ -1,0 +1,154 @@
+# See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
+
+# ============================================================================
+# JavaScript / Node
+# ============================================================================
+/node_modules
+**/node_modules
+/.pnp
+.pnp.js
+
+# npm/yarn lock files (project uses pnpm only)
+**/package-lock.json
+**/yarn.lock
+
+# build output
+/dist/
+**/dist
+/build
+/coverage
+*.tsbuildinfo
+
+# debug
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# ============================================================================
+# Rust / Cargo
+# ============================================================================
+# Main Tauri crate (hundreds of MB of build artifacts)
+/src-tauri/target/
+# Workspace sibling crates
+/donut-sync/target/
+/e2e/app/target/
+/e2e/app/Cargo.lock
+# Local override for Rust toolchain / linker config — commit `.cargo/config.toml`
+# only if it's part of the project contract. Local tweaks go in a sibling.
+/**/.cargo/config.local.toml
+
+# Windows PDB debug symbols produced next to `.exe` in Windows release builds
+*.pdb
+
+# ============================================================================
+# Tauri runtime artifacts
+# ============================================================================
+# Wayfern Chromium binary + Camoufox Firefox binary. Downloaded at runtime
+# from upstream manifests on first launch; see deploy/sync/README.md and
+# src-tauri/src/camoufox.rs for the download pipeline.
+/src-tauri/binaries/wayfern/
+/src-tauri/binaries/camoufox/
+# xray-core proxy sidecar is downloaded at build time by
+# `scripts/download-xray.mjs` into this folder.
+/src-tauri/binaries/xray
+/src-tauri/binaries/xray.exe
+/src-tauri/binaries/xray-*
+# `donut-proxy` sidecar is built by `src-tauri/copy-proxy-binary.mjs` from the
+# Rust workspace. Keep the source, drop the copy.
+/src-tauri/binaries/donut-proxy
+/src-tauri/binaries/donut-proxy.exe
+
+# Tauri generated bundle output (installer artifacts)
+/src-tauri/target/release/bundle/
+
+# e2e driver sandbox
+/e2e/.driver/
+
+# ============================================================================
+# Deploy (sync self-host)
+# ============================================================================
+# Secrets for `deploy/sync/docker-compose.yml`. Example stays in git.
+/deploy/sync/.env
+# Caddy certificate cache if user adds reverse proxy sidecar later
+/deploy/sync/caddy_data/
+# Local dev volumes
+/deploy/**/data/
+/deploy/**/volumes/
+
+# ============================================================================
+# Env & secrets
+# ============================================================================
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+.env*.local
+# Never commit anything that looks like a real token
+*.key
+*.pem
+*.p12
+*_secret.*
+
+# ============================================================================
+# OS & editor
+# ============================================================================
+**/*.DS_Store
+Thumbs.db
+desktop.ini
+
+# JetBrains
+.idea/
+# VSCode — keep shared settings, drop personal
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+# Zed
+.zed/
+# Vim/Neovim
+*.swp
+*.swo
+*~
+
+# ============================================================================
+# Cache & scratch
+# ============================================================================
+.cache/
+/tmp/
+.rebrand.cache/
+# Rebrand audit tool; keep in tree by default so future upstream syncs can
+# re-run it. Delete manually once committed if you want it gone.
+# .rebrand.py
+
+# ============================================================================
+# Claude / Hermes / AI agent state (not useful to anyone else)
+# ============================================================================
+.claude/
+.claude/settings.local.json
+.claude/rate-limit-state.json
+.claude/stop-failure-events.jsonl
+.claude/quota-blocked.json
+session-recover.yaml
+# Transkrip sesi AI agent lain (berisi data pribadi), jangan pernah di-commit
+session-local-*.json
+**/session-local-*.json
+# Syncthing metadata
+.stfolder/
+.stversions/
+.stignore
+*.sync-conflict-*
+# Build log dumps from debugging sessions — regenerate on demand
+build log*.txt
+build-log*.txt
+*build*log*.txt
+
+# ============================================================================
+# Keep (whitelist overrides)
+# ============================================================================
+!**/.gitkeep
+# HANDOFF.md IS tracked in this fork (we use it as living project state).
+# Remove this line if you prefer the upstream "Claude session-only" convention.
+!HANDOFF.md

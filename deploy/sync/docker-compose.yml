@@ -1,0 +1,98 @@
+# Deiden Sync — self-hosted profile sync server.
+#
+# Image: `donutbrowser/donut-sync:latest` (upstream, AGPL-3.0, no fork of the
+# container image required — the server speaks the same wire protocol that
+# Deiden Browser clients speak).
+#
+# S3 backend: `rclone serve s3` in a sibling container writes to a Docker
+# volume. Swap it for Cloudflare R2 / Backblaze B2 / AWS S3 by dropping the
+# `s3` service and changing the three `S3_*` env vars (see §External S3 in
+# BRAND_NOTES.md).
+#
+# To deploy:
+#   1. Copy .env.example to .env, fill the two secrets.
+#   2. docker compose up -d
+#   3. In Deiden Browser: Account → Self-hosted, enter:
+#        Server URL:  http://<this-host>:3929   (or https://sync.yourdomain.com if you add TLS)
+#        Sync Token:  value of SYNC_TOKEN from .env
+#   4. Click "Test connection" → expect green on both server and storage.
+#
+# On a remote VPS you MUST change S3_PUBLIC_ENDPOINT to an address your laptop
+# can reach (your domain, not `localhost`). See the Caddy reverse-proxy block
+# at the bottom of this file.
+
+services:
+  sync:
+    image: donutbrowser/donut-sync:latest
+    container_name: deiden-sync
+    restart: unless-stopped
+    ports:
+      - "3929:3929"
+    environment:
+      PORT: "3929"
+      # Clients present this as their bearer token. Make it long and random:
+      #   openssl rand -hex 32
+      SYNC_TOKEN: ${SYNC_TOKEN:?SYNC_TOKEN must be set in .env}
+      # How the sync server reaches storage (compose-internal hostname).
+      S3_ENDPOINT: http://s3:9000
+      # How Deiden Browser on your laptop/VPS reaches storage. Override to a
+      # public URL on a remote deployment. `localhost:9000` works only when the
+      # browser runs on the SAME machine as this compose stack.
+      S3_PUBLIC_ENDPOINT: ${S3_PUBLIC_ENDPOINT:-http://localhost:9000}
+      S3_REGION: us-east-1
+      S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:?S3_ACCESS_KEY_ID must be set}
+      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:?S3_SECRET_ACCESS_KEY must be set}
+      S3_BUCKET: deiden-sync
+      S3_FORCE_PATH_STYLE: "true"
+    depends_on:
+      s3:
+        condition: service_healthy
+
+  s3:
+    image: rclone/rclone:latest
+    container_name: deiden-sync-storage
+    restart: unless-stopped
+    command:
+      - serve
+      - s3
+      - /data
+      - --addr
+      - :9000
+      - --auth-key
+      - ${S3_ACCESS_KEY_ID:?}:${S3_SECRET_ACCESS_KEY:?}
+      - --force-path-style
+      - --vfs-cache-mode
+      - writes
+    ports:
+      # The port your Deiden Browser upload/download traffic hits directly.
+      # Bind to 127.0.0.1 on a public VPS and front with Caddy/Nginx.
+      - "${S3_BIND:-0.0.0.0}:9000:9000"
+    volumes:
+      - sync_data:/data
+    healthcheck:
+      test: ["CMD", "nc", "-z", "127.0.0.1", "9000"]
+      interval: 2s
+      timeout: 5s
+      retries: 15
+
+volumes:
+  sync_data:
+    name: deiden_sync_data
+
+# Add TLS in production with a Caddy sidecar (uncomment and set your domain):
+#
+#   caddy:
+#     image: caddy:2
+#     restart: unless-stopped
+#     ports: ["443:443", "80:80"]
+#     volumes:
+#       - ./Caddyfile:/etc/caddy/Caddyfile:ro
+#       - caddy_data:/data
+#     depends_on: [sync]
+#
+# Caddyfile:
+#   sync.yourdomain.com { reverse_proxy sync:3929 }
+#   storage.yourdomain.com { reverse_proxy s3:9000 }
+#
+# Then set S3_PUBLIC_ENDPOINT=https://storage.yourdomain.com in .env and point
+# Deiden Browser at https://sync.yourdomain.com.
