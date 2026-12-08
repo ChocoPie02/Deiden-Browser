@@ -137,7 +137,7 @@ fn store(profile_id: &str, name: &str, value: &str) -> Result<SecretInfo, String
     },
   );
   write(profile_id, &secrets)?;
-  log::info!("Secret set profile={profile_id} secrets={}", secrets.len());
+  log::info!("Secret set profile={profile_id}");
   Ok(SecretInfo {
     name: name.to_string(),
     updated_at,
@@ -155,10 +155,7 @@ pub fn remove(profile_id: &str, name: &str) -> Result<(), String> {
     return Err(crate::backend_error("SECRET_NOT_FOUND"));
   }
   write(profile_id, &secrets)?;
-  log::info!(
-    "Secret removed profile={profile_id} secrets={}",
-    secrets.len()
-  );
+  log::info!("Secret removed profile={profile_id}");
   Ok(())
 }
 
