@@ -65,18 +65,18 @@ fn remove_autostart_entry() {
     ) else {
       return;
     };
-    match run.delete_value("DeidenBrowserDaemon") {
-      Ok(()) => log::info!("Legacy daemon autostart removed key=HKCU\\Run\\DeidenBrowserDaemon"),
+    match run.delete_value("DonutBrowserDaemon") {
+      Ok(()) => log::info!("Legacy daemon autostart removed key=HKCU\\Run\\DonutBrowserDaemon"),
       Err(e) if e.kind() == io::ErrorKind::NotFound => {}
       Err(e) => log::warn!(
-        "Legacy daemon autostart removal failed key=HKCU\\Run\\DeidenBrowserDaemon err=\"{e}\""
+        "Legacy daemon autostart removal failed key=HKCU\\Run\\DonutBrowserDaemon err=\"{e}\""
       ),
     }
   }
 }
 
 #[cfg(target_os = "macos")]
-const LAUNCH_AGENT_LABEL: &str = "com.deiden.browser.daemon";
+const LAUNCH_AGENT_LABEL: &str = "com.donutbrowser.daemon";
 
 /// launchctl's exit statuses for a job that is not loaded: 3 (ESRCH) and 113
 /// ("Could not find specified service").
@@ -128,7 +128,7 @@ fn remove_entry(path: &Path, unload: impl FnOnce()) -> io::Result<bool> {
 /// directory where VPN configs lived before they moved, so only the daemon's
 /// files are removed, never the directory's other content.
 fn daemon_data_dir() -> Option<PathBuf> {
-  directories::ProjectDirs::from("com", "donutbrowser", "Deiden Browser")
+  directories::ProjectDirs::from("com", "donutbrowser", "Donut Browser")
     .map(|dirs| dirs.data_dir().to_path_buf())
 }
 
@@ -173,7 +173,7 @@ mod tests {
   #[test]
   fn an_entry_is_unloaded_then_deleted() {
     let dir = tempfile::tempdir().unwrap();
-    let path = dir.path().join("com.deiden.browser.daemon.plist");
+    let path = dir.path().join("com.donutbrowser.daemon.plist");
     std::fs::write(&path, "<plist/>").unwrap();
     let unloaded = Cell::new(false);
 
@@ -194,9 +194,9 @@ mod tests {
   fn the_login_item_never_shares_a_name_with_the_old_daemon_entry() {
     let name = crate::app_dirs::app_name();
     for legacy in [
-      "com.deiden.browser.daemon",
+      "com.donutbrowser.daemon",
       "donut-daemon",
-      "DeidenBrowserDaemon",
+      "DonutBrowserDaemon",
     ] {
       assert_ne!(name, legacy);
     }
@@ -224,7 +224,7 @@ mod tests {
   #[test]
   fn the_daemon_data_dir_is_the_one_old_versions_used() {
     let dir = super::daemon_data_dir().unwrap();
-    assert!(dir.ends_with("Library/Application Support/com.deiden.browser.Donut-Browser"));
+    assert!(dir.ends_with("Library/Application Support/com.donutbrowser.Donut-Browser"));
   }
 
   #[test]
@@ -233,7 +233,7 @@ mod tests {
     let base = root.path().join("data");
     let dir = base
       .join("donutbrowser")
-      .join("Deiden Browser")
+      .join("Donut Browser")
       .join("data");
     std::fs::create_dir_all(dir.join("logs")).unwrap();
     for name in DAEMON_FILES {
