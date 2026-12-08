@@ -88,6 +88,8 @@ yarn-error.log*
 # Never commit anything that looks like a real token
 *.key
 *.pem
+# ...kecuali kunci uji dummy milik test deiden-sync (bukan rahasia)
+!/deiden-sync/tests/fixtures/*.pem
 *.p12
 *_secret.*
 
