@@ -7,15 +7,17 @@
 //! - `store`: one JSON file per script under `<data_dir>/scripts/`
 //! - `validator`: structural checks that need no browser
 //! - `driver`: the engine-agnostic `AutomationDriver` trait
+//! - `mcp_driver`: `AutomationDriver` over the MCP tool engine
 //! - `executor`: walks a graph against a driver and records a `RunTrace`
 //!
-//! Nothing outside this module calls into it yet: the Tauri commands, the MCP
-//! `scripts` toolset and the Wayfern driver come in the next phases (see
+//! Nothing outside this module calls into it yet: the Tauri commands and the
+//! MCP `scripts` toolset come in the next phases (see
 //! docs/architecture/06-RENCANA-EKSEKUSI.md, Fase 3 and 4).
 #![allow(dead_code)]
 
 pub mod driver;
 pub mod executor;
+pub mod mcp_driver;
 pub mod model;
 pub mod store;
 pub mod validator;

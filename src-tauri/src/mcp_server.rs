@@ -7514,6 +7514,30 @@ impl McpServer {
     Ok(serde_json::json!({ "tools": tools }))
   }
 
+  /// A tool call from inside the app (the script executor), through the same
+  /// checks, console and limits as an agent's call, with no MCP session. The
+  /// error comes back as its stable code, when it has one, and its text.
+  pub(crate) async fn call_tool_internal(
+    &self,
+    tool: &str,
+    arguments: serde_json::Value,
+  ) -> Result<serde_json::Value, (Option<String>, String)> {
+    let caller = McpCaller {
+      session: None,
+      toolsets: None,
+    };
+    self
+      .handle_tool_call(
+        caller,
+        Some(serde_json::json!({ "name": tool, "arguments": arguments })),
+      )
+      .await
+      .map_err(|error| {
+        let code = Self::error_code_of(&error);
+        ((code != "TOOL_ERROR").then_some(code), error.message)
+      })
+  }
+
   async fn handle_tool_call(
     &self,
     caller: McpCaller<'_>,
