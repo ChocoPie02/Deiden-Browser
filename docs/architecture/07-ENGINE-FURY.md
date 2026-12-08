@@ -1,6 +1,6 @@
 # Rencana Engine: Fury menggantikan Wayfern & Camoufox
 
-**Status:** Arah dan K1–K3 sudah diputuskan user (2026-12-08). Spike 6.0 berjalan: riset kode selesai (§8), uji di Windows belum. Belum ada kode engine yang diubah.
+**Status:** Arah dan K1–K3 sudah diputuskan user (2026-12-08). Spike 6.0 selesai (§8): riset kode dan uji di Windows. Belum ada kode engine yang diubah.
 **Tanggal:** 2026-12-08 · **Acuan:** [00-OVERVIEW](00-OVERVIEW.md) · [06-RENCANA-EKSEKUSI](06-RENCANA-EKSEKUSI.md) (Fase 6) · [Tahap 2](02-TAHAP-2-CROSS-OS-FINGERPRINT-POOL.md)
 **Sumber:** https://github.com/furyteamtop/fury-antidetect-browser · https://github.com/fingerprintjs/fingerprintjs
 
@@ -63,6 +63,8 @@ Konsekuensinya:
 | B21 | **Skema persona JSON.** Sudah terbaca: `shared/persona.schema.json` + struct `Persona` di `shared-rs/src/persona.rs`. Core tidak membaca persona, tapi **config core** hasil `Persona::derive_core_config(seed, ctx)` | Selesai (riset kode, §8) |
 | B22 | **Migrasi profil lama.** Identitas Wayfern tidak bisa diterjemahkan 1:1 ke persona. Profil Camoufox (Firefox) tidak bisa dibuka di Chromium | Terkonfirmasi |
 | B23 | `fingerprintjs` OSS hanya memberi `visitorId` dari sinyal open-source. Dipakai sebagai metrik **stabilitas dan keunikan antar profil**, bukan jaminan lolos deteksi | Terkonfirmasi |
+| B24 | **Layar dan media devices persona bocor** di jendela biasa (spike §8.2) | Terkonfirmasi, penyebab terbuka |
+| B25 | Core membaca registry ekstensi eksternal Chrome (`HKCU\\Software\\Google\\Chrome\\Extensions`) | Terkonfirmasi |
 
 ## 5. Keputusan teknis (diputuskan user 2026-12-08)
 
@@ -146,9 +148,44 @@ flowchart LR
 - Deiden tidak cukup menulis "file persona di folder profil" (rencana §3 lama). Core hanya menerima config lewat handle warisan. Jalur yang disarankan: pakai crate `fury-shared` dan carrier `fury-platform` sebagai dependensi git yang dipin ke commit (lisensi sama), lalu Deiden me-launch core sendiri dengan flag di atas. Cadangannya: Deiden memanggil `fury-agent launch` sebagai sidecar.
 - 6.2 menyimpan `persona` + `seed` per profil, bukan config core. Config core diturunkan ulang tiap launch, supaya noise stabil per profil.
 
-### 8.2 Uji di Windows
+### 8.2 Uji di Windows (2026-12-08, laptop user, Fury 0.8.6)
 
-_Belum dijalankan._ Yang perlu dibuktikan: core launch dengan persona Windows + `--debug-port`, CDP menjawab, `navigator.webdriver` false, nilai fingerprint cocok dengan persona, `visitorId` fingerprintjs stabil antar relaunch dan berbeda antar seed, detect-suite Fury, dan folder profil Wayfern lama bisa dibuka.
+| File | SHA-256 |
+|---|---|
+| `fury-0.8.6-windows-x64-setup.exe` | `06703f6761f59b17bd1d9bb3ac10953d594cf2fe2f967aaec800e7318d1f9866` |
+| `fury-core-0.8.6-windows-x64.tar.xz` | `6eab662151715475508bf3f1f2287aa1d0d7cafaa6bee2cd2b6efde9beb95652` |
+
+Hash cocok dengan `SHA256SUMS` rilis. Installer `/S` berjalan senyap. Core: 158.0.8127.89.
+
+Perintah yang berhasil:
+`fury-agent.exe launch persona.json --debug-port 9333 --profile-dir <dir> --seed 1 --proxy http://127.0.0.1:18080 --core <core>\chrome.exe --url about:blank`
+
+**Persona vs teramati** (persona `windows-11-rtx4060-1920x1080`):
+
+| Field | Hasil |
+|---|---|
+| `navigator.webdriver` di bawah CDP | false ✓ |
+| UA, platform, hardwareConcurrency 12, deviceMemory 16, maxTouchPoints 0 | cocok ✓ |
+| WebGL renderer, UA-CH platform/version/arch/bitness | cocok ✓ |
+| Layar | **bocor**: 1536×960 DPR 1.25 milik laptop, bukan 1920×1080 persona ✗ |
+| outer−inner jendela | 15×95, bukan 0×139 ✗ |
+| Media devices | **bocor**: 3 perangkat asli, persona `[]` ✗ |
+| Timezone | Europe/Berlin (default `fury-agent` tanpa `--timezone`) |
+
+**Aksi CDP** (padanan tools MCP `core`): `/json/version`, `Runtime.evaluate`, `Page.navigate` + load, klik `Input.dispatchMouseEvent`, `Input.insertText`, `Page.captureScreenshot`, `Storage.getCookies`, `Browser.close`. **Semua lulus.**
+
+**fingerprintjs v5 `visitorId`:** p1 seed 1 = `f69ce508…`; relaunch p1 = sama ✓; p2 seed 2 = `599eade0…` (beda ✓); p3 folder baru seed 1 = `f69ce508…`. **Noise hanya ditentukan seed, bukan folder profil.**
+
+**CreepJS:** headless 0%, stealth 0%, "like headless" 25%. WebGL/worker/UA-CH konsisten. WebRTC host dan STUN terblokir. Bocor: layar, media devices, timezone.
+
+**Profil lama (B22):** 3 salinan profil Wayfern 158.0.8127.38 dibuka di Fury. Tab dipulihkan, cookie terdekripsi 45/46, 26/26, 28/29 (cookie `sessionid` Instagram ada). Login tidak dicoba langsung, supaya akun tidak ditandai karena fingerprint dan IP baru.
+
+**Konsekuensi untuk Deiden:**
+- Simpan `persona_seed` unik per profil (6.2). Tanpa itu, semua profil dengan persona sama punya fingerprint identik.
+- Selalu kirim proxy dan timezone. `fury-agent` menolak launch tanpa `--proxy` dan tidak mencocokkan timezone dengan IP. Deiden sudah punya worker `deiden-proxy` dan `fingerprint_consistency.rs` untuk itu.
+- **Terbuka (B24):** layar dan media devices persona tidak dipaksakan pada jendela biasa. Dugaan: config `screen.size = "real"` (kode `overrides.rs` Fury) membuat jendela memakai monitor asli. Harus diselidiki di 6.4 sebelum persona dianggap koheren.
+- Core membaca `HKCU\Software\Google\Chrome\Extensions`, jadi ekstensi eksternal yang didaftarkan untuk Chrome asli bisa ikut termuat (B25). Perlu diblokir atau diuji di 6.4.
+- Core harus dipasang di folder nyata. Proses dari app MSIX (misalnya Claude desktop) memvirtualisasi AppData, dan core gagal start dengan SxS error 14001. Deiden sendiri bukan MSIX, jadi ini hanya catatan untuk tooling uji.
 
 ## Lampiran: kandidat yang dievaluasi
 
