@@ -74,6 +74,7 @@ donutbrowser/
 │   │   ├── page_dialog.rs           # Native dialogs on agent-driven pages: a Page-enabled socket per local page, one relay socket per cloud session that pins the page its tools drive, DIALOG_OPEN fail fast, answers
 │   │   ├── network_capture.rs       # MCP network capture: one browser-level socket per profile, in memory, credentials redacted
 │   │   ├── agent_uploads.rs         # Files an agent sends to file_upload, kept until the browser stops
+│   │   ├── mcp_stdio.rs             # stdio bridge to the local /mcp endpoint (bin/deiden_mcp.rs, the `deiden-mcp` binary)
 │   │   ├── mcp_remote.rs            # Remote MCP bridge: outbound websocket to Deiden cloud (Enterprise remote control)
 │   │   ├── mcp_integrations.rs      # 20-client MCP installer: remote endpoint with bearer, format-preserving JSONC/TOML edits
 │   │   ├── automation_rate_limiter.rs # Shared REST/MCP automation quota
