@@ -5,6 +5,9 @@ on:
     branches: ["main"]
   merge_group:
     branches: ["main"]
+  # Runs every suite on a branch by hand, for a pull request whose checks
+  # never started (Actions turned off, or the repository moved).
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -60,7 +63,7 @@ jobs:
             case "$file" in
               # Text and tooling the lint and test jobs never read.
               *.md|LICENSE|.github/ISSUE_TEMPLATE/*|\
-              .github/prompts/*|.github/actions/*|_typos.toml|assets/*|\
+              .github/prompts/*|.github/codeql/*|.github/actions/*|_typos.toml|assets/*|\
               flake.nix|flake.lock|packaging/*|snap/*|.vscode/*|.envrc|osv-scanner.toml)
                 ;;
               sdk/*)
@@ -146,15 +149,14 @@ jobs:
   security-scan:
     name: Security Vulnerability Scan
     needs: changes
-    if: needs.changes.outputs.deps == 'true'
+    # The PR scan diffs against the base branch, which a manual run has none of.
+    if: needs.changes.outputs.deps == 'true' && github.event_name == 'pull_request'
     uses: "google/osv-scanner-action/.github/workflows/osv-scanner-reusable-pr.yml@32d3cd482bdadfb38b186c0ad1b031902d55d932" # v2.7.1
     permissions:
       security-events: write
       contents: read
       actions: read
     with:
-      # Code scanning is off in this repository, so SARIF uploads fail.
-      upload-sarif: false
       scan-args: |-
         -r
         --config=osv-scanner.toml

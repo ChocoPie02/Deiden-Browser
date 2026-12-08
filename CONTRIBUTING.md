@@ -62,8 +62,24 @@ This runs:
 - Biome: JS/TS linting and formatting
 - Clippy + rustfmt: Rust linting and formatting
 - typos: Spellcheck (allowlist in `_typos.toml`)
+- CodeQL: Security analysis (JS, Actions, Rust), runs in CI
 - Unit tests: 330+ Rust tests
 - Integration tests: proxy, sync e2e
+
+### Running CodeQL locally
+
+```bash
+# Install: brew install codeql
+codeql pack download codeql/javascript-queries codeql/rust-queries
+
+# JavaScript
+codeql database create /tmp/codeql-js --language=javascript --source-root=.
+codeql database analyze /tmp/codeql-js --format=sarifv2.1.0 --output=/tmp/js.sarif codeql/javascript-queries
+
+# Rust
+codeql database create /tmp/codeql-rust --language=rust --source-root=.
+codeql database analyze /tmp/codeql-rust --format=sarifv2.1.0 --output=/tmp/rust.sarif codeql/rust-queries
+```
 
 ## Key Rules
 
