@@ -46,6 +46,11 @@ export type BackendErrorCode =
   | "TOTP_LABEL_TOO_LONG"
   | "TOTP_LIMIT_REACHED"
   | "TOTP_ENTRY_NOT_FOUND"
+  | "SECRET_NAME_INVALID"
+  | "SECRET_VALUE_EMPTY"
+  | "SECRET_VALUE_TOO_LONG"
+  | "SECRET_LIMIT_REACHED"
+  | "SECRET_NOT_FOUND"
   | "DNS_BLOCKLIST_INVALID"
   | "WEBRTC_MODE_INVALID"
   | "TEMPLATE_NOT_FOUND"
@@ -610,6 +615,22 @@ export function translateBackendError(t: TFunction, err: unknown): string {
       return t("backendErrors.totpLimitReached");
     case "TOTP_ENTRY_NOT_FOUND":
       return t("backendErrors.totpEntryNotFound");
+    case "SECRET_NAME_INVALID":
+      return t("backendErrors.secretNameInvalid", {
+        max: parsed.params?.max ?? "",
+      });
+    case "SECRET_VALUE_EMPTY":
+      return t("backendErrors.secretValueEmpty");
+    case "SECRET_VALUE_TOO_LONG":
+      return t("backendErrors.secretValueTooLong", {
+        max: parsed.params?.max ?? "",
+      });
+    case "SECRET_LIMIT_REACHED":
+      return t("backendErrors.secretLimitReached", {
+        max: parsed.params?.max ?? "",
+      });
+    case "SECRET_NOT_FOUND":
+      return t("backendErrors.secretNotFound");
     case "DNS_BLOCKLIST_INVALID":
       return t("backendErrors.dnsBlocklistInvalid");
     case "WEBRTC_MODE_INVALID":
