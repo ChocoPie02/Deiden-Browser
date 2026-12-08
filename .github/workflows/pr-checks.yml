@@ -60,7 +60,7 @@ jobs:
             case "$file" in
               # Text and tooling the lint and test jobs never read.
               *.md|LICENSE|.github/ISSUE_TEMPLATE/*|\
-              .github/prompts/*|.github/actions/*|_typos.toml|assets/*|\
+              .github/prompts/*|.github/codeql/*|.github/actions/*|_typos.toml|assets/*|\
               flake.nix|flake.lock|packaging/*|snap/*|.vscode/*|.envrc|osv-scanner.toml)
                 ;;
               sdk/*)
@@ -153,8 +153,6 @@ jobs:
       contents: read
       actions: read
     with:
-      # Code scanning is off in this repository, so SARIF uploads fail.
-      upload-sarif: false
       scan-args: |-
         -r
         --config=osv-scanner.toml
