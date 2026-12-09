@@ -3,8 +3,8 @@ import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 
 /**
  * Recipes: saved step sequences an agent can repeat on other profiles.
- * Storage and running stay in Donut cloud; this is the thin client over the
- * commands in `src-tauri/src/recipes.rs`.
+ * They are kept and replayed on this computer by the commands in
+ * `src-tauri/src/recipes.rs`.
  */
 
 export type RecipeStepType =

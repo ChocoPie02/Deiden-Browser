@@ -1,16 +1,13 @@
-//! Client for the cloud recipe routes. Storage, validation rules and replay
-//! live in the cloud; this side only checks the shape before sending.
+//! Recipes: named step lists an agent or a recording made, kept on this
+//! computer (`<data_dir>/recipes/<id>.json`) and replayed here as a script
+//! (`script_builder::recipe_import`), one profile at a time through the batch
+//! runner. Nothing here talks to the cloud (B8); a recipe becomes a full
+//! script with `convert_agent_recipe_to_script`.
 
-use crate::cloud_errors::{BackendFailure, FailureCodes};
-use serde::de::DeserializeOwned;
+use crate::script_builder::batch::BatchRequest;
+use crate::script_builder::{recipe_import, service, store};
 use serde::{Deserialize, Serialize};
-
-const RECIPE_CODES: FailureCodes = FailureCodes {
-  bad_request: "AGENT_RECIPE_INVALID",
-  forbidden: "RECIPES_NOT_ENTITLED",
-  not_found: "AGENT_RECIPE_NOT_FOUND",
-  conflict: "AGENT_RECIPE_INVALID",
-};
+use std::path::{Path, PathBuf};
 
 pub type RecipeStep = serde_json::Value;
 
@@ -31,19 +28,7 @@ const RECIPE_TARGETED_TYPES: [&str; 5] = ["click", "hold", "type", "waitFor", "e
 
 const MAX_RECIPE_STEPS: usize = 200;
 
-const RUN_CODES: FailureCodes = FailureCodes {
-  bad_request: "AGENT_RECIPE_INVALID",
-  forbidden: "RECIPES_NOT_ENTITLED",
-  not_found: "REPLAY_RECIPE_NOT_FOUND",
-  conflict: "AGENT_RUN_LIMIT_REACHED",
-};
-
-const RUN_TARGETS: [&str; 2] = ["desktop", "fleet"];
-
-/// The operating systems the remote fleet leases a machine for.
-const FLEET_PLATFORMS: [&str; 3] = ["windows", "macos", "linux"];
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AgentRecipe {
   pub id: String,
@@ -57,155 +42,154 @@ pub struct AgentRecipe {
   pub updated_at: Option<String>,
 }
 
-#[derive(Debug, Deserialize)]
-#[serde(untagged)]
-enum RecipeList {
-  Enveloped { recipes: Vec<AgentRecipe> },
-  Bare(Vec<AgentRecipe>),
+fn default_root() -> PathBuf {
+  crate::app_dirs::data_subdir().join("recipes")
 }
 
-impl RecipeList {
-  fn into_vec(self) -> Vec<AgentRecipe> {
-    match self {
-      Self::Enveloped { recipes } => recipes,
-      Self::Bare(recipes) => recipes,
+fn now() -> String {
+  chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true)
+}
+
+/// Only a UUID names a file, so an id can never point outside the folder.
+fn file_for(root: &Path, id: &str) -> Result<PathBuf, String> {
+  let id =
+    uuid::Uuid::parse_str(id.trim()).map_err(|_| crate::backend_error("AGENT_RECIPE_NOT_FOUND"))?;
+  Ok(root.join(format!("{id}.json")))
+}
+
+fn io_error(e: impl std::fmt::Display) -> String {
+  crate::backend_error_with_detail("INTERNAL_ERROR", e)
+}
+
+pub fn list_recipes(root: &Path) -> Result<Vec<AgentRecipe>, String> {
+  let entries = match std::fs::read_dir(root) {
+    Ok(entries) => entries,
+    Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+    Err(e) => return Err(io_error(e)),
+  };
+  let mut recipes = Vec::new();
+  for entry in entries.flatten() {
+    let path = entry.path();
+    if path.extension().and_then(|e| e.to_str()) != Some("json") {
+      continue;
+    }
+    match std::fs::read_to_string(&path)
+      .map_err(|e| e.to_string())
+      .and_then(|text| serde_json::from_str::<AgentRecipe>(&text).map_err(|e| e.to_string()))
+    {
+      Ok(recipe) => recipes.push(recipe),
+      Err(e) => log::warn!(
+        "Recipe file skipped file={:?} err=\"{e}\"",
+        path.file_name().unwrap_or_default()
+      ),
     }
   }
+  recipes.sort_by(|a, b| b.updated_at.cmp(&a.updated_at).then(a.name.cmp(&b.name)));
+  Ok(recipes)
 }
 
-#[derive(Debug, Default, Deserialize)]
-struct RecipeDeleted {
-  #[serde(default)]
-  deleted: Option<bool>,
+pub fn get_recipe(root: &Path, id: &str) -> Result<AgentRecipe, String> {
+  let text = std::fs::read_to_string(file_for(root, id)?).map_err(|e| {
+    if e.kind() == std::io::ErrorKind::NotFound {
+      crate::backend_error("AGENT_RECIPE_NOT_FOUND")
+    } else {
+      io_error(e)
+    }
+  })?;
+  serde_json::from_str(&text).map_err(io_error)
 }
 
-fn base() -> String {
-  format!("{}/api/agent/recipes", crate::cloud_auth::CLOUD_API_URL)
+fn write(root: &Path, recipe: &AgentRecipe) -> Result<(), String> {
+  use std::io::Write as _;
+  let file = file_for(root, &recipe.id)?;
+  std::fs::create_dir_all(root).map_err(io_error)?;
+  let json = serde_json::to_vec_pretty(recipe).map_err(io_error)?;
+  let mut temporary = tempfile::NamedTempFile::new_in(root).map_err(io_error)?;
+  temporary.write_all(&json).map_err(io_error)?;
+  temporary.as_file().sync_all().map_err(io_error)?;
+  temporary.persist(&file).map_err(|e| io_error(e.error))?;
+  Ok(())
 }
 
-pub async fn list_recipes() -> Result<Vec<AgentRecipe>, String> {
-  let list: RecipeList = request(reqwest::Method::GET, base(), None)
-    .await
-    .map_err(|e| failure("list", e))?;
-  Ok(list.into_vec())
-}
-
-pub async fn create_recipe(name: &str, steps: &[RecipeStep]) -> Result<AgentRecipe, String> {
+pub fn create_recipe(root: &Path, name: &str, steps: &[RecipeStep]) -> Result<AgentRecipe, String> {
   let (name, steps) = validate_recipe(name, steps)?;
-  request(
-    reqwest::Method::POST,
-    base(),
-    Some(serde_json::json!({ "name": name, "steps": steps })),
-  )
-  .await
-  .map_err(|e| failure("create", e))
+  let at = now();
+  let recipe = AgentRecipe {
+    id: uuid::Uuid::new_v4().to_string(),
+    name,
+    steps,
+    created_at: Some(at.clone()),
+    updated_at: Some(at),
+  };
+  write(root, &recipe)?;
+  Ok(recipe)
 }
 
-pub async fn update_recipe(
+pub fn update_recipe(
+  root: &Path,
   id: &str,
   name: &str,
   steps: &[RecipeStep],
 ) -> Result<AgentRecipe, String> {
   let (name, steps) = validate_recipe(name, steps)?;
-  request(
-    reqwest::Method::PATCH,
-    format!("{}/{}", base(), urlencoding::encode(id)),
-    Some(serde_json::json!({ "name": name, "steps": steps })),
-  )
-  .await
-  .map_err(|e| failure("update", e))
+  let mut recipe = get_recipe(root, id)?;
+  recipe.name = name;
+  recipe.steps = steps;
+  recipe.updated_at = Some(now());
+  write(root, &recipe)?;
+  Ok(recipe)
 }
 
-pub async fn delete_recipe(id: &str) -> Result<bool, String> {
-  let outcome: Option<RecipeDeleted> = request(
-    reqwest::Method::DELETE,
-    format!("{}/{}", base(), urlencoding::encode(id)),
-    None,
-  )
-  .await
-  .map_err(|e| failure("delete", e))?;
-  Ok(recipe_deleted(outcome))
+pub fn delete_recipe(root: &Path, id: &str) -> Result<bool, String> {
+  match std::fs::remove_file(file_for(root, id)?) {
+    Ok(()) => Ok(true),
+    Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(false),
+    Err(e) => Err(io_error(e)),
+  }
 }
 
-// A 204 with no body is a successful delete.
-fn recipe_deleted(outcome: Option<RecipeDeleted>) -> bool {
-  outcome.and_then(|reply| reply.deleted).unwrap_or(true)
+/// The recipe as a script, not saved.
+fn as_script(recipe: &AgentRecipe) -> Result<crate::script_builder::model::ScriptGraph, String> {
+  recipe_import::steps_to_script(&recipe.name, &recipe.steps)
+    .map_err(|_| crate::backend_error("AGENT_RECIPE_INVALID"))
 }
 
-/// The replay request for one run, or the code of the field that is wrong.
-fn run_body(
+/// Replay a recipe on one profile of this computer, launching it when it is
+/// not running. Only `desktop` runs: the remote fleet is a cloud service.
+pub fn run_recipe_now(
+  root: &Path,
+  scripts: &Path,
   recipe_id: &str,
   profile_id: &str,
   target: &str,
-  platform: Option<&str>,
 ) -> Result<serde_json::Value, String> {
-  let one_segment = |id: &str| !id.is_empty() && id.len() <= 128;
-  let (recipe_id, profile_id) = (recipe_id.trim(), profile_id.trim());
-  if !one_segment(recipe_id) {
-    return Err(crate::backend_error("AGENT_RECIPE_NOT_FOUND"));
-  }
-  if !one_segment(profile_id) {
-    return Err(crate::backend_error("PROFILE_NOT_FOUND"));
-  }
-  if !RUN_TARGETS.contains(&target) {
+  if target != "desktop" {
     return Err(crate::backend_error("AGENT_TARGET_INVALID"));
   }
-  let mut body = serde_json::json!({
-    "recipeId": recipe_id,
-    "profileId": profile_id,
-    "target": target,
-  });
-  if target == "fleet" {
-    match platform {
-      Some(platform) if FLEET_PLATFORMS.contains(&platform) => {
-        body["platform"] = serde_json::json!(platform);
-      }
-      _ => return Err(crate::backend_error("AGENT_PLATFORM_INVALID")),
-    }
+  if profile_id.trim().is_empty() {
+    return Err(crate::backend_error("PROFILE_NOT_FOUND"));
   }
-  Ok(body)
-}
-
-/// Replay a saved recipe on one profile now.
-///
-/// The cloud's on-demand replay serves plans with browser automation. A plan
-/// with scheduled automation only is refused there, so a fleet run falls back
-/// to a one-off schedule that is started and removed at once.
-pub async fn run_recipe_now(
-  recipe_id: &str,
-  profile_id: &str,
-  target: &str,
-  platform: Option<&str>,
-  name: &str,
-) -> Result<serde_json::Value, String> {
-  let body = run_body(recipe_id, profile_id, target, platform)?;
-  let url = format!("{}/api/agent/replays", crate::cloud_auth::CLOUD_API_URL);
-  match crate::cloud_api::call::<Option<serde_json::Value>>(
-    reqwest::Method::POST,
-    url,
-    Some(body.clone()),
-    RUN_CODES,
-  )
-  .await
-  {
-    Ok(started) => {
-      log::info!(
-        "Recipe run started recipe={} target={target} via=replay",
-        body["recipeId"].as_str().unwrap_or("?")
-      );
-      Ok(started.unwrap_or(serde_json::Value::Null))
-    }
-    Err(err) if err.code == "RECIPES_NOT_ENTITLED" && target == "fleet" => {
-      crate::agent_schedules::run_once_on_fleet(
-        name,
-        body["recipeId"].as_str().unwrap_or_default(),
-        body["profileId"].as_str().unwrap_or_default(),
-        body["platform"].as_str().unwrap_or_default(),
-      )
-      .await
-    }
-    Err(err) => Err(failure("run", err)),
-  }
+  let recipe = get_recipe(root, recipe_id)?;
+  let mut graph = as_script(&recipe)?;
+  graph.id = recipe.id.clone();
+  let request = BatchRequest {
+    script_id: recipe.id.clone(),
+    profile_ids: vec![profile_id.trim().to_string()],
+    vars: Default::default(),
+    dataset: None,
+    concurrency: 1,
+    stagger_min_ms: 0,
+    stagger_max_ms: 0,
+    launch: true,
+    stop_after: false,
+  };
+  let status = service::start_batch_of(scripts, graph, request)?;
+  log::info!(
+    "Recipe run started recipe={} batch={} target=desktop",
+    recipe.id,
+    status.batch_id
+  );
+  serde_json::to_value(status).map_err(io_error)
 }
 
 fn validate_recipe(name: &str, steps: &[RecipeStep]) -> Result<(String, Vec<RecipeStep>), String> {
@@ -242,26 +226,9 @@ fn validate_recipe(name: &str, steps: &[RecipeStep]) -> Result<(String, Vec<Reci
   Ok((name, steps.to_vec()))
 }
 
-fn failure(action: &str, err: BackendFailure) -> String {
-  log::warn!(
-    "Recipe request failed action={action} code={} status={}",
-    err.code,
-    err.status
-  );
-  err.to_error_json()
-}
-
-async fn request<T: DeserializeOwned>(
-  method: reqwest::Method,
-  url: String,
-  body: Option<serde_json::Value>,
-) -> Result<T, BackendFailure> {
-  crate::cloud_api::call(method, url, body, RECIPE_CODES).await
-}
-
 #[tauri::command]
 pub async fn get_agent_recipes() -> Result<Vec<AgentRecipe>, String> {
-  list_recipes().await
+  list_recipes(&default_root())
 }
 
 #[tauri::command]
@@ -269,7 +236,7 @@ pub async fn create_agent_recipe(
   name: String,
   steps: Vec<RecipeStep>,
 ) -> Result<AgentRecipe, String> {
-  create_recipe(&name, &steps).await
+  create_recipe(&default_root(), &name, &steps)
 }
 
 #[tauri::command]
@@ -278,16 +245,16 @@ pub async fn update_agent_recipe(
   name: String,
   steps: Vec<RecipeStep>,
 ) -> Result<AgentRecipe, String> {
-  update_recipe(&id, &name, &steps).await
+  update_recipe(&default_root(), &id, &name, &steps)
 }
 
 #[tauri::command]
 pub async fn delete_agent_recipe(id: String) -> Result<bool, String> {
-  delete_recipe(&id).await
+  delete_recipe(&default_root(), &id)
 }
 
-/// Run a saved recipe on one profile, on this desktop or on the remote fleet.
-/// `name` labels the one-off schedule a scheduled-only plan runs through.
+/// Run a saved recipe on one profile of this computer. `platform` and `name`
+/// are kept for callers written for the cloud fleet, which is not offered.
 #[tauri::command]
 pub async fn run_agent_recipe_now(
   recipe_id: String,
@@ -296,32 +263,74 @@ pub async fn run_agent_recipe_now(
   platform: Option<String>,
   name: String,
 ) -> Result<serde_json::Value, String> {
-  run_recipe_now(&recipe_id, &profile_id, &target, platform.as_deref(), &name).await
+  let _ = (platform, name);
+  run_recipe_now(
+    &default_root(),
+    &store::default_root(),
+    &recipe_id,
+    &profile_id,
+    &target,
+  )
+}
+
+/// Save a recipe as a new local script, for the script editor.
+#[tauri::command]
+pub async fn convert_agent_recipe_to_script(recipe_id: String) -> Result<service::Saved, String> {
+  let recipe = get_recipe(&default_root(), &recipe_id)?;
+  service::save(&store::default_root(), as_script(&recipe)?, false)
 }
 
 #[cfg(test)]
 mod tests {
   use super::*;
-  use crate::cloud_api::decode_body;
+  use serde_json::json;
 
   #[test]
-  fn a_recipe_delete_with_no_body_is_a_success() {
-    let empty: Option<RecipeDeleted> = decode_body(b"").expect("a 204 has no body");
-    assert!(recipe_deleted(empty));
-    let blank: Option<RecipeDeleted> = decode_body(b" \n").expect("whitespace is no body");
-    assert!(recipe_deleted(blank));
-    let refused: Option<RecipeDeleted> =
-      decode_body(br#"{"deleted":false}"#).expect("an explicit answer");
-    assert!(!recipe_deleted(refused));
-    let bare: Option<RecipeDeleted> = decode_body(b"{}").expect("an empty object");
-    assert!(recipe_deleted(bare));
+  fn recipes_are_kept_on_this_computer() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().join("recipes");
+    assert!(list_recipes(&root).unwrap().is_empty());
+    let navigate = json!({ "type": "navigate", "url": "https://example.com" });
+    let created = create_recipe(&root, " Nightly ", std::slice::from_ref(&navigate)).unwrap();
+    assert_eq!(created.name, "Nightly");
+    assert!(uuid::Uuid::parse_str(&created.id).is_ok());
+    let click = json!({ "type": "click", "selector": "#buy" });
+    let updated = update_recipe(&root, &created.id, "Nightly", &[navigate, click]).unwrap();
+    assert_eq!(updated.steps.len(), 2);
+    assert_eq!(updated.created_at, created.created_at);
+    assert_eq!(list_recipes(&root).unwrap(), vec![updated.clone()]);
+    assert_eq!(get_recipe(&root, &created.id).unwrap(), updated);
+    assert!(as_script(&updated).is_ok());
+    assert!(delete_recipe(&root, &created.id).unwrap());
+    assert!(!delete_recipe(&root, &created.id).unwrap());
+    assert!(get_recipe(&root, &created.id)
+      .unwrap_err()
+      .contains("AGENT_RECIPE_NOT_FOUND"));
+    assert!(get_recipe(&root, "../../etc/passwd")
+      .unwrap_err()
+      .contains("AGENT_RECIPE_NOT_FOUND"));
   }
 
   #[test]
-  fn an_empty_body_is_still_a_failure_where_a_value_is_required() {
-    assert!(decode_body::<RecipeDeleted>(b"").is_err());
-    assert!(decode_body::<AgentRecipe>(b"").is_err());
-    assert!(decode_body::<Option<RecipeDeleted>>(b"<html>").is_err());
+  fn a_run_is_on_this_desktop_only() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().join("recipes");
+    let scripts = dir.path().join("scripts");
+    assert!(run_recipe_now(&root, &scripts, "r", "p", "fleet")
+      .unwrap_err()
+      .contains("AGENT_TARGET_INVALID"));
+    assert!(run_recipe_now(&root, &scripts, "r", " ", "desktop")
+      .unwrap_err()
+      .contains("PROFILE_NOT_FOUND"));
+    assert!(run_recipe_now(
+      &root,
+      &scripts,
+      uuid::Uuid::new_v4().to_string().as_str(),
+      "p",
+      "desktop"
+    )
+    .unwrap_err()
+    .contains("AGENT_RECIPE_NOT_FOUND"));
   }
 
   #[test]
@@ -359,40 +368,5 @@ mod tests {
     .unwrap();
     assert_eq!(name, "nightly");
     assert_eq!(steps, vec![navigate, click, hold]);
-  }
-
-  #[test]
-  fn a_run_names_a_recipe_a_profile_and_where_it_runs() {
-    let desktop = run_body(" r1 ", "p1", "desktop", Some("linux")).unwrap();
-    assert_eq!(desktop["recipeId"], "r1");
-    assert_eq!(desktop["target"], "desktop");
-    assert!(desktop.get("platform").is_none());
-    let fleet = run_body("r1", "p1", "fleet", Some("macos")).unwrap();
-    assert_eq!(fleet["platform"], "macos");
-
-    assert!(run_body("", "p1", "desktop", None)
-      .unwrap_err()
-      .contains("AGENT_RECIPE_NOT_FOUND"));
-    assert!(run_body("r1", "  ", "desktop", None)
-      .unwrap_err()
-      .contains("PROFILE_NOT_FOUND"));
-    assert!(run_body("r1", "p1", "moon", None)
-      .unwrap_err()
-      .contains("AGENT_TARGET_INVALID"));
-    for platform in [None, Some("android")] {
-      assert!(run_body("r1", "p1", "fleet", platform)
-        .unwrap_err()
-        .contains("AGENT_PLATFORM_INVALID"));
-    }
-  }
-
-  #[test]
-  fn the_recipe_list_decodes_bare_or_enveloped() {
-    let bare: RecipeList =
-      serde_json::from_str(r#"[{"id":"a","name":"A","steps":["x"]}]"#).unwrap();
-    assert_eq!(bare.into_vec().len(), 1);
-    let enveloped: RecipeList =
-      serde_json::from_str(r#"{"recipes":[{"id":"a","name":"A","steps":["x"]}]}"#).unwrap();
-    assert_eq!(enveloped.into_vec()[0].id, "a");
   }
 }

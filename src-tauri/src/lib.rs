@@ -3981,6 +3981,7 @@ pub fn run_with_builder(
       recipes::update_agent_recipe,
       recipes::delete_agent_recipe,
       recipes::run_agent_recipe_now,
+      recipes::convert_agent_recipe_to_script,
       agent_console::get_agent_console,
       agent_console::answer_agent_request,
       agent_console::dismiss_agent_request,
@@ -4266,6 +4267,8 @@ mod tests {
       "list_script_batches",
       "abort_script_batch",
       "save_recording_as_script",
+      // A recipe as a script; the script editor (Fase 7) offers it.
+      "convert_agent_recipe_to_script",
     ];
 
     // Extract command names from the generate_handler! macro in this file

@@ -404,6 +404,7 @@ export const commandCoverage = {
       "recipes::update_agent_recipe",
       "recipes::delete_agent_recipe",
       "recipes::run_agent_recipe_now",
+      "recipes::convert_agent_recipe_to_script",
     ],
   },
   scripts: {
