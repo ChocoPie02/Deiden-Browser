@@ -1109,6 +1109,11 @@ impl BrowserRunner {
         log::warn!("Event emit failed event=profile-running-changed err=\"{e}\"");
       }
 
+      // Fury saves downloads itself; the watch lists them for agents.
+      if is_fury {
+        crate::standard_downloads::watch_after_launch(updated_profile.clone());
+      }
+
       return Ok(updated_profile);
     }
 
