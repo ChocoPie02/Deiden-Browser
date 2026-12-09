@@ -5585,6 +5585,37 @@
       "UNKNOWN_EDGE_SOURCE": "Kết nối bắt đầu từ nút không tồn tại",
       "UNKNOWN_EDGE_TARGET": "Kết nối dẫn tới nút không tồn tại",
       "UNREACHABLE_NODE": "Không bao giờ tới được nút này"
+    },
+    "record": "Ghi lại",
+    "recordTitle": "Ghi lại kịch bản",
+    "recordDescription": "Làm tác vụ một lần trong một hồ sơ; các bước trở thành kịch bản mới. Mật khẩu bạn nhập được lưu là {{token}}, không bao giờ ở dạng văn bản.",
+    "recordedName": "Kịch bản đã ghi",
+    "tabs": {
+      "edit": "Sửa",
+      "debug": "Gỡ lỗi"
+    },
+    "debug": {
+      "secrets": "Bí mật của hồ sơ này",
+      "secretStored": "{{name}}: đã lưu, nhập để thay",
+      "secretMissing": "{{name}}: chưa đặt",
+      "secretSaved": "Đã lưu {{name}} cho hồ sơ này",
+      "secretDelete": "Xóa {{name}}",
+      "profile": "Hồ sơ",
+      "noProfile": "Chọn hồ sơ",
+      "profileOpen": "{{name}} (đang mở)",
+      "launchFirst": "Mở hồ sơ này để chạy kịch bản trong đó.",
+      "var": "Giá trị: {{name}}",
+      "run": "Chạy",
+      "runToNode": "Chạy tới nút đã chọn",
+      "duration": "{{ms}} ms",
+      "status": {
+        "succeeded": "Hoàn tất",
+        "failed": "Thất bại",
+        "cancelled": "Đã hủy",
+        "step_limit": "Dừng ở giới hạn bước",
+        "breakpoint": "Dừng trước nút đã chọn",
+        "invalid": "Không hợp lệ, không chạy gì"
+      }
     }
   }
 }

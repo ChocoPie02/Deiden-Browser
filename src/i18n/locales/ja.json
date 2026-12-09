@@ -5585,6 +5585,37 @@
       "UNKNOWN_EDGE_SOURCE": "存在しないノードから接続しています",
       "UNKNOWN_EDGE_TARGET": "存在しないノードへ接続しています",
       "UNREACHABLE_NODE": "このノードには到達しません"
+    },
+    "record": "録画",
+    "recordTitle": "スクリプトを録画",
+    "recordDescription": "プロファイルで作業を一度行うと、その手順が新しいスクリプトになります。入力したパスワードは {{token}} として保存され、文字列としては保存されません。",
+    "recordedName": "録画したスクリプト",
+    "tabs": {
+      "edit": "編集",
+      "debug": "デバッグ"
+    },
+    "debug": {
+      "secrets": "このプロファイルのシークレット",
+      "secretStored": "{{name}}: 保存済み、入力すると置き換え",
+      "secretMissing": "{{name}}: 未設定",
+      "secretSaved": "{{name}} をこのプロファイルに保存しました",
+      "secretDelete": "{{name}} を削除",
+      "profile": "プロファイル",
+      "noProfile": "プロファイルを選択",
+      "profileOpen": "{{name}} (起動中)",
+      "launchFirst": "スクリプトを実行するにはこのプロファイルを起動してください。",
+      "var": "値: {{name}}",
+      "run": "実行",
+      "runToNode": "選択したノードまで実行",
+      "duration": "{{ms}} ms",
+      "status": {
+        "succeeded": "完了",
+        "failed": "失敗",
+        "cancelled": "キャンセル",
+        "step_limit": "ステップ上限で停止",
+        "breakpoint": "選択したノードの手前で停止",
+        "invalid": "無効なため実行されませんでした"
+      }
     }
   }
 }

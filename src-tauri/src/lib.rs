@@ -4249,19 +4249,12 @@ mod tests {
       "delete_extension_group",
       "delete_vpn_config",
       "delete_profile_template",
-      // Profile secrets for scripts; their page comes with the script editor
-      // (Fase 7). The entities suite drives them meanwhile.
-      "list_profile_secrets",
-      "set_profile_secret",
-      "delete_profile_secret",
-      // Local scripts the editor does not run yet (Fase 7.3). MCP and the
-      // integrations suite drive them meanwhile.
-      "debug_run_script",
+      // Script batches run from MCP (the integrations suite drives them);
+      // the editor runs one profile at a time.
       "run_script_batch",
       "get_script_batch_status",
       "list_script_batches",
       "abort_script_batch",
-      "save_recording_as_script",
       // A recipe as a script; the script editor (Fase 7) offers it.
       "convert_agent_recipe_to_script",
     ];

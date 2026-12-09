@@ -5585,6 +5585,37 @@
       "UNKNOWN_EDGE_SOURCE": "连接起点是不存在的节点",
       "UNKNOWN_EDGE_TARGET": "连接指向不存在的节点",
       "UNREACHABLE_NODE": "此节点永远无法到达"
+    },
+    "record": "录制",
+    "recordTitle": "录制脚本",
+    "recordDescription": "在某个配置文件中完成一次任务，这些步骤会成为新脚本。输入的密码保存为 {{token}}，绝不保存为明文。",
+    "recordedName": "录制的脚本",
+    "tabs": {
+      "edit": "编辑",
+      "debug": "调试"
+    },
+    "debug": {
+      "secrets": "此配置文件的密钥",
+      "secretStored": "{{name}}：已保存，输入可替换",
+      "secretMissing": "{{name}}：未设置",
+      "secretSaved": "已将 {{name}} 保存到此配置文件",
+      "secretDelete": "删除 {{name}}",
+      "profile": "配置文件",
+      "noProfile": "选择配置文件",
+      "profileOpen": "{{name}}（已打开）",
+      "launchFirst": "启动此配置文件后才能在其中运行脚本。",
+      "var": "值：{{name}}",
+      "run": "运行",
+      "runToNode": "运行到所选节点",
+      "duration": "{{ms}} 毫秒",
+      "status": {
+        "succeeded": "已完成",
+        "failed": "失败",
+        "cancelled": "已取消",
+        "step_limit": "在步数上限处停止",
+        "breakpoint": "在所选节点前停止",
+        "invalid": "无效，未运行"
+      }
     }
   }
 }
