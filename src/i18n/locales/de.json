@@ -1021,6 +1021,10 @@
             "label": "Synchronisierung",
             "description": "Team-Sperren und der Synchronizer"
           },
+          "scripts": {
+            "label": "Skripte",
+            "description": "Lokale Automatisierungsskripte schreiben, prüfen und debuggen"
+          },
           "remote": {
             "label": "Remote-Flotte",
             "description": "Profile auf der Remote-Flotte ausführen"
@@ -2849,6 +2853,16 @@
     "totpLabelTooLong": "Eine Bezeichnung darf höchstens 60 Zeichen haben.",
     "totpLimitReached": "Ein Profil kann höchstens 50 2FA-Schlüssel speichern.",
     "totpEntryNotFound": "Dieser 2FA-Schlüssel existiert nicht mehr.",
+    "secretNameInvalid": "Ein Geheimnisname besteht aus Buchstaben, Ziffern und _, höchstens {{max}} Zeichen, und beginnt nicht mit einer Ziffer.",
+    "secretValueEmpty": "Ein Geheimnis braucht einen Wert.",
+    "secretValueTooLong": "Ein Geheimnis kann höchstens {{max}} Zeichen enthalten.",
+    "secretLimitReached": "Ein Profil kann höchstens {{max}} Geheimnisse speichern.",
+    "secretNotFound": "Dieses Geheimnis existiert nicht mehr.",
+    "scriptNotFound": "Dieses Skript existiert nicht mehr.",
+    "invalidScriptId": "Das ist keine Skript-ID.",
+    "scriptNewerSchema": "Dieses Skript wurde mit einer neueren Deiden-Version gespeichert (Format {{schema}}). Aktualisiere Deiden, um es zu öffnen.",
+    "scriptUnreadable": "Die Datei dieses Skripts kann nicht gelesen werden.",
+    "scriptInvalidJson": "Das ist kein gültiges Skript.",
     "dnsBlocklistInvalid": "Diese Stufe der DNS-Sperrliste existiert nicht.",
     "webrtcModeInvalid": "WebRTC muss Automatisch, Nur Proxy-Ausgang oder Blockiert sein.",
     "templateNotFound": "Diese Vorlage existiert nicht mehr.",

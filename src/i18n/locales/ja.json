@@ -1021,6 +1021,10 @@
             "label": "同期",
             "description": "チームロックとシンクロナイザー"
           },
+          "scripts": {
+            "label": "スクリプト",
+            "description": "ローカル自動化スクリプトの作成・検証・デバッグ"
+          },
           "remote": {
             "label": "リモートフリート",
             "description": "リモートフリートでプロファイルを実行"
@@ -2849,6 +2853,16 @@
     "totpLabelTooLong": "ラベルは 60 文字以内にしてください。",
     "totpLimitReached": "1 つのプロファイルに保存できる 2FA キーは 50 個までです。",
     "totpEntryNotFound": "この 2FA キーはもう存在しません。",
+    "secretNameInvalid": "シークレット名には英字・数字・_ を使い、{{max}} 文字以内で、数字で始めないでください。",
+    "secretValueEmpty": "シークレットには値が必要です。",
+    "secretValueTooLong": "シークレットは最大 {{max}} 文字です。",
+    "secretLimitReached": "1 つのプロファイルに保存できるシークレットは最大 {{max}} 個です。",
+    "secretNotFound": "このシークレットはもう存在しません。",
+    "scriptNotFound": "このスクリプトはもう存在しません。",
+    "invalidScriptId": "スクリプト ID ではありません。",
+    "scriptNewerSchema": "このスクリプトは新しいバージョンの Deiden で保存されています（形式 {{schema}}）。開くには Deiden を更新してください。",
+    "scriptUnreadable": "このスクリプトのファイルを読み込めません。",
+    "scriptInvalidJson": "有効なスクリプトではありません。",
     "dnsBlocklistInvalid": "この DNS ブロックリストのレベルは存在しません。",
     "webrtcModeInvalid": "WebRTC は「自動」「プロキシ出口のみ」「ブロック」のいずれかにしてください。",
     "templateNotFound": "このテンプレートはもう存在しません。",

@@ -1030,6 +1030,10 @@
             "label": "Sincronização",
             "description": "Bloqueios de equipe e o sincronizador"
           },
+          "scripts": {
+            "label": "Scripts",
+            "description": "Escrever, verificar e depurar scripts de automação locais"
+          },
           "remote": {
             "label": "Frota remota",
             "description": "Executar perfis na frota remota"
@@ -2868,6 +2872,16 @@
     "totpLabelTooLong": "Um rótulo pode ter no máximo 60 caracteres.",
     "totpLimitReached": "Um perfil pode guardar no máximo 50 chaves 2FA.",
     "totpEntryNotFound": "Esta chave 2FA não existe mais.",
+    "secretNameInvalid": "Use letras, dígitos e _ no nome do segredo, até {{max}} caracteres, sem começar por dígito.",
+    "secretValueEmpty": "Um segredo precisa de um valor.",
+    "secretValueTooLong": "Um segredo pode ter no máximo {{max}} caracteres.",
+    "secretLimitReached": "Um perfil pode guardar no máximo {{max}} segredos.",
+    "secretNotFound": "Este segredo não existe mais.",
+    "scriptNotFound": "Este script não existe mais.",
+    "invalidScriptId": "Isso não é um id de script.",
+    "scriptNewerSchema": "Este script foi salvo por uma versão mais nova do Deiden (formato {{schema}}). Atualize o Deiden para abri-lo.",
+    "scriptUnreadable": "Não é possível ler o arquivo deste script.",
+    "scriptInvalidJson": "Este não é um script válido.",
     "dnsBlocklistInvalid": "Este nível de lista de bloqueio DNS não existe.",
     "webrtcModeInvalid": "O WebRTC precisa ser Automático, Só saída do proxy ou Bloqueado.",
     "templateNotFound": "Este modelo não existe mais.",

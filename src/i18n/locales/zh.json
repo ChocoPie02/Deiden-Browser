@@ -1021,6 +1021,10 @@
             "label": "同步",
             "description": "团队锁和同步器"
           },
+          "scripts": {
+            "label": "脚本",
+            "description": "编写、检查和调试本地自动化脚本"
+          },
           "remote": {
             "label": "远程机群",
             "description": "在远程机群上运行配置文件"
@@ -2849,6 +2853,16 @@
     "totpLabelTooLong": "标签最多 60 个字符。",
     "totpLimitReached": "一个配置文件最多保存 50 个 2FA 密钥。",
     "totpEntryNotFound": "此 2FA 密钥已不存在。",
+    "secretNameInvalid": "密钥名称只能使用字母、数字和 _，最多 {{max}} 个字符，且不能以数字开头。",
+    "secretValueEmpty": "密钥需要一个值。",
+    "secretValueTooLong": "密钥最多 {{max}} 个字符。",
+    "secretLimitReached": "每个配置文件最多保存 {{max}} 个密钥。",
+    "secretNotFound": "此密钥已不存在。",
+    "scriptNotFound": "此脚本已不存在。",
+    "invalidScriptId": "这不是脚本 ID。",
+    "scriptNewerSchema": "此脚本由更新版本的 Deiden 保存（格式 {{schema}}）。请更新 Deiden 后再打开。",
+    "scriptUnreadable": "无法读取此脚本的文件。",
+    "scriptInvalidJson": "这不是有效的脚本。",
     "dnsBlocklistInvalid": "该 DNS 拦截列表级别不存在。",
     "webrtcModeInvalid": "WebRTC 必须是“自动”“仅代理出口”或“已阻止”。",
     "templateNotFound": "该模板已不存在。",

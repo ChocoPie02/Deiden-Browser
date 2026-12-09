@@ -1,7 +1,7 @@
 # Snap for Deiden Browser.
 #
 # This repackages the .deb that `pnpm tauri build --bundles deb` produces
-# (the app, the deiden-proxy and xray sidecars, the desktop entry and the icons).
+# (the app, the donut-proxy and xray sidecars, the desktop entry and the icons).
 # WebKitGTK, GTK, libayatana-appindicator and NSS come from the gnome-46-2404
 # content snap through the gnome extension, not from the build host.
 #

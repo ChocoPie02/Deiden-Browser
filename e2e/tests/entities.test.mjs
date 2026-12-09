@@ -1773,6 +1773,72 @@ test("2FA keys stay sealed on this device, hand out codes, and go with their pro
   });
 });
 
+test("profile secrets stay sealed, list by name only, and go with their profile", async () => {
+  await withApp("entities-secrets", async (app) => {
+    const value = "correct-horse-battery-staple";
+    const profile = await createProfile(app, "Secrets Profile");
+    assert.match(
+      await app.invokeError("set_profile_secret", {
+        profileId: profile.id,
+        name: "has space",
+        value,
+      }),
+      /SECRET_NAME_INVALID/,
+    );
+    const set = await app.invoke("set_profile_secret", {
+      profileId: profile.id,
+      name: "password",
+      value,
+    });
+    assert.equal(set.name, "password");
+    const listed = await app.invoke("list_profile_secrets", {
+      profileId: profile.id,
+    });
+    assert.deepEqual(
+      listed.map((secret) => secret.name),
+      ["password"],
+    );
+    assert.ok(
+      !JSON.stringify(listed).includes(value),
+      "the window never receives a value",
+    );
+    const sealed = path.join(
+      app.dataRoot,
+      "data",
+      "data",
+      "secrets",
+      `${profile.id}.dat`,
+    );
+    assert.ok(
+      !(await readFile(sealed)).toString("latin1").includes(value),
+      "the secrets file is sealed",
+    );
+    await app.invoke("delete_profile_secret", {
+      profileId: profile.id,
+      name: "password",
+    });
+    assert.ok(!existsSync(sealed), "the last secret takes the file with it");
+    assert.match(
+      await app.invokeError("delete_profile_secret", {
+        profileId: profile.id,
+        name: "password",
+      }),
+      /SECRET_NOT_FOUND/,
+    );
+    await app.invoke("set_profile_secret", {
+      profileId: profile.id,
+      name: "pin",
+      value: "1234",
+    });
+    await app.invoke("delete_profile", { profileId: profile.id });
+    await app.invoke("purge_trashed_profile", { profileId: profile.id });
+    assert.ok(
+      !existsSync(sealed),
+      "a purged profile takes its secrets with it",
+    );
+  });
+});
+
 test("bulk edit changes only the ticked settings, checks every value first, and skips no-ops", async () => {
   await withApp("entities-bulk-edit", async (app) => {
     const first = await createProfile(app, "Bulk One");

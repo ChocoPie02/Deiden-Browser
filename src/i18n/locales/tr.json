@@ -1021,6 +1021,10 @@
             "label": "Eşitleme",
             "description": "Ekip kilitleri ve eşitleyici"
           },
+          "scripts": {
+            "label": "Betikler",
+            "description": "Yerel otomasyon betiklerini yazın, denetleyin ve hata ayıklayın"
+          },
           "remote": {
             "label": "Uzak filo",
             "description": "Profilleri uzak filoda çalıştırma"
@@ -2849,6 +2853,16 @@
     "totpLabelTooLong": "Etiket en fazla 60 karakter olabilir.",
     "totpLimitReached": "Bir profil en fazla 50 2FA anahtarı saklayabilir.",
     "totpEntryNotFound": "Bu 2FA anahtarı artık yok.",
+    "secretNameInvalid": "Gizli bilgi adında harf, rakam ve _ kullanın; en fazla {{max}} karakter olsun ve rakamla başlamasın.",
+    "secretValueEmpty": "Gizli bilginin bir değeri olmalı.",
+    "secretValueTooLong": "Gizli bilgi en fazla {{max}} karakter olabilir.",
+    "secretLimitReached": "Bir profil en fazla {{max}} gizli bilgi saklayabilir.",
+    "secretNotFound": "Bu gizli bilgi artık yok.",
+    "scriptNotFound": "Bu betik artık yok.",
+    "invalidScriptId": "Bu bir betik kimliği değil.",
+    "scriptNewerSchema": "Bu betik Deiden'ın daha yeni bir sürümüyle kaydedilmiş (biçim {{schema}}). Açmak için Deiden'ı güncelleyin.",
+    "scriptUnreadable": "Bu betiğin dosyası okunamıyor.",
+    "scriptInvalidJson": "Bu geçerli bir betik değil.",
     "dnsBlocklistInvalid": "Bu DNS engel listesi düzeyi yok.",
     "webrtcModeInvalid": "WebRTC Otomatik, Yalnızca proxy çıkışı veya Engelli olmalıdır.",
     "templateNotFound": "Bu şablon artık yok.",
