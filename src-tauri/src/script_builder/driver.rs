@@ -6,7 +6,9 @@
 //! Text reaching `type_text` is already resolved (template tokens replaced),
 //! so a driver must never log it or put it in an error.
 
-use super::model::{TargetSpec, WaitCondition, WaitUntil};
+use super::model::{
+  ExtractSource, KeyModifier, ScrollDirection, TargetSpec, WaitCondition, WaitUntil,
+};
 use async_trait::async_trait;
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -72,6 +74,25 @@ pub trait AutomationDriver: Send {
 
   /// Whether the page shows `text` now.
   async fn text_present(&mut self, text: &str) -> Result<bool, DriverError>;
+
+  async fn press_key(&mut self, key: &str, modifiers: &[KeyModifier]) -> Result<(), DriverError>;
+
+  async fn scroll(&mut self, direction: ScrollDirection, pages: f64) -> Result<(), DriverError>;
+
+  async fn hold(&mut self, target: &TargetSpec, duration_ms: u64) -> Result<(), DriverError>;
+
+  /// A JPEG of the viewport, or of the whole page.
+  async fn screenshot(&mut self, full_page: bool) -> Result<Vec<u8>, DriverError>;
+
+  /// Read `source` from the target, or from the page when there is none.
+  /// The value may be private: a driver never logs it or quotes it in an
+  /// error.
+  async fn extract(
+    &mut self,
+    target: Option<&TargetSpec>,
+    source: ExtractSource,
+    attribute: Option<&str>,
+  ) -> Result<String, DriverError>;
 }
 
 #[cfg(test)]
@@ -94,6 +115,11 @@ pub mod mock {
     },
     WaitFor(String),
     Probe(String),
+    Key(String),
+    Scroll(String),
+    Hold(String, u64),
+    Screenshot(bool),
+    Extract(String),
   }
 
   #[derive(Default)]
@@ -107,6 +133,8 @@ pub mod mock {
     /// What `element_exists` and `text_present` find: target descriptions
     /// and texts.
     pub present: std::collections::HashSet<String>,
+    /// What `extract` reads, by `<target description>/<source>`.
+    pub page_values: HashMap<String, String>,
   }
 
   impl MockDriver {
@@ -178,6 +206,48 @@ pub mod mock {
     async fn text_present(&mut self, text: &str) -> Result<bool, DriverError> {
       self.record(Call::Probe(text.to_string())).await?;
       Ok(self.present.contains(text))
+    }
+
+    async fn press_key(&mut self, key: &str, modifiers: &[KeyModifier]) -> Result<(), DriverError> {
+      let mut chord: Vec<&str> = modifiers.iter().map(|m| m.name()).collect();
+      chord.push(key);
+      self.record(Call::Key(chord.join("+"))).await
+    }
+
+    async fn scroll(&mut self, direction: ScrollDirection, pages: f64) -> Result<(), DriverError> {
+      self
+        .record(Call::Scroll(format!("{} {pages}", direction.name())))
+        .await
+    }
+
+    async fn hold(&mut self, target: &TargetSpec, duration_ms: u64) -> Result<(), DriverError> {
+      self
+        .record(Call::Hold(target.describe(), duration_ms))
+        .await
+    }
+
+    async fn screenshot(&mut self, full_page: bool) -> Result<Vec<u8>, DriverError> {
+      self.record(Call::Screenshot(full_page)).await?;
+      Ok(vec![0xFF, 0xD8, 0xFF])
+    }
+
+    async fn extract(
+      &mut self,
+      target: Option<&TargetSpec>,
+      source: ExtractSource,
+      attribute: Option<&str>,
+    ) -> Result<String, DriverError> {
+      let key = format!(
+        "{}/{}",
+        target.map_or_else(|| "page".to_string(), TargetSpec::describe),
+        attribute.map_or_else(|| format!("{source:?}").to_lowercase(), str::to_string)
+      );
+      self.record(Call::Extract(key.clone())).await?;
+      self
+        .page_values
+        .get(&key)
+        .cloned()
+        .ok_or_else(|| DriverError::NotFound(key))
     }
   }
 }

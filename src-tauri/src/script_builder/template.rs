@@ -145,6 +145,10 @@ impl TemplateResolver for ProfileTemplate {
   fn redact(&self, text: &str) -> String {
     self.redactor.redact(text)
   }
+
+  fn hide(&self, value: &str) {
+    self.redactor.register(value);
+  }
 }
 
 #[cfg(test)]

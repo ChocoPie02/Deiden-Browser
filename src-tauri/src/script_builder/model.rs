@@ -165,9 +165,11 @@ pub struct NodePosition {
 ///
 /// Control nodes open a branch whose path ends where its last node has no
 /// edge to follow: the end of a `loop_body` path runs the loop again, the end
-/// of a `try` or `catch` path goes on by the `try_catch` node's `next`. Data
-/// nodes (`set_var`, `extract`, `totp_code`, ...) and `sub_flow` come later in
-/// Fase 5.
+/// of a `try` or `catch` path goes on by the `try_catch` node's `next`.
+///
+/// Data nodes (`set_var`, `extract`, `totp_code`) store a value under
+/// `{{vars.<into>}}` for the rest of the run; it replaces an input of the same
+/// name. `sub_flow` comes later in Fase 5.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum NodeKind {
@@ -210,6 +212,143 @@ pub enum NodeKind {
   /// Run the `try` path; when a node on it fails and nothing handles the
   /// failure, run the `catch` path instead. Either way go on by `next`.
   TryCatch,
+  /// Store a value in `{{vars.<name>}}`.
+  SetVar {
+    name: String,
+    value: VarValue,
+  },
+  /// Read something from the page into `{{vars.<into>}}`.
+  Extract {
+    /// The element to read; absent for `url` (the page's) and `title`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    target: Option<TargetSpec>,
+    source: ExtractSource,
+    /// The attribute to read when `source` is `attribute`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    attribute: Option<String>,
+    into: String,
+    /// Mask the value wherever the run reports, as a secret is.
+    #[serde(default)]
+    sensitive: bool,
+  },
+  /// Press one key in the focused element, with modifiers held.
+  PressKey {
+    key: String,
+    #[serde(default)]
+    modifiers: Vec<KeyModifier>,
+  },
+  /// Scroll the page with the mouse wheel.
+  Scroll {
+    #[serde(default)]
+    direction: ScrollDirection,
+    /// How far, in viewports.
+    #[serde(default = "one_page")]
+    pages: f64,
+  },
+  /// Capture the page for the run's trace.
+  Screenshot {
+    #[serde(default)]
+    full_page: bool,
+  },
+  /// Press and hold an element with a human hand's small movements.
+  Hold {
+    target: TargetSpec,
+    #[serde(default = "default_hold_ms")]
+    duration_ms: u64,
+  },
+  /// Store the current code of the profile's 2FA key `label` in
+  /// `{{vars.<into>}}`, masked like a secret.
+  TotpCode {
+    label: String,
+    into: String,
+  },
+}
+
+fn one_page() -> f64 {
+  1.0
+}
+
+fn default_hold_ms() -> u64 {
+  3_000
+}
+
+pub const HOLD_MS: std::ops::RangeInclusive<u64> = 100..=30_000;
+pub const SCROLL_PAGES: std::ops::RangeInclusive<f64> = 0.1..=10.0;
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum VarValue {
+  /// The text, tokens resolved.
+  Text { text: String },
+  /// A whole number in `[min, max]`.
+  RandomInt { min: i64, max: i64 },
+  /// One of the lines, at random, tokens resolved.
+  RandomLine { lines: Vec<String> },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ExtractSource {
+  /// The element's visible text.
+  Text,
+  /// A form field's value.
+  Value,
+  Attribute,
+  /// The element's link, or without a target the page's URL.
+  Url,
+  /// The page's title.
+  Title,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum KeyModifier {
+  Alt,
+  Ctrl,
+  Meta,
+  Shift,
+}
+
+impl KeyModifier {
+  pub fn name(self) -> &'static str {
+    match self {
+      KeyModifier::Alt => "alt",
+      KeyModifier::Ctrl => "ctrl",
+      KeyModifier::Meta => "meta",
+      KeyModifier::Shift => "shift",
+    }
+  }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ScrollDirection {
+  #[default]
+  Down,
+  Up,
+  Left,
+  Right,
+}
+
+impl ScrollDirection {
+  pub fn name(self) -> &'static str {
+    match self {
+      ScrollDirection::Down => "down",
+      ScrollDirection::Up => "up",
+      ScrollDirection::Left => "left",
+      ScrollDirection::Right => "right",
+    }
+  }
+}
+
+/// Whether `name` can follow `vars.` in a token: letters, digits and `_`,
+/// not starting with a digit.
+pub fn is_var_name(name: &str) -> bool {
+  let mut chars = name.chars();
+  chars
+    .next()
+    .is_some_and(|first| first.is_ascii_alphabetic() || first == '_')
+    && chars.all(|c| c.is_ascii_alphanumeric() || c == '_')
 }
 
 fn yes() -> bool {
@@ -229,6 +368,13 @@ impl NodeKind {
       NodeKind::IfElse { .. } => "if_else",
       NodeKind::Loop { .. } => "loop",
       NodeKind::TryCatch => "try_catch",
+      NodeKind::SetVar { .. } => "set_var",
+      NodeKind::Extract { .. } => "extract",
+      NodeKind::PressKey { .. } => "press_key",
+      NodeKind::Scroll { .. } => "scroll",
+      NodeKind::Screenshot { .. } => "screenshot",
+      NodeKind::Hold { .. } => "hold",
+      NodeKind::TotpCode { .. } => "totp_code",
     }
   }
 
@@ -239,7 +385,14 @@ impl NodeKind {
       NodeKind::Navigate { .. }
       | NodeKind::Click { .. }
       | NodeKind::Type { .. }
-      | NodeKind::WaitFor { .. } => &[handle::NEXT, handle::ERROR],
+      | NodeKind::WaitFor { .. }
+      | NodeKind::SetVar { .. }
+      | NodeKind::Extract { .. }
+      | NodeKind::PressKey { .. }
+      | NodeKind::Scroll { .. }
+      | NodeKind::Screenshot { .. }
+      | NodeKind::Hold { .. }
+      | NodeKind::TotpCode { .. } => &[handle::NEXT, handle::ERROR],
       NodeKind::IfElse { .. } => &[handle::TRUE, handle::FALSE, handle::ERROR],
       NodeKind::Loop { .. } => &[handle::LOOP_BODY, handle::LOOP_DONE, handle::ERROR],
       NodeKind::TryCatch => &[handle::TRY, handle::CATCH, handle::NEXT],
@@ -636,5 +789,44 @@ mod tests {
       nodes[2].kind.handles(),
       &["loop_body", "loop_done", "error"]
     );
+  }
+
+  #[test]
+  fn data_nodes_fill_their_defaults() {
+    let json = r##"[
+      { "id": "s", "type": "scroll" },
+      { "id": "h", "type": "hold", "target": { "selector": "#h" } },
+      { "id": "k", "type": "press_key", "key": "Enter" },
+      { "id": "v", "type": "set_var", "name": "n", "value": { "kind": "random_int", "min": 1, "max": 3 } },
+      { "id": "x", "type": "extract", "source": "url", "into": "here" }
+    ]"##;
+    let nodes: Vec<ScriptNode> = serde_json::from_str(json).unwrap();
+    assert_eq!(
+      nodes[0].kind,
+      NodeKind::Scroll {
+        direction: ScrollDirection::Down,
+        pages: 1.0
+      }
+    );
+    assert!(matches!(
+      nodes[1].kind,
+      NodeKind::Hold {
+        duration_ms: 3_000,
+        ..
+      }
+    ));
+    assert!(matches!(&nodes[2].kind, NodeKind::PressKey { modifiers, .. } if modifiers.is_empty()));
+    assert!(matches!(
+      &nodes[4].kind,
+      NodeKind::Extract {
+        target: None,
+        sensitive: false,
+        ..
+      }
+    ));
+    let back: Vec<ScriptNode> =
+      serde_json::from_value(serde_json::to_value(&nodes).unwrap()).unwrap();
+    assert_eq!(nodes, back);
+    assert!(is_var_name("_a1") && !is_var_name("a-b") && !is_var_name(""));
   }
 }

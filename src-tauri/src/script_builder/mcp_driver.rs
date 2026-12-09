@@ -7,7 +7,9 @@
 //! describe what the field holds, and that may be a secret.
 
 use super::driver::{AutomationDriver, DriverError};
-use super::model::{TargetSpec, WaitCondition, WaitUntil};
+use super::model::{
+  ExtractSource, KeyModifier, ScrollDirection, TargetSpec, WaitCondition, WaitUntil,
+};
 use async_trait::async_trait;
 use serde_json::{json, Value};
 
@@ -237,9 +239,154 @@ impl<C: ToolCaller> AutomationDriver for McpToolDriver<C> {
   async fn text_present(&mut self, text: &str) -> Result<bool, DriverError> {
     self.seen_now(json!({ "text": text })).await
   }
+
+  async fn press_key(&mut self, key: &str, modifiers: &[KeyModifier]) -> Result<(), DriverError> {
+    let modifiers: Vec<&str> = modifiers.iter().map(|m| m.name()).collect();
+    self
+      .call("press_key", json!({ "key": key, "modifiers": modifiers }))
+      .await
+      .map(drop)
+      .map_err(|e| classify(e, true, DriverError::Engine))
+  }
+
+  async fn scroll(&mut self, direction: ScrollDirection, pages: f64) -> Result<(), DriverError> {
+    self
+      .call(
+        "scroll",
+        json!({ "direction": direction.name(), "pages": pages }),
+      )
+      .await
+      .map(drop)
+      .map_err(|e| classify(e, true, DriverError::Engine))
+  }
+
+  async fn hold(&mut self, target: &TargetSpec, duration_ms: u64) -> Result<(), DriverError> {
+    let mut arguments = json!({ "duration_ms": duration_ms });
+    match (&target.locator, &target.selector) {
+      (Some(locator), _) => arguments["locator"] = json!(locator),
+      (None, Some(selector)) => arguments["selector"] = json!(selector),
+      (None, None) => return Err(DriverError::NotFound("empty target".into())),
+    }
+    self
+      .call("press_and_hold", arguments)
+      .await
+      .map(drop)
+      .map_err(|e| classify(e, true, DriverError::Engine))
+  }
+
+  async fn screenshot(&mut self, full_page: bool) -> Result<Vec<u8>, DriverError> {
+    use base64::{engine::general_purpose::STANDARD, Engine as _};
+    let answer = self
+      .call(
+        "screenshot",
+        json!({ "format": "jpeg", "full_page": full_page }),
+      )
+      .await
+      .map_err(|e| classify(e, true, DriverError::Engine))?;
+    let data = answer
+      .pointer("/content/0/data")
+      .and_then(Value::as_str)
+      .ok_or_else(|| DriverError::Engine("no image in the answer".into()))?;
+    STANDARD
+      .decode(data)
+      .map_err(|_| DriverError::Engine("the image is not base64".into()))
+  }
+
+  async fn extract(
+    &mut self,
+    target: Option<&TargetSpec>,
+    source: ExtractSource,
+    attribute: Option<&str>,
+  ) -> Result<String, DriverError> {
+    let nothing = || {
+      DriverError::NotFound(format!(
+        "nothing to read ({source:?}) at {}",
+        target.map_or_else(|| "the page".to_string(), TargetSpec::describe)
+      ))
+    };
+    let Some(target) = target else {
+      return match source {
+        ExtractSource::Url => self.current_url().await,
+        ExtractSource::Title => self
+          .evaluate("document.title")
+          .await?
+          .as_str()
+          .map(str::to_string)
+          .ok_or_else(nothing),
+        _ => Err(DriverError::NotFound("this source needs a target".into())),
+      };
+    };
+    let read = match (&target.locator, &target.selector) {
+      (Some(locator), _) => {
+        let answer = self
+          .call("resolve_locator", json!({ "locator": locator }))
+          .await
+          .map_err(|e| classify(e, false, DriverError::Engine))?;
+        let found = payload(&answer);
+        let found = found.get("match").cloned().unwrap_or(Value::Null);
+        match source {
+          ExtractSource::Text => found.get("text").cloned(),
+          ExtractSource::Value => found.get("value").cloned(),
+          ExtractSource::Url => found.get("url").cloned(),
+          ExtractSource::Attribute => found
+            .get("attributes")
+            .and_then(Value::as_array)
+            .and_then(|list| {
+              list
+                .iter()
+                .find(|entry| entry.get("name").and_then(Value::as_str) == attribute)
+            })
+            .and_then(|entry| entry.get("value").cloned()),
+          ExtractSource::Title => None,
+        }
+      }
+      (None, Some(selector)) => {
+        let expression = ELEMENT_READ_JS
+          .replace("__SELECTOR__", &json!(selector).to_string())
+          .replace("__SOURCE__", &json!(source).to_string())
+          .replace("__ATTRIBUTE__", &json!(attribute).to_string());
+        Some(self.evaluate(&expression).await?)
+      }
+      (None, None) => return Err(DriverError::NotFound("empty target".into())),
+    };
+    read
+      .as_ref()
+      .and_then(Value::as_str)
+      .map(str::to_string)
+      .ok_or_else(nothing)
+  }
 }
 
+/// Reads one thing from the first element a selector matches; null when
+/// there is no element or nothing to read.
+const ELEMENT_READ_JS: &str = r#"(() => {
+  const el = document.querySelector(__SELECTOR__);
+  if (!el) return null;
+  switch (__SOURCE__) {
+    case 'text': return el.innerText ?? el.textContent ?? '';
+    case 'value': return 'value' in el ? String(el.value) : null;
+    case 'attribute': return el.getAttribute(__ATTRIBUTE__);
+    case 'url': return el.href || el.getAttribute('href') || el.currentSrc || el.src || null;
+  }
+  return null;
+})()"#;
+
 impl<C: ToolCaller> McpToolDriver<C> {
+  /// What a page expression returned. Its error keeps only the code: a
+  /// script error can quote page content.
+  async fn evaluate(&self, expression: &str) -> Result<Value, DriverError> {
+    let answer = self
+      .call("evaluate_javascript", json!({ "expression": expression }))
+      .await
+      .map_err(|e| classify(e, false, DriverError::Engine))?;
+    Ok(
+      payload(&answer)
+        .get("value")
+        .cloned()
+        .unwrap_or(Value::Null),
+    )
+  }
+
   /// One short `wait_for`: whether the text or selector is on the page now.
   async fn seen_now(&self, mut arguments: Value) -> Result<bool, DriverError> {
     arguments["gone"] = json!(false);
@@ -447,5 +594,82 @@ mod tests {
     assert_eq!(calls[2].1["selector"], "#menu");
     assert_eq!(calls[2].1["timeout_ms"], TOOL_WAIT_FLOOR_MS);
     assert_eq!(calls[3].1["text"], "Welcome");
+  }
+
+  #[tokio::test]
+  async fn page_actions_and_reads_use_the_agent_tools() {
+    use base64::{engine::general_purpose::STANDARD, Engine as _};
+    let tools = FakeTools::default();
+    *tools.answers.lock().unwrap() = vec![
+      Ok(json!({})),
+      Ok(json!({})),
+      Ok(json!({})),
+      Ok(
+        json!({ "content": [{ "type": "image", "data": STANDARD.encode([1u8, 2, 3]), "mimeType": "image/jpeg" }] }),
+      ),
+      Ok(
+        json!({ "structuredContent": { "match": { "text": "Order 7", "attributes": [{ "name": "href", "value": "/o/7" }] } } }),
+      ),
+      Ok(json!({ "structuredContent": { "match": { "text": "Order 7", "attributes": [] } } })),
+      Ok(json!({ "structuredContent": { "value": "42" } })),
+      Ok(json!({ "structuredContent": { "value": null } })),
+    ];
+    let mut driver = McpToolDriver::new(&tools, "p1");
+    driver
+      .press_key("Enter", &[KeyModifier::Shift])
+      .await
+      .unwrap();
+    driver.scroll(ScrollDirection::Up, 0.5).await.unwrap();
+    driver.hold(&locator(), 2000).await.unwrap();
+    assert_eq!(driver.screenshot(false).await.unwrap(), vec![1, 2, 3]);
+    assert_eq!(
+      driver
+        .extract(Some(&locator()), ExtractSource::Attribute, Some("href"))
+        .await
+        .unwrap(),
+      "/o/7"
+    );
+    assert!(matches!(
+      driver
+        .extract(Some(&locator()), ExtractSource::Value, None)
+        .await,
+      Err(DriverError::NotFound(_))
+    ));
+    let sel = TargetSpec::selector("#qty");
+    assert_eq!(
+      driver
+        .extract(Some(&sel), ExtractSource::Value, None)
+        .await
+        .unwrap(),
+      "42"
+    );
+    let missing = driver
+      .extract(Some(&sel), ExtractSource::Text, None)
+      .await
+      .unwrap_err();
+    assert!(matches!(missing, DriverError::NotFound(_)));
+
+    let calls = tools.calls.lock().unwrap().clone();
+    let names: Vec<&str> = calls.iter().map(|(name, _)| name.as_str()).collect();
+    assert_eq!(
+      names,
+      [
+        "press_key",
+        "scroll",
+        "press_and_hold",
+        "screenshot",
+        "resolve_locator",
+        "resolve_locator",
+        "evaluate_javascript",
+        "evaluate_javascript"
+      ]
+    );
+    assert_eq!(calls[0].1["modifiers"], json!(["shift"]));
+    assert_eq!(calls[1].1["direction"], "up");
+    assert_eq!(calls[2].1["duration_ms"], 2000);
+    assert_eq!(calls[3].1["format"], "jpeg");
+    let expression = calls[6].1["expression"].as_str().unwrap();
+    assert!(expression.contains(r##"querySelector("#qty")"##));
+    assert!(expression.contains(r#"switch ("value")"#));
   }
 }

@@ -18,9 +18,11 @@
 use super::driver::{AutomationDriver, DriverError};
 use super::model::{
   handle, CompareOp, Condition, ConditionTest, LoopOver, NodeKind, ScriptGraph, ScriptNode,
+  VarValue,
 };
 use super::validator;
 use serde::Serialize;
+use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
 use tokio_util::sync::CancellationToken;
 
@@ -35,6 +37,9 @@ pub trait TemplateResolver: Send + Sync {
   fn redact(&self, text: &str) -> String {
     text.to_string()
   }
+
+  /// Treat `value` as a secret from now on: `redact` masks it.
+  fn hide(&self, _value: &str) {}
 }
 
 pub struct Verbatim;
@@ -51,6 +56,9 @@ pub struct RunOptions {
   pub stop_before: Option<String>,
   /// Run at most this many nodes, below the script's own `max_steps`.
   pub step_limit: Option<u32>,
+  /// Where `screenshot` nodes save their pictures. Without one a picture is
+  /// taken and dropped.
+  pub artifact_dir: Option<std::path::PathBuf>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -98,6 +106,9 @@ pub struct StepTrace {
   /// The `try_catch` node whose `catch` path took this node's failure.
   #[serde(skip_serializing_if = "Option::is_none")]
   pub caught_by: Option<String>,
+  /// The file a `screenshot` node saved.
+  #[serde(skip_serializing_if = "Option::is_none")]
+  pub artifact: Option<String>,
 }
 
 fn step_trace(node: &ScriptNode, status: StepStatus, duration_ms: u64) -> StepTrace {
@@ -110,6 +121,7 @@ fn step_trace(node: &ScriptNode, status: StepStatus, duration_ms: u64) -> StepTr
     followed: None,
     iteration: None,
     caught_by: None,
+    artifact: None,
   }
 }
 
@@ -143,6 +155,10 @@ enum Act {
   /// Run the loop body once more, with this `for_each` item.
   Iterate(Option<String>),
   EnterTry,
+  /// Set `{{vars.<name>}}` and go on by `next`.
+  Store(String, String),
+  /// Keep this picture and go on by `next`.
+  Picture(Vec<u8>),
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -204,6 +220,7 @@ pub async fn run(
   let mut current = graph.target_of(&start.id, handle::NEXT).map(str::to_string);
   let mut frames: Vec<Frame> = Vec::new();
   let mut executed: u32 = 0;
+  let mut vars: BTreeMap<String, String> = BTreeMap::new();
 
   loop {
     // When a path ends, the innermost branch decides where the run goes on.
@@ -261,6 +278,7 @@ pub async fn run(
     let is_loop = matches!(node.kind, NodeKind::Loop { .. });
     let texts = Texts {
       resolver,
+      vars: &vars,
       loop_vars: if is_loop {
         Some((iteration, None))
       } else {
@@ -318,6 +336,23 @@ pub async fn run(
               catching: false,
             });
             handle::TRY
+          }
+          Act::Store(name, value) => {
+            vars.insert(name, value);
+            handle::NEXT
+          }
+          Act::Picture(bytes) => {
+            if let Some(dir) = &options.artifact_dir {
+              match save_picture(dir, &node.id, executed, &bytes) {
+                Ok(path) => step.artifact = Some(path),
+                Err(e) => log::warn!(
+                  "Script screenshot not saved script={} node={} err=\"{e}\"",
+                  graph.id,
+                  node.id
+                ),
+              }
+            }
+            handle::NEXT
           }
         };
         let next = graph.target_of(&node.id, taken).map(str::to_string);
@@ -419,6 +454,8 @@ fn finish(mut trace: RunTrace, started: Instant) -> RunTrace {
 /// secret.
 struct Texts<'a> {
   resolver: &'a dyn TemplateResolver,
+  /// Values `set_var`, `extract` and `totp_code` stored, over the inputs.
+  vars: &'a BTreeMap<String, String>,
   /// The innermost loop's iteration and its resolved `for_each` item.
   loop_vars: Option<(u32, Option<String>)>,
 }
@@ -435,9 +472,14 @@ impl Texts<'_> {
         .find("}}")
         .ok_or_else(|| fail("a {{ is never closed".to_string()))?;
       let token = &rest[start..start + end + 4];
-      let value = match after[..end].trim().strip_prefix("loop.") {
-        Some(key) => self.loop_value(key).map_err(fail)?,
-        None => self.resolver.resolve(token).map_err(fail)?,
+      let inner = after[..end].trim();
+      let stored = inner
+        .strip_prefix("vars.")
+        .and_then(|key| self.vars.get(key));
+      let value = match (inner.strip_prefix("loop."), stored) {
+        (Some(key), _) => self.loop_value(key).map_err(fail)?,
+        (None, Some(value)) => value.clone(),
+        (None, None) => self.resolver.resolve(token).map_err(fail)?,
       };
       out.push_str(&value);
       rest = &after[end + 2..];
@@ -522,8 +564,75 @@ async fn act(
       });
     }
     NodeKind::TryCatch => return Ok(Act::EnterTry),
+    NodeKind::SetVar { name, value } => {
+      let value = match value {
+        VarValue::Text { text } => texts.resolve(text)?,
+        VarValue::RandomInt { min, max } => rand::random_range(*min..=*max).to_string(),
+        VarValue::RandomLine { lines } => {
+          let line = &lines[rand::random_range(0..lines.len())];
+          texts.resolve(line)?
+        }
+      };
+      return Ok(Act::Store(name.clone(), value));
+    }
+    NodeKind::Extract {
+      target,
+      source,
+      attribute,
+      into,
+      sensitive,
+    } => {
+      let value = driver
+        .extract(target.as_ref(), *source, attribute.as_deref())
+        .await?;
+      if *sensitive {
+        texts.resolver.hide(&value);
+      }
+      return Ok(Act::Store(into.clone(), value));
+    }
+    NodeKind::PressKey { key, modifiers } => driver.press_key(key, modifiers).await?,
+    NodeKind::Scroll { direction, pages } => driver.scroll(*direction, *pages).await?,
+    NodeKind::Hold {
+      target,
+      duration_ms,
+    } => driver.hold(target, *duration_ms).await?,
+    NodeKind::Screenshot { full_page } => {
+      return Ok(Act::Picture(driver.screenshot(*full_page).await?));
+    }
+    NodeKind::TotpCode { label, into } => {
+      // The resolver masks every code it hands out.
+      let code = texts.resolve(&format!("{{{{totp.{label}}}}}"))?;
+      return Ok(Act::Store(into.clone(), code));
+    }
   }
   Ok(Act::Follow(handle::NEXT))
+}
+
+/// `<dir>/<node>-<step>-<unix ms>.jpg`, the directory made when missing.
+fn save_picture(
+  dir: &std::path::Path,
+  node_id: &str,
+  step: u32,
+  bytes: &[u8],
+) -> std::io::Result<String> {
+  std::fs::create_dir_all(dir)?;
+  let safe: String = node_id
+    .chars()
+    .map(|c| {
+      if c.is_ascii_alphanumeric() || c == '-' || c == '_' {
+        c
+      } else {
+        '_'
+      }
+    })
+    .collect();
+  let millis = std::time::SystemTime::now()
+    .duration_since(std::time::UNIX_EPOCH)
+    .map(|d| d.as_millis())
+    .unwrap_or(0);
+  let path = dir.join(format!("{safe}-{step}-{millis}.jpg"));
+  std::fs::write(&path, bytes)?;
+  Ok(path.to_string_lossy().into_owned())
 }
 
 async fn holds(
@@ -1482,5 +1591,198 @@ mod tests {
       navigated(&driver),
       vec!["https://{{secrets.password}}.example/pw"]
     );
+  }
+
+  /// Resolves `{{secrets.pw}}` and `{{totp.shop}}`, leaves other text as is,
+  /// and masks what it hands out or is told to hide.
+  struct Masking(std::sync::Arc<crate::script_builder::redactor::RunRedactor>);
+
+  impl TemplateResolver for Masking {
+    fn resolve(&self, text: &str) -> Result<String, String> {
+      let value = match text {
+        "{{secrets.pw}}" => "hunter2",
+        "{{totp.shop}}" => "123456",
+        "{{vars.greeting}}" => "from input",
+        other => return Err(format!("{other} is not set")),
+      };
+      self.0.register(value);
+      Ok(value.to_string())
+    }
+
+    fn redact(&self, text: &str) -> String {
+      self.0.redact(text)
+    }
+
+    fn hide(&self, value: &str) {
+      self.0.register(value);
+    }
+  }
+
+  #[tokio::test]
+  async fn stored_values_feed_later_nodes_and_override_inputs() {
+    let set = |name: &str, value: VarValue| NodeKind::SetVar {
+      name: name.into(),
+      value,
+    };
+    let graph = chain(vec![
+      (
+        "greeting",
+        set(
+          "greeting",
+          VarValue::Text {
+            text: "hi {{secrets.pw}}".into(),
+          },
+        ),
+      ),
+      ("n", set("n", VarValue::RandomInt { min: 7, max: 7 })),
+      (
+        "pick",
+        set(
+          "pick",
+          VarValue::RandomLine {
+            lines: vec!["only".into()],
+          },
+        ),
+      ),
+      (
+        "code",
+        NodeKind::TotpCode {
+          label: "shop".into(),
+          into: "otp".into(),
+        },
+      ),
+      (
+        "read",
+        NodeKind::Extract {
+          target: Some(TargetSpec::selector("#order")),
+          source: ExtractSource::Text,
+          attribute: None,
+          into: "order".into(),
+          sensitive: true,
+        },
+      ),
+      (
+        "use",
+        type_into(
+          "#q",
+          "{{vars.greeting}}/{{vars.n}}/{{vars.pick}}/{{vars.otp}}/{{vars.order}}",
+        ),
+      ),
+    ]);
+    let redactor = std::sync::Arc::new(crate::script_builder::redactor::RunRedactor::new());
+    let mut driver = MockDriver::default();
+    driver
+      .page_values
+      .insert("css \"#order\"/text".into(), "A-991".into());
+    let trace = run(
+      &graph,
+      &mut driver,
+      &Masking(redactor.clone()),
+      &RunOptions::default(),
+      &CancellationToken::new(),
+    )
+    .await;
+    assert_eq!(trace.status, RunStatus::Succeeded, "{trace:?}");
+    let typed = driver
+      .calls
+      .iter()
+      .find_map(|call| match call {
+        Call::Type { text, .. } => Some(text.clone()),
+        _ => None,
+      })
+      .unwrap();
+    assert_eq!(typed, "hi hunter2/7/only/123456/A-991");
+    assert_eq!(redactor.redact("A-991 123456"), "[redacted] [redacted]");
+    let json = serde_json::to_string(&trace).unwrap();
+    for value in ["hunter2", "123456", "A-991"] {
+      assert!(!json.contains(value), "{value} leaked: {json}");
+    }
+  }
+
+  #[tokio::test]
+  async fn page_actions_reach_the_driver_and_screenshots_are_saved() {
+    let graph = chain(vec![
+      (
+        "enter",
+        NodeKind::PressKey {
+          key: "a".into(),
+          modifiers: vec![KeyModifier::Ctrl],
+        },
+      ),
+      (
+        "down",
+        NodeKind::Scroll {
+          direction: ScrollDirection::Down,
+          pages: 2.0,
+        },
+      ),
+      (
+        "hold",
+        NodeKind::Hold {
+          target: TargetSpec::selector("#human"),
+          duration_ms: 1500,
+        },
+      ),
+      ("shot", NodeKind::Screenshot { full_page: true }),
+      (
+        "title",
+        NodeKind::Extract {
+          target: None,
+          source: ExtractSource::Title,
+          attribute: None,
+          into: "title".into(),
+          sensitive: false,
+        },
+      ),
+    ]);
+    let dir = tempfile::tempdir().unwrap();
+    let mut driver = MockDriver::default();
+    driver
+      .page_values
+      .insert("page/title".into(), "Shop".into());
+    let options = RunOptions {
+      artifact_dir: Some(dir.path().join("runs")),
+      ..RunOptions::default()
+    };
+    let trace = run(
+      &graph,
+      &mut driver,
+      &Verbatim,
+      &options,
+      &CancellationToken::new(),
+    )
+    .await;
+    assert_eq!(trace.status, RunStatus::Succeeded, "{trace:?}");
+    assert_eq!(
+      driver.calls,
+      vec![
+        Call::Key("ctrl+a".into()),
+        Call::Scroll("down 2".into()),
+        Call::Hold("css \"#human\"".into(), 1500),
+        Call::Screenshot(true),
+        Call::Extract("page/title".into()),
+      ]
+    );
+    let saved = trace.steps[3].artifact.clone().expect("a saved picture");
+    assert_eq!(std::fs::read(&saved).unwrap(), vec![0xFF, 0xD8, 0xFF]);
+    assert!(saved.ends_with(".jpg"));
+  }
+
+  #[tokio::test]
+  async fn an_extract_that_finds_nothing_fails_its_node() {
+    let graph = chain(vec![(
+      "read",
+      NodeKind::Extract {
+        target: Some(TargetSpec::selector("#missing")),
+        source: ExtractSource::Attribute,
+        attribute: Some("href".into()),
+        into: "link".into(),
+        sensitive: false,
+      },
+    )]);
+    let mut driver = MockDriver::default();
+    let trace = run_plain(&graph, &mut driver).await;
+    assert_eq!(trace.status, RunStatus::Failed);
+    assert_eq!(trace.error.unwrap().code, "NOT_FOUND");
   }
 }
