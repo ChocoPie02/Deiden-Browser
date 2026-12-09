@@ -28,6 +28,7 @@ import { pipeline } from "node:stream/promises";
 import { fileURLToPath } from "node:url";
 import { ensureRclone, serveS3Args } from "../scripts/rclone.mjs";
 import { createSafeDiagnostics } from "./lib/diagnostics.mjs";
+import { fingerprintPage, fingerprintScript } from "./lib/fingerprint.mjs";
 import {
   extensionCrx3,
   mcpDialogsPage,
@@ -469,6 +470,24 @@ function startFixtureServer(geoIpFixture, geoIpAsnFixture) {
         "cache-control": "no-store",
       });
       response.end(body);
+      return;
+    }
+    // The fingerprint QA page (fingerprintjs v5), served whole from here so
+    // a Fury profile reads it with no network.
+    if (url.pathname === "/fingerprint") {
+      response.writeHead(200, {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+      });
+      response.end(fingerprintPage());
+      return;
+    }
+    if (url.pathname === "/fingerprintjs.js") {
+      response.writeHead(200, {
+        "content-type": "text/javascript; charset=utf-8",
+        "cache-control": "no-store",
+      });
+      response.end(fingerprintScript());
       return;
     }
     if (url.pathname === "/mcp-forms") {
