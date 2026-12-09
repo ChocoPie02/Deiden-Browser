@@ -1161,6 +1161,10 @@
       "credentialForgetDescription": "O Deiden revoga a credencial e a remove deste computador. Os clientes que a usam param de funcionar até você criar uma nova.",
       "credentialForgotten": "Credencial esquecida",
       "credentialForgetFailed": "Não foi possível esquecer a credencial"
+    },
+    "localMcp": {
+      "commandLabel": "Adicionar ao Claude Code",
+      "commandDescription": "Execute isto em um terminal ou adicione o Deiden a um cliente abaixo. Os clientes deste computador usam as ferramentas do Deiden pelo endpoint local /mcp com seu token de API."
     }
   },
   "import": {
@@ -2778,6 +2782,7 @@
     "mcpRemoteNotEntitled": "O seu plano não inclui o MCP remoto.",
     "mcpRemoteUnreachable": "Não é possível contactar a Deiden cloud neste momento. A reconectar automaticamente.",
     "mcpRemoteKeyMissing": "Este dispositivo ainda não tem uma credencial MCP remota. Crie uma primeiro e adicione o cliente novamente.",
+    "mcpLocalApiOff": "Ative primeiro a API local nas Configurações. Os clientes de IA deste computador se conectam ao Deiden por ela.",
     "mcpRemoteKeyLimit": "Esta conta já tem o máximo de credenciais MCP que pode manter. Revogue uma na página da conta e tente novamente.",
     "mcpRemoteKeyUnavailable": "O Deiden cloud não conseguiu emitir uma credencial MCP agora. Tente novamente em instantes.",
     "urlSchemeNotAllowed": "Somente endereços http e https podem ser abertos.",
@@ -2863,6 +2868,11 @@
     "totpLabelTooLong": "Um rótulo pode ter no máximo 60 caracteres.",
     "totpLimitReached": "Um perfil pode guardar no máximo 50 chaves 2FA.",
     "totpEntryNotFound": "Esta chave 2FA não existe mais.",
+    "secretNameInvalid": "Use letras, dígitos e _ no nome do segredo, até {{max}} caracteres, sem começar por dígito.",
+    "secretValueEmpty": "Um segredo precisa de um valor.",
+    "secretValueTooLong": "Um segredo pode ter no máximo {{max}} caracteres.",
+    "secretLimitReached": "Um perfil pode guardar no máximo {{max}} segredos.",
+    "secretNotFound": "Este segredo não existe mais.",
     "dnsBlocklistInvalid": "Este nível de lista de bloqueio DNS não existe.",
     "webrtcModeInvalid": "O WebRTC precisa ser Automático, Só saída do proxy ou Bloqueado.",
     "templateNotFound": "Este modelo não existe mais.",

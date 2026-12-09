@@ -1152,6 +1152,10 @@
       "credentialForgetDescription": "Deiden revokes the credential and removes it from this computer. Clients that use it stop working until you create a new one.",
       "credentialForgotten": "Credential forgotten",
       "credentialForgetFailed": "Could not forget the credential"
+    },
+    "localMcp": {
+      "commandLabel": "Add to Claude Code",
+      "commandDescription": "Run this in a terminal, or add Deiden to a client below. Clients on this computer reach Deiden's tools at the local /mcp endpoint with your API token."
     }
   },
   "import": {
@@ -2759,6 +2763,7 @@
     "mcpRemoteNotEntitled": "Your plan does not include remote MCP.",
     "mcpRemoteUnreachable": "Cannot reach Deiden cloud right now. Reconnecting automatically.",
     "mcpRemoteKeyMissing": "This device has no remote MCP credential yet. Create one first, then add the client again.",
+    "mcpLocalApiOff": "Turn on the local API in Settings first. AI clients on this computer connect to Deiden through it.",
     "mcpRemoteKeyLimit": "This account already has the most MCP credentials it can hold. Revoke one on the account page and try again.",
     "mcpRemoteKeyUnavailable": "Deiden cloud could not issue an MCP credential right now. Try again in a moment.",
     "urlSchemeNotAllowed": "Only http and https addresses can be opened.",
@@ -2844,6 +2849,11 @@
     "totpLabelTooLong": "A label can have at most 60 characters.",
     "totpLimitReached": "A profile can keep at most 50 2FA keys.",
     "totpEntryNotFound": "This 2FA key no longer exists.",
+    "secretNameInvalid": "Use letters, digits and _ for a secret name, up to {{max}} characters, not starting with a digit.",
+    "secretValueEmpty": "A secret needs a value.",
+    "secretValueTooLong": "A secret can hold at most {{max}} characters.",
+    "secretLimitReached": "A profile can keep at most {{max}} secrets.",
+    "secretNotFound": "This secret no longer exists.",
     "dnsBlocklistInvalid": "This DNS blocklist level does not exist.",
     "webrtcModeInvalid": "WebRTC must be Automatic, Proxy exit only or Blocked.",
     "templateNotFound": "This template no longer exists.",

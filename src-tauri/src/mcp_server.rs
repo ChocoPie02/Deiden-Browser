@@ -7514,6 +7514,30 @@ impl McpServer {
     Ok(serde_json::json!({ "tools": tools }))
   }
 
+  /// A tool call from inside the app (the script executor), through the same
+  /// checks, console and limits as an agent's call, with no MCP session. The
+  /// error comes back as its stable code, when it has one, and its text.
+  pub(crate) async fn call_tool_internal(
+    &self,
+    tool: &str,
+    arguments: serde_json::Value,
+  ) -> Result<serde_json::Value, (Option<String>, String)> {
+    let caller = McpCaller {
+      session: None,
+      toolsets: None,
+    };
+    self
+      .handle_tool_call(
+        caller,
+        Some(serde_json::json!({ "name": tool, "arguments": arguments })),
+      )
+      .await
+      .map_err(|error| {
+        let code = Self::error_code_of(&error);
+        ((code != "TOOL_ERROR").then_some(code), error.message)
+      })
+  }
+
   async fn handle_tool_call(
     &self,
     caller: McpCaller<'_>,
@@ -7623,10 +7647,17 @@ impl McpServer {
         );
       }
       Err(e) => {
+        // A typing failure quotes what the field holds, which can be the
+        // text just typed: a password in a plain field, a script's secret.
+        let error_code = Self::error_code_of(e);
+        let message = if error_code == "TYPE_NOT_APPLIED" {
+          "<withheld>"
+        } else {
+          e.message.as_str()
+        };
         log::warn!(
-          "MCP tool call failed tool={tool_name} profile={profile_id} code={} elapsed_ms={elapsed_ms} err={:?}",
+          "MCP tool call failed tool={tool_name} profile={profile_id} code={} error_code={error_code} elapsed_ms={elapsed_ms} err={message:?}",
           e.code,
-          e.message
         );
       }
     }

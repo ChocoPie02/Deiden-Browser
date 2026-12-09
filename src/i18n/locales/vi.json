@@ -1152,6 +1152,10 @@
       "credentialForgetDescription": "Deiden thu hồi thông tin xác thực và xóa nó khỏi máy tính này. Các ứng dụng khách dùng nó sẽ ngừng hoạt động cho đến khi bạn tạo cái mới.",
       "credentialForgotten": "Đã quên thông tin xác thực",
       "credentialForgetFailed": "Không thể quên thông tin xác thực"
+    },
+    "localMcp": {
+      "commandLabel": "Thêm vào Claude Code",
+      "commandDescription": "Chạy lệnh này trong terminal, hoặc thêm Deiden vào một ứng dụng bên dưới. Các ứng dụng trên máy này dùng công cụ của Deiden qua điểm cuối /mcp cục bộ với token API của bạn."
     }
   },
   "import": {
@@ -2759,6 +2763,7 @@
     "mcpRemoteNotEntitled": "Gói của bạn không bao gồm MCP từ xa.",
     "mcpRemoteUnreachable": "Hiện không kết nối được tới Deiden cloud. Đang tự động kết nối lại.",
     "mcpRemoteKeyMissing": "Thiết bị này chưa có thông tin xác thực MCP từ xa. Hãy tạo một thông tin trước, rồi thêm lại ứng dụng khách.",
+    "mcpLocalApiOff": "Hãy bật API cục bộ trong Cài đặt trước. Các ứng dụng AI trên máy này kết nối với Deiden qua đó.",
     "mcpRemoteKeyLimit": "Tài khoản này đã có số thông tin xác thực MCP tối đa có thể giữ. Hãy thu hồi một cái trên trang tài khoản rồi thử lại.",
     "mcpRemoteKeyUnavailable": "Deiden cloud hiện không thể cấp thông tin xác thực MCP. Hãy thử lại sau giây lát.",
     "urlSchemeNotAllowed": "Chỉ có thể mở địa chỉ http và https.",
@@ -2844,6 +2849,11 @@
     "totpLabelTooLong": "Nhãn tối đa 60 ký tự.",
     "totpLimitReached": "Mỗi profile lưu tối đa 50 khóa 2FA.",
     "totpEntryNotFound": "Khóa 2FA này không còn tồn tại.",
+    "secretNameInvalid": "Tên bí mật chỉ gồm chữ, số và _, tối đa {{max}} ký tự, không bắt đầu bằng số.",
+    "secretValueEmpty": "Bí mật cần có giá trị.",
+    "secretValueTooLong": "Bí mật chứa tối đa {{max}} ký tự.",
+    "secretLimitReached": "Mỗi hồ sơ lưu tối đa {{max}} bí mật.",
+    "secretNotFound": "Bí mật này không còn tồn tại.",
     "dnsBlocklistInvalid": "Mức danh sách chặn DNS này không tồn tại.",
     "webrtcModeInvalid": "WebRTC phải là Tự động, Chỉ lối ra proxy hoặc Bị chặn.",
     "templateNotFound": "Mẫu này không còn tồn tại.",

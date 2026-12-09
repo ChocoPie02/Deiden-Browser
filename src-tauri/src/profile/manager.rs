@@ -354,7 +354,7 @@ impl ProfileManager {
     let launch_hook = Self::normalize_launch_hook(launch_hook)?;
 
     if let Some(config) = wayfern_config.as_mut() {
-      config.launch_args = crate::wayfern_manager::checked_launch_args(&config.launch_args).await?;
+      config.launch_args = crate::chromium_common::checked_launch_args(&config.launch_args).await?;
     }
 
     // Sync cloud proxy credentials if the profile uses a cloud or cloud-derived proxy
@@ -1053,6 +1053,7 @@ impl ProfileManager {
     crate::traffic_stats::delete_traffic_stats(profile_id);
     // Device-only 2FA keys for the profile's accounts.
     crate::profile_totp::forget_profile(profile_id);
+    crate::profile_secrets::forget_profile(profile_id);
     // What the agent learnt about the profile, sealed on this device.
     crate::agent_tasks::memory::forget_profile(profile_id);
     crate::profile::activity::forget(profile_id);
@@ -1518,7 +1519,7 @@ impl ProfileManager {
     profile_id: &str,
     launch_args: Vec<String>,
   ) -> Result<BrowserProfile, Box<dyn std::error::Error>> {
-    let launch_args = crate::wayfern_manager::checked_launch_args(&launch_args).await?;
+    let launch_args = crate::chromium_common::checked_launch_args(&launch_args).await?;
     let mut profile = self.find_profile(profile_id)?;
     let config = profile.wayfern_config.get_or_insert_with(Default::default);
     if config.launch_args == launch_args {
@@ -1882,7 +1883,7 @@ impl ProfileManager {
       .map(|c| c.launch_args.as_slice())
       .unwrap_or_default();
     if config.launch_args != stored_args {
-      config.launch_args = crate::wayfern_manager::checked_launch_args(&config.launch_args).await?;
+      config.launch_args = crate::chromium_common::checked_launch_args(&config.launch_args).await?;
     }
 
     let config = merge_submitted_wayfern_config(profile.wayfern_config.as_ref(), config);

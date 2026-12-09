@@ -1,8 +1,9 @@
 //! MCP client installer: writes the Deiden Browser server entry into the global
 //! config of twenty-two AI clients and reads it back for the Integrations page.
 //!
-//! The endpoint lives under `CLOUD_API_URL`, needs a bearer credential and is
-//! only offered to accounts with remote control. `server_entry` decides per
+//! Two endpoints: the local one this app serves at `/mcp` on the REST API
+//! port (bearer: the API token), and the remote one under `CLOUD_API_URL`
+//! (bearer: the remote-control key). `server_entry` decides per
 //! client where the credential goes: most clients take a `headers` map, Codex
 //! calls it `http_headers`, and fx refuses a literal header and reads the
 //! token from `DONUT_MCP_TOKEN` instead.
@@ -45,6 +46,13 @@ pub fn remote_mcp_url() -> String {
   format!("{}{REMOTE_MCP_PATH}", crate::cloud_auth::CLOUD_API_URL)
 }
 
+pub fn local_mcp_url(port: u16) -> String {
+  format!(
+    "http://127.0.0.1:{port}{}",
+    crate::api_server::LOCAL_MCP_PATH
+  )
+}
+
 /// What gets written into a client: the endpoint URL and its bearer
 /// credential.
 #[derive(Debug, Clone)]
@@ -68,6 +76,17 @@ impl McpTarget {
       format!("{}?toolsets={}", remote_mcp_url(), toolsets.join(","))
     };
     Self { url, bearer: key }
+  }
+
+  /// The `/mcp` endpoint of this app's own REST API server, behind its token.
+  pub fn local_with(port: u16, token: String, toolsets: &[String]) -> Self {
+    let base = local_mcp_url(port);
+    let url = if toolsets.is_empty() {
+      base
+    } else {
+      format!("{base}?toolsets={}", toolsets.join(","))
+    };
+    Self { url, bearer: token }
   }
 
   pub fn authorization(&self) -> String {
@@ -639,13 +658,54 @@ pub fn is_remote_url(url: &str) -> bool {
   base.trim_end_matches('/') == remote_mcp_url().trim_end_matches('/')
 }
 
-fn points_at_remote(value: &serde_json::Value) -> bool {
-  ["url", "uri", "serverUrl"].iter().any(|key| {
-    value
-      .get(key)
-      .and_then(|v| v.as_str())
-      .is_some_and(is_remote_url)
-  })
+/// The rest of a loopback `http://` URL after its host, or `None` for any
+/// other URL.
+fn loopback_rest(url: &str) -> Option<&str> {
+  let rest = url.trim().strip_prefix("http://")?;
+  ["127.0.0.1", "localhost", "[::1]"]
+    .iter()
+    .find_map(|host| rest.strip_prefix(host))
+    .filter(|after| after.is_empty() || after.starts_with([':', '/']))
+}
+
+/// Whether a URL is this app's local endpoint: a loopback host, any port,
+/// and the path `/mcp`, a trailing slash and a query tolerated.
+pub fn is_local_url(url: &str) -> bool {
+  let Some(rest) = loopback_rest(url) else {
+    return false;
+  };
+  let rest = rest.split(['?', '#']).next().unwrap_or_default();
+  let path = match rest.strip_prefix(':') {
+    Some(after_colon) => {
+      let digits = after_colon.len()
+        - after_colon
+          .trim_start_matches(|c: char| c.is_ascii_digit())
+          .len();
+      if digits == 0 {
+        return false;
+      }
+      &after_colon[digits..]
+    }
+    None => rest,
+  };
+  path.trim_end_matches('/') == crate::api_server::LOCAL_MCP_PATH
+}
+
+/// Either endpoint, local or remote.
+pub fn is_endpoint_url(url: &str) -> bool {
+  is_local_url(url) || is_remote_url(url)
+}
+
+fn points_at(value: &serde_json::Value, matches: fn(&str) -> bool) -> bool {
+  ["url", "uri", "serverUrl"]
+    .iter()
+    .any(|key| value.get(key).and_then(|v| v.as_str()).is_some_and(matches))
+}
+
+/// An entry that talks to Deiden: the remote URL under any name, or the
+/// local one under our name. Another app's local `/mcp` server is not ours.
+fn is_endpoint_entry(name: &str, value: &serde_json::Value) -> bool {
+  points_at(value, is_remote_url) || (name == SERVER_NAME && points_at(value, is_local_url))
 }
 
 /// Whether an entry presents `key`: in its Authorization header, or, for fx,
@@ -662,24 +722,19 @@ fn presents(value: &serde_json::Value, key: &str) -> bool {
 }
 
 /// An entry an earlier version wrote for the old local server: our name and
-/// a loopback URL.
+/// a loopback URL that is not today's `/mcp` endpoint.
 fn is_legacy_entry(name: &str, value: &serde_json::Value) -> bool {
   name == SERVER_NAME
     && ["url", "uri", "serverUrl"].iter().any(|key| {
       let url = value.get(key).and_then(|v| v.as_str()).unwrap_or_default();
-      let rest = url.trim().strip_prefix("http://").unwrap_or_default();
-      ["127.0.0.1", "localhost", "[::1]"].iter().any(|host| {
-        rest
-          .strip_prefix(host)
-          .is_some_and(|after| after.is_empty() || after.starts_with([':', '/']))
-      })
+      loopback_rest(url).is_some() && !is_local_url(url)
     })
 }
 
 /// Ours by name, or ours by URL under any name, so a renamed entry is removed
 /// along with the one we wrote.
 fn is_donut_entry(name: &str, value: &serde_json::Value) -> bool {
-  name == SERVER_NAME || points_at_remote(value)
+  name == SERVER_NAME || points_at(value, is_remote_url)
 }
 
 fn json_to_cst(value: &serde_json::Value) -> CstInputValue {
@@ -1256,7 +1311,7 @@ fn connection_in(env: &AgentEnv, agent_id: &str, key: Option<&str>) -> Connectio
     .collect();
   let mut remote = entries
     .iter()
-    .filter(|(_, value)| points_at_remote(value))
+    .filter(|(name, value)| is_endpoint_entry(name, value))
     .peekable();
   if remote.peek().is_some() {
     let current = match key {
@@ -2320,6 +2375,10 @@ mod tests {
     ));
     assert!(is_legacy_entry(
       SERVER_NAME,
+      &json!({ "serverUrl": "http://localhost:51080/sse" })
+    ));
+    assert!(!is_legacy_entry(
+      SERVER_NAME,
       &json!({ "serverUrl": "http://localhost:51080/mcp" })
     ));
     assert!(!is_legacy_entry(
@@ -2359,6 +2418,54 @@ mod tests {
     assert_eq!(
       connection_in(&env, "cursor", Some(KEY)),
       Connection::Connected { current: true }
+    );
+    assert_eq!(read(&foreign), foreign_text);
+  }
+  #[test]
+  fn the_local_endpoint_is_ours_only_under_our_name() {
+    assert!(is_local_url("http://127.0.0.1:10108/mcp"));
+    assert!(is_local_url("http://localhost:10108/mcp/?toolsets=network"));
+    assert!(is_local_url("http://[::1]:9/mcp"));
+    assert!(!is_local_url("http://127.0.0.1:10108/mcp/tok"));
+    assert!(!is_local_url("http://127.0.0.1:/mcp"));
+    assert!(!is_local_url("http://127.0.0.10:10108/mcp"));
+    assert!(!is_local_url("https://example.com/mcp"));
+    assert!(!is_local_url(&remote_mcp_url()));
+
+    let local = json!({ "url": "http://127.0.0.1:10108/mcp" });
+    assert!(is_endpoint_entry(SERVER_NAME, &local));
+    assert!(!is_endpoint_entry("other", &local));
+    assert!(is_endpoint_entry(
+      "other",
+      &json!({ "url": remote_mcp_url() })
+    ));
+  }
+
+  #[test]
+  fn a_local_target_installs_and_reads_back_as_current() {
+    let target = McpTarget::local_with(10108, "api_token".to_string(), &["network".into()]);
+    assert_eq!(target.url, "http://127.0.0.1:10108/mcp?toolsets=network");
+
+    let dir = tempfile::tempdir().unwrap();
+    let env = test_env(dir.path(), Platform::Linux);
+    let foreign = config_path(&env, "vscode").unwrap();
+    fs::create_dir_all(foreign.parent().unwrap()).unwrap();
+    let foreign_text = "{\"servers\": {\"other\": {\"url\": \"http://127.0.0.1:3000/mcp\"}}}";
+    fs::write(&foreign, foreign_text).unwrap();
+
+    install_in(&env, "cursor", &target).unwrap();
+    assert_eq!(entry_of(&env, "cursor")["url"], json!(target.url));
+    assert_eq!(
+      connection_in(&env, "cursor", Some("api_token")),
+      Connection::Connected { current: true }
+    );
+    assert_eq!(
+      connection_in(&env, "cursor", Some("other_token")),
+      Connection::Connected { current: false }
+    );
+    assert_eq!(
+      connection_in(&env, "vscode", Some("api_token")),
+      Connection::Absent
     );
     assert_eq!(read(&foreign), foreign_text);
   }

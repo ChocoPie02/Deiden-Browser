@@ -1152,6 +1152,10 @@
       "credentialForgetDescription": "Deiden이 자격 증명을 폐기하고 이 컴퓨터에서 제거합니다. 이를 사용하는 클라이언트는 새로 만들 때까지 작동하지 않습니다.",
       "credentialForgotten": "자격 증명을 삭제했습니다",
       "credentialForgetFailed": "자격 증명을 삭제할 수 없습니다"
+    },
+    "localMcp": {
+      "commandLabel": "Claude Code에 추가",
+      "commandDescription": "터미널에서 이 명령을 실행하거나 아래 클라이언트에 Deiden을 추가하세요. 이 컴퓨터의 클라이언트는 API 토큰으로 로컬 /mcp 엔드포인트에서 Deiden 도구를 사용합니다."
     }
   },
   "import": {
@@ -2759,6 +2763,7 @@
     "mcpRemoteNotEntitled": "현재 요금제에는 원격 MCP가 포함되어 있지 않습니다.",
     "mcpRemoteUnreachable": "지금은 Deiden 클라우드에 연결할 수 없습니다. 자동으로 다시 연결합니다.",
     "mcpRemoteKeyMissing": "이 기기에는 아직 원격 MCP 자격 증명이 없습니다. 먼저 하나를 만든 다음 클라이언트를 다시 추가하세요.",
+    "mcpLocalApiOff": "먼저 설정에서 로컬 API를 켜세요. 이 컴퓨터의 AI 클라이언트는 이를 통해 Deiden에 연결합니다.",
     "mcpRemoteKeyLimit": "이 계정은 보유할 수 있는 MCP 자격 증명 수의 상한에 이미 도달했습니다. 계정 페이지에서 하나를 취소한 뒤 다시 시도하세요.",
     "mcpRemoteKeyUnavailable": "Deiden cloud가 지금 MCP 자격 증명을 발급하지 못했습니다. 잠시 후 다시 시도하세요.",
     "urlSchemeNotAllowed": "http 및 https 주소만 열 수 있습니다.",
@@ -2844,6 +2849,11 @@
     "totpLabelTooLong": "라벨은 최대 60자까지 가능합니다.",
     "totpLimitReached": "프로필 하나에 2FA 키는 최대 50개까지 저장할 수 있습니다.",
     "totpEntryNotFound": "이 2FA 키는 더 이상 존재하지 않습니다.",
+    "secretNameInvalid": "시크릿 이름은 영문자, 숫자, _만 사용하고 {{max}}자 이하이며 숫자로 시작할 수 없습니다.",
+    "secretValueEmpty": "시크릿에는 값이 필요합니다.",
+    "secretValueTooLong": "시크릿은 최대 {{max}}자까지 저장할 수 있습니다.",
+    "secretLimitReached": "프로필 하나에 시크릿은 최대 {{max}}개까지 저장할 수 있습니다.",
+    "secretNotFound": "이 시크릿은 더 이상 존재하지 않습니다.",
     "dnsBlocklistInvalid": "이 DNS 차단 목록 수준은 존재하지 않습니다.",
     "webrtcModeInvalid": "WebRTC는 자동, 프록시 출구만, 차단 중 하나여야 합니다.",
     "templateNotFound": "이 템플릿은 더 이상 존재하지 않습니다.",

@@ -75,7 +75,7 @@ async fn cdp(ws_url: &str, method: &str, params: Value) -> Value {
 /// cookies earlier sessions set, sets one more and stops it the way the Stop
 /// button does. Returns the names of the cookies the browser had on start.
 async fn browser_session(user_data_dir: &Path, new_cookie: &str) -> Vec<String> {
-  let port = WayfernManager::find_free_port().await.unwrap();
+  let port = crate::chromium_common::find_free_port().await.unwrap();
   let mut command = tokio::process::Command::new(wayfern_executable());
   command
     .arg(format!("--remote-debugging-port={port}"))
