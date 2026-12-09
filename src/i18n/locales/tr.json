@@ -445,7 +445,7 @@
       "stopFollower": "{{leaderName}} profilinin işlemlerini takip ediyor",
       "desyncedTooltip": "Eşitleme {{url}} adresinde başarısız oldu",
       "paidFeature": "Eşitleyici ücretli bir özelliktir",
-      "wayfernOnly": "Yalnızca Wayfern profilleri eşitlenebilir",
+      "wayfernOnly": "Yalnızca Wayfern ve Fury profilleri eşitlenebilir",
       "selectFollowers": "Takipçi Profilleri Seçin",
       "selectFollowersDesc": "Lider profilin işlemlerini yansıtacak profilleri seçin. Yalnızca durdurulmuş Wayfern profilleri seçilebilir.",
       "leader": "Lider",

@@ -445,7 +445,7 @@
       "stopFollower": "Folgt den Aktionen von {{leaderName}}",
       "desyncedTooltip": "Synchronisierung fehlgeschlagen bei {{url}}",
       "paidFeature": "Der Synchronizer ist eine kostenpflichtige Funktion",
-      "wayfernOnly": "Nur Wayfern-Profile können synchronisiert werden",
+      "wayfernOnly": "Nur Wayfern- und Fury-Profile können synchronisiert werden",
       "selectFollowers": "Folgeprofile auswählen",
       "selectFollowersDesc": "Wählen Sie die Profile, die die Aktionen des Leitprofils spiegeln. Nur gestoppte Wayfern-Profile können ausgewählt werden.",
       "leader": "Leitprofil",
