@@ -297,6 +297,29 @@
     },
     "network": {
       "title": "Netzwerk"
+    },
+    "agentModel": {
+      "title": "KI-Agent",
+      "label": "Agent-Modell",
+      "description": "Der Agent läuft in Deiden und ruft diesen Endpunkt auf. Jede OpenAI-kompatible API funktioniert, auch ein Modell auf diesem Computer. Seiten, die der Agent liest, werden dorthin gesendet; Passwörter und Geheimnisse nie.",
+      "baseUrl": "API-Adresse",
+      "model": "Modell",
+      "modelPlaceholder": "z. B. gpt-4.1-mini oder qwen2.5:14b",
+      "apiKey": "API-Schlüssel",
+      "keySaved": "Gespeichert. Tippen zum Ersetzen",
+      "keyOptional": "Optional für ein lokales Modell",
+      "save": "Speichern",
+      "saved": "Agent-Modell gespeichert",
+      "test": "Testen",
+      "testing": "Wird getestet…",
+      "testPassed": "Das Modell hat in {{ms}} ms mit einem Tool-Aufruf geantwortet ({{tokens}} Tokens)",
+      "clearKey": "Schlüssel entfernen",
+      "presets": {
+        "openai": "OpenAI",
+        "openrouter": "OpenRouter",
+        "ollama": "Ollama (lokal)",
+        "lmstudio": "LM Studio (lokal)"
+      }
     }
   },
   "header": {
@@ -3026,7 +3049,14 @@
     "furyPersonaInvalid": "Die Fury-Persona dieses Profils ist widersprüchlich: {{problems}}",
     "furyCoreConfigInvalid": "Fury konnte keine gültige Fingerprint-Konfiguration erstellen: {{problems}}",
     "furyLaunchFailed": "Fury konnte nicht starten: {{detail}}",
-    "furyVersionNotPinned": "Fury-Core {{requested}} ist nicht verfügbar. Diese Deiden-Version installiert Fury {{pinned}}."
+    "furyVersionNotPinned": "Fury-Core {{requested}} ist nicht verfügbar. Diese Deiden-Version installiert Fury {{pinned}}.",
+    "agentModelNotConfigured": "Richte zuerst das Agent-Modell in den Einstellungen ein",
+    "agentModelUnreachable": "Das Agent-Modell ist nicht erreichbar: {{detail}}",
+    "agentModelRefused": "Das Agent-Modell hat die Anfrage abgelehnt ({{status}}): {{detail}}",
+    "agentModelNoTools": "Dieses Modell hat kein Tool aufgerufen. Wähle ein Modell mit Tool-Aufrufen",
+    "agentModelUrlInvalid": "Gib eine http- oder https-API-Adresse ohne Passwort oder Abfrage ein",
+    "agentModelNameInvalid": "Gib den Modellnamen ein",
+    "agentModelKeyInvalid": "Der API-Schlüssel ist ungültig"
   },
   "rail": {
     "profiles": "Profile",

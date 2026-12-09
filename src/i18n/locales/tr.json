@@ -297,6 +297,29 @@
     },
     "network": {
       "title": "Ağ"
+    },
+    "agentModel": {
+      "title": "Yapay zekâ ajanı",
+      "label": "Ajan modeli",
+      "description": "Ajan Deiden içinde çalışır ve bu uç noktayı çağırır. Bu bilgisayardaki bir model dahil, OpenAI uyumlu her API çalışır. Ajanın okuduğu sayfalar oraya gönderilir; parolalar ve gizli bilgiler asla.",
+      "baseUrl": "API adresi",
+      "model": "Model",
+      "modelPlaceholder": "ör. gpt-4.1-mini veya qwen2.5:14b",
+      "apiKey": "API anahtarı",
+      "keySaved": "Kayıtlı. Değiştirmek için yazın",
+      "keyOptional": "Yerel model için isteğe bağlı",
+      "save": "Kaydet",
+      "saved": "Ajan modeli kaydedildi",
+      "test": "Test et",
+      "testing": "Test ediliyor…",
+      "testPassed": "Model {{ms}} ms içinde bir araç çağrısıyla yanıt verdi ({{tokens}} token)",
+      "clearKey": "Anahtarı kaldır",
+      "presets": {
+        "openai": "OpenAI",
+        "openrouter": "OpenRouter",
+        "ollama": "Ollama (yerel)",
+        "lmstudio": "LM Studio (yerel)"
+      }
     }
   },
   "header": {
@@ -3026,7 +3049,14 @@
     "furyPersonaInvalid": "Bu profilin Fury personası tutarsız: {{problems}}",
     "furyCoreConfigInvalid": "Fury geçerli bir parmak izi yapılandırması oluşturamadı: {{problems}}",
     "furyLaunchFailed": "Fury başlatılamadı: {{detail}}",
-    "furyVersionNotPinned": "Fury çekirdeği {{requested}} kullanılamıyor. Bu Deiden sürümü Fury {{pinned}} kurar."
+    "furyVersionNotPinned": "Fury çekirdeği {{requested}} kullanılamıyor. Bu Deiden sürümü Fury {{pinned}} kurar.",
+    "agentModelNotConfigured": "Önce Ayarlar'dan ajan modelini kurun",
+    "agentModelUnreachable": "Ajan modeline ulaşılamadı: {{detail}}",
+    "agentModelRefused": "Ajan modeli isteği reddetti ({{status}}): {{detail}}",
+    "agentModelNoTools": "Bu model bir araç çağırmadı. Araç çağrısını destekleyen bir model seçin",
+    "agentModelUrlInvalid": "Parola veya sorgu içermeyen bir http ya da https API adresi girin",
+    "agentModelNameInvalid": "Model adını girin",
+    "agentModelKeyInvalid": "API anahtarı geçerli değil"
   },
   "rail": {
     "profiles": "Profiller",

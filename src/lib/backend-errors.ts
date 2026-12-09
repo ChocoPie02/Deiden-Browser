@@ -409,6 +409,13 @@ export type BackendErrorCode =
   | "NETWORK_CAPTURE_NOT_RUNNING"
   | "BROWSER_UPDATE_REQUIRED"
   | "RECORDING_FAILED"
+  | "AGENT_MODEL_NOT_CONFIGURED"
+  | "AGENT_MODEL_UNREACHABLE"
+  | "AGENT_MODEL_REFUSED"
+  | "AGENT_MODEL_NO_TOOLS"
+  | "AGENT_MODEL_URL_INVALID"
+  | "AGENT_MODEL_NAME_INVALID"
+  | "AGENT_MODEL_KEY_INVALID"
   | "LAUNCH_CONSENT_EXPIRED"
   | "LAUNCH_CANCELLED"
   | "EXTENSION_UPDATE_CHECK_FAILED"
@@ -1457,6 +1464,25 @@ export function translateBackendError(t: TFunction, err: unknown): string {
       return t("backendErrors.networkCaptureNotRunning");
     case "BROWSER_UPDATE_REQUIRED":
       return t("backendErrors.browserUpdateRequired");
+    case "AGENT_MODEL_NOT_CONFIGURED":
+      return t("backendErrors.agentModelNotConfigured");
+    case "AGENT_MODEL_UNREACHABLE":
+      return t("backendErrors.agentModelUnreachable", {
+        detail: parsed.params?.detail ?? "",
+      });
+    case "AGENT_MODEL_REFUSED":
+      return t("backendErrors.agentModelRefused", {
+        status: parsed.params?.status ?? "",
+        detail: parsed.params?.detail ?? "",
+      });
+    case "AGENT_MODEL_NO_TOOLS":
+      return t("backendErrors.agentModelNoTools");
+    case "AGENT_MODEL_URL_INVALID":
+      return t("backendErrors.agentModelUrlInvalid");
+    case "AGENT_MODEL_NAME_INVALID":
+      return t("backendErrors.agentModelNameInvalid");
+    case "AGENT_MODEL_KEY_INVALID":
+      return t("backendErrors.agentModelKeyInvalid");
     case "RECORDING_FAILED":
       return t("backendErrors.recordingFailed", {
         detail: parsed.params?.detail ?? "",

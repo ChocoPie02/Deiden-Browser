@@ -13,6 +13,7 @@ import { useTranslation } from "react-i18next";
 import {
   LuArrowUpRight,
   LuBell,
+  LuBot,
   LuBriefcaseBusiness,
   LuCamera,
   LuCopy,
@@ -35,6 +36,7 @@ import {
 import { DnsBlocklistDialog } from "@/components/dns-blocklist-dialog";
 import { LoadingButton } from "@/components/loading-button";
 import { LogViewer } from "@/components/log-viewer";
+import { AgentModelSettings } from "@/components/settings/agent-model-settings";
 import { EncryptionSettings } from "@/components/settings/encryption-settings";
 import {
   ChoiceCard,
@@ -177,6 +179,12 @@ const SECTIONS: Array<{
       "dnsBlocklist.settingsDescription",
       "settings.integrations",
     ],
+  },
+  {
+    id: "agent",
+    title: "settings.agentModel.title",
+    icon: <LuBot />,
+    search: ["settings.agentModel"],
   },
   {
     id: "privacy",
@@ -1083,6 +1091,12 @@ export function SettingsDialog({
                       <LuArrowUpRight className="size-3.5" />
                     </Button>
                   </SettingRow>
+                </SettingsCard>
+              </SettingsSection>
+
+              <SettingsSection {...sectionProps("agent")}>
+                <SettingsCard>
+                  <AgentModelSettings />
                 </SettingsCard>
               </SettingsSection>
 

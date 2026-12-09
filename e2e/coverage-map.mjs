@@ -483,6 +483,9 @@ export const commandCoverage = {
     level: "integration",
     commands: [
       "agent_tasks::get_agent_credits",
+      "agent_tasks::llm::get_agent_model_settings",
+      "agent_tasks::llm::save_agent_model_settings",
+      "agent_tasks::llm::test_agent_model",
       "agent_tasks::start_agent_batch",
       "agent_tasks::list_agent_batches",
       "agent_tasks::get_agent_task_steps",

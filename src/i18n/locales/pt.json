@@ -298,6 +298,29 @@
     },
     "network": {
       "title": "Rede"
+    },
+    "agentModel": {
+      "title": "Agente de IA",
+      "label": "Modelo do agente",
+      "description": "O agente roda no Deiden e chama este endpoint. Qualquer API compatível com OpenAI funciona, inclusive um modelo neste computador. As páginas que o agente lê são enviadas para lá; senhas e segredos nunca.",
+      "baseUrl": "Endereço da API",
+      "model": "Modelo",
+      "modelPlaceholder": "ex.: gpt-4.1-mini ou qwen2.5:14b",
+      "apiKey": "Chave de API",
+      "keySaved": "Salva. Digite para substituí-la",
+      "keyOptional": "Opcional para um modelo local",
+      "save": "Salvar",
+      "saved": "Modelo do agente salvo",
+      "test": "Testar",
+      "testing": "Testando…",
+      "testPassed": "O modelo respondeu com uma chamada de ferramenta em {{ms}} ms ({{tokens}} tokens)",
+      "clearKey": "Remover chave",
+      "presets": {
+        "openai": "OpenAI",
+        "openrouter": "OpenRouter",
+        "ollama": "Ollama (local)",
+        "lmstudio": "LM Studio (local)"
+      }
     }
   },
   "header": {
@@ -3046,7 +3069,14 @@
     "furyPersonaInvalid": "A persona do Fury deste perfil é inconsistente: {{problems}}",
     "furyCoreConfigInvalid": "O Fury não conseguiu criar uma configuração de impressão digital válida: {{problems}}",
     "furyLaunchFailed": "O Fury não pôde iniciar: {{detail}}",
-    "furyVersionNotPinned": "O núcleo Fury {{requested}} não está disponível. Esta versão do Deiden instala o Fury {{pinned}}."
+    "furyVersionNotPinned": "O núcleo Fury {{requested}} não está disponível. Esta versão do Deiden instala o Fury {{pinned}}.",
+    "agentModelNotConfigured": "Configure primeiro o modelo do agente em Configurações",
+    "agentModelUnreachable": "Não foi possível acessar o modelo do agente: {{detail}}",
+    "agentModelRefused": "O modelo do agente recusou a solicitação ({{status}}): {{detail}}",
+    "agentModelNoTools": "Este modelo não chamou nenhuma ferramenta. Escolha um modelo que suporte chamadas de ferramenta",
+    "agentModelUrlInvalid": "Digite um endereço http ou https sem senha nem consulta",
+    "agentModelNameInvalid": "Digite o nome do modelo",
+    "agentModelKeyInvalid": "A chave de API não é válida"
   },
   "rail": {
     "profiles": "Perfis",

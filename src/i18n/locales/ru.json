@@ -299,6 +299,29 @@
     },
     "network": {
       "title": "Сеть"
+    },
+    "agentModel": {
+      "title": "ИИ-агент",
+      "label": "Модель агента",
+      "description": "Агент работает внутри Deiden и обращается к этому адресу. Подойдёт любой API, совместимый с OpenAI, включая модель на этом компьютере. Страницы, которые читает агент, отправляются туда; пароли и секреты — никогда.",
+      "baseUrl": "Адрес API",
+      "model": "Модель",
+      "modelPlaceholder": "например, gpt-4.1-mini или qwen2.5:14b",
+      "apiKey": "Ключ API",
+      "keySaved": "Сохранён. Введите, чтобы заменить",
+      "keyOptional": "Необязателен для локальной модели",
+      "save": "Сохранить",
+      "saved": "Модель агента сохранена",
+      "test": "Проверить",
+      "testing": "Проверка…",
+      "testPassed": "Модель ответила вызовом инструмента за {{ms}} мс ({{tokens}} токенов)",
+      "clearKey": "Удалить ключ",
+      "presets": {
+        "openai": "OpenAI",
+        "openrouter": "OpenRouter",
+        "ollama": "Ollama (локально)",
+        "lmstudio": "LM Studio (локально)"
+      }
     }
   },
   "header": {
@@ -3066,7 +3089,14 @@
     "furyPersonaInvalid": "Персона Fury этого профиля противоречива: {{problems}}",
     "furyCoreConfigInvalid": "Fury не удалось создать корректную конфигурацию отпечатка: {{problems}}",
     "furyLaunchFailed": "Не удалось запустить Fury: {{detail}}",
-    "furyVersionNotPinned": "Ядро Fury {{requested}} недоступно. Эта версия Deiden устанавливает Fury {{pinned}}."
+    "furyVersionNotPinned": "Ядро Fury {{requested}} недоступно. Эта версия Deiden устанавливает Fury {{pinned}}.",
+    "agentModelNotConfigured": "Сначала настройте модель агента в настройках",
+    "agentModelUnreachable": "Не удалось связаться с моделью агента: {{detail}}",
+    "agentModelRefused": "Модель агента отклонила запрос ({{status}}): {{detail}}",
+    "agentModelNoTools": "Эта модель не вызвала инструмент. Выберите модель с поддержкой вызова инструментов",
+    "agentModelUrlInvalid": "Введите адрес API http или https без пароля и параметров",
+    "agentModelNameInvalid": "Введите название модели",
+    "agentModelKeyInvalid": "Недопустимый ключ API"
   },
   "rail": {
     "profiles": "Профили",

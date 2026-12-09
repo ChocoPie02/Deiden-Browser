@@ -20,6 +20,7 @@ mod history;
 pub mod host;
 pub mod inbox;
 pub mod integrations;
+pub mod llm;
 mod logins;
 pub mod memory;
 #[cfg(feature = "e2e")]

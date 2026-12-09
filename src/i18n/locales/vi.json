@@ -297,6 +297,29 @@
     },
     "network": {
       "title": "Mạng"
+    },
+    "agentModel": {
+      "title": "Tác tử AI",
+      "label": "Mô hình tác tử",
+      "description": "Tác tử chạy trong Deiden và gọi endpoint này. Mọi API tương thích OpenAI đều dùng được, kể cả mô hình trên máy này. Các trang tác tử đọc được gửi tới đó; mật khẩu và bí mật thì không bao giờ.",
+      "baseUrl": "Địa chỉ API",
+      "model": "Mô hình",
+      "modelPlaceholder": "vd. gpt-4.1-mini hoặc qwen2.5:14b",
+      "apiKey": "Khóa API",
+      "keySaved": "Đã lưu. Nhập để thay thế",
+      "keyOptional": "Không bắt buộc với mô hình cục bộ",
+      "save": "Lưu",
+      "saved": "Đã lưu mô hình tác tử",
+      "test": "Kiểm tra",
+      "testing": "Đang kiểm tra…",
+      "testPassed": "Mô hình đã trả lời bằng lệnh gọi công cụ sau {{ms}} ms ({{tokens}} token)",
+      "clearKey": "Xóa khóa",
+      "presets": {
+        "openai": "OpenAI",
+        "openrouter": "OpenRouter",
+        "ollama": "Ollama (cục bộ)",
+        "lmstudio": "LM Studio (cục bộ)"
+      }
     }
   },
   "header": {
@@ -3026,7 +3049,14 @@
     "furyPersonaInvalid": "Persona Fury của hồ sơ này không nhất quán: {{problems}}",
     "furyCoreConfigInvalid": "Fury không thể tạo cấu hình vân tay hợp lệ: {{problems}}",
     "furyLaunchFailed": "Không thể khởi động Fury: {{detail}}",
-    "furyVersionNotPinned": "Lõi Fury {{requested}} không khả dụng. Phiên bản Deiden này cài đặt Fury {{pinned}}."
+    "furyVersionNotPinned": "Lõi Fury {{requested}} không khả dụng. Phiên bản Deiden này cài đặt Fury {{pinned}}.",
+    "agentModelNotConfigured": "Hãy thiết lập mô hình tác tử trong Cài đặt trước",
+    "agentModelUnreachable": "Không kết nối được mô hình tác tử: {{detail}}",
+    "agentModelRefused": "Mô hình tác tử đã từ chối yêu cầu ({{status}}): {{detail}}",
+    "agentModelNoTools": "Mô hình này không gọi công cụ nào. Hãy chọn mô hình hỗ trợ gọi công cụ",
+    "agentModelUrlInvalid": "Nhập địa chỉ API http hoặc https không có mật khẩu hay truy vấn",
+    "agentModelNameInvalid": "Nhập tên mô hình",
+    "agentModelKeyInvalid": "Khóa API không hợp lệ"
   },
   "rail": {
     "profiles": "Profile",

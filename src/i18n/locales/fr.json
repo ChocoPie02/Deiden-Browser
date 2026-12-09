@@ -298,6 +298,29 @@
     },
     "network": {
       "title": "Réseau"
+    },
+    "agentModel": {
+      "title": "Agent IA",
+      "label": "Modèle de l’agent",
+      "description": "L’agent tourne dans Deiden et appelle ce point d’accès. Toute API compatible OpenAI convient, y compris un modèle sur cet ordinateur. Les pages lues par l’agent y sont envoyées ; jamais les mots de passe ni les secrets.",
+      "baseUrl": "Adresse de l’API",
+      "model": "Modèle",
+      "modelPlaceholder": "ex. gpt-4.1-mini ou qwen2.5:14b",
+      "apiKey": "Clé d’API",
+      "keySaved": "Enregistrée. Saisissez pour la remplacer",
+      "keyOptional": "Facultative pour un modèle local",
+      "save": "Enregistrer",
+      "saved": "Modèle de l’agent enregistré",
+      "test": "Tester",
+      "testing": "Test en cours…",
+      "testPassed": "Le modèle a répondu par un appel d’outil en {{ms}} ms ({{tokens}} jetons)",
+      "clearKey": "Supprimer la clé",
+      "presets": {
+        "openai": "OpenAI",
+        "openrouter": "OpenRouter",
+        "ollama": "Ollama (local)",
+        "lmstudio": "LM Studio (local)"
+      }
     }
   },
   "header": {
@@ -3046,7 +3069,14 @@
     "furyPersonaInvalid": "La persona Fury de ce profil est incohérente : {{problems}}",
     "furyCoreConfigInvalid": "Fury n'a pas pu créer une configuration d'empreinte valide : {{problems}}",
     "furyLaunchFailed": "Fury n'a pas pu démarrer : {{detail}}",
-    "furyVersionNotPinned": "Le cœur Fury {{requested}} n'est pas disponible. Cette version de Deiden installe Fury {{pinned}}."
+    "furyVersionNotPinned": "Le cœur Fury {{requested}} n'est pas disponible. Cette version de Deiden installe Fury {{pinned}}.",
+    "agentModelNotConfigured": "Configurez d’abord le modèle de l’agent dans les Réglages",
+    "agentModelUnreachable": "Le modèle de l’agent est injoignable : {{detail}}",
+    "agentModelRefused": "Le modèle de l’agent a refusé la requête ({{status}}) : {{detail}}",
+    "agentModelNoTools": "Ce modèle n’a appelé aucun outil. Choisissez un modèle qui prend en charge les appels d’outils",
+    "agentModelUrlInvalid": "Saisissez une adresse http ou https sans mot de passe ni requête",
+    "agentModelNameInvalid": "Saisissez le nom du modèle",
+    "agentModelKeyInvalid": "La clé d’API n’est pas valide"
   },
   "rail": {
     "profiles": "Profils",

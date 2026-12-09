@@ -297,6 +297,29 @@
     },
     "network": {
       "title": "Network"
+    },
+    "agentModel": {
+      "title": "AI agent",
+      "label": "Agent model",
+      "description": "The agent runs in Deiden and calls this endpoint. Any OpenAI-compatible API works, including a model on this computer. Pages the agent reads are sent there; passwords and secrets never are.",
+      "baseUrl": "API address",
+      "model": "Model",
+      "modelPlaceholder": "e.g. gpt-4.1-mini or qwen2.5:14b",
+      "apiKey": "API key",
+      "keySaved": "Saved. Type to replace it",
+      "keyOptional": "Optional for a local model",
+      "save": "Save",
+      "saved": "Agent model saved",
+      "test": "Test",
+      "testing": "Testing…",
+      "testPassed": "The model answered with a tool call in {{ms}} ms ({{tokens}} tokens)",
+      "clearKey": "Remove key",
+      "presets": {
+        "openai": "OpenAI",
+        "openrouter": "OpenRouter",
+        "ollama": "Ollama (local)",
+        "lmstudio": "LM Studio (local)"
+      }
     }
   },
   "header": {
@@ -3026,7 +3049,14 @@
     "furyPersonaInvalid": "This profile's Fury persona is inconsistent: {{problems}}",
     "furyCoreConfigInvalid": "Fury could not build a fingerprint config it would accept: {{problems}}",
     "furyLaunchFailed": "Fury could not start: {{detail}}",
-    "furyVersionNotPinned": "Fury core {{requested}} is not available. This version of Deiden installs Fury {{pinned}}."
+    "furyVersionNotPinned": "Fury core {{requested}} is not available. This version of Deiden installs Fury {{pinned}}.",
+    "agentModelNotConfigured": "Set up the agent model in Settings first",
+    "agentModelUnreachable": "The agent model could not be reached: {{detail}}",
+    "agentModelRefused": "The agent model refused the request ({{status}}): {{detail}}",
+    "agentModelNoTools": "This model did not call a tool. Pick a model that supports tool calling",
+    "agentModelUrlInvalid": "Enter an http or https API address without a password or query",
+    "agentModelNameInvalid": "Enter the model name",
+    "agentModelKeyInvalid": "The API key is not valid"
   },
   "rail": {
     "profiles": "Profiles",
