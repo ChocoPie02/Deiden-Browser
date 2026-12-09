@@ -976,6 +976,10 @@
     "license": "Apache-2.0 OR MIT"
   },
   {
+    "name": "Deiden Browser",
+    "license": "AGPL-3.0-only"
+  },
+  {
     "name": "dequal",
     "license": "MIT"
   },
@@ -1038,10 +1042,6 @@
   {
     "name": "dom_query",
     "license": "MIT"
-  },
-  {
-    "name": "Deiden Browser",
-    "license": "AGPL-3.0-only"
   },
   {
     "name": "downcast-rs",
@@ -1222,6 +1222,14 @@
   {
     "name": "fs2",
     "license": "Apache-2.0 OR MIT"
+  },
+  {
+    "name": "fury-platform",
+    "license": "AGPL-3.0-or-later"
+  },
+  {
+    "name": "fury-shared",
+    "license": "AGPL-3.0-or-later"
   },
   {
     "name": "futures",
