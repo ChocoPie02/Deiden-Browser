@@ -93,6 +93,15 @@ Konsekuensinya:
 
 **6.5 Gate fitur + padanan CDP standar** (B17). Tabel kapabilitas per engine. Urutan: download → persepsi/locator (driver Fase 3) → recorder/synchronizer → agent tasks (K3). Satu PR per fitur.
 
+| Fitur | Wayfern | Fury (CDP standar) | Status |
+| --- | --- | --- | --- |
+| Pointer: klik, drag, scroll, hover | `Vellum.*` | `Input.dispatchMouseEvent` dengan jalur di-ease dan dwell acak; terdeteksi otomatis saat `Vellum.acquire` tidak dikenal | 6.5a |
+| Ketik | `Vellum.inscribe` | Key event dari model ketik Deiden (`human_typing`), `typed_with: key_events` | 6.5a |
+| Persepsi halaman, locator, ekstraksi | `Wayfern.capturePagePerception`, `resolveLocator`, `extractStructured` | Resolver di halaman (`Runtime.evaluate`) | 6.5b |
+| Download | `Wayfern.getDownloads`, `confirmDownload` | `Browser.setDownloadBehavior` + event `Browser.download*` | 6.5c |
+| Recorder, element picker, synchronizer | `Wayfern.enableInputCapture`, `startElementPicker` | Skrip di halaman + `Runtime.addBinding` | 6.5d |
+| Agent tasks | `Wayfern.agent*` | Tidak ada; dikunci untuk Fury (K3) | 6.5d |
+
 **6.6 Harness QA fingerprint.**
 - `fingerprintjs` v5 dibundel sebagai halaman uji lokal (tanpa jaringan), plus detect-suite Fury, di `e2e:browser`.
 - Assertion:
