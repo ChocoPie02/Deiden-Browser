@@ -1161,6 +1161,10 @@
       "credentialForgetDescription": "Deiden révoque l'identifiant et le supprime de cet ordinateur. Les clients qui l'utilisent ne fonctionnent plus tant que vous n'en créez pas un nouveau.",
       "credentialForgotten": "Identifiant oublié",
       "credentialForgetFailed": "Impossible d'oublier l'identifiant"
+    },
+    "localMcp": {
+      "commandLabel": "Ajouter à Claude Code",
+      "commandDescription": "Exécutez ceci dans un terminal ou ajoutez Deiden à un client ci-dessous. Les clients de cet ordinateur accèdent aux outils de Deiden par le point d'accès local /mcp avec votre jeton d'API."
     }
   },
   "import": {
@@ -2778,6 +2782,7 @@
     "mcpRemoteNotEntitled": "Votre forfait n'inclut pas le MCP distant.",
     "mcpRemoteUnreachable": "Deiden cloud est injoignable pour le moment. Reconnexion automatique.",
     "mcpRemoteKeyMissing": "Cet appareil n'a pas encore d'identifiant MCP distant. Créez-en un d'abord, puis ajoutez de nouveau le client.",
+    "mcpLocalApiOff": "Activez d'abord l'API locale dans les Réglages. Les clients IA de cet ordinateur se connectent à Deiden par elle.",
     "mcpRemoteKeyLimit": "Ce compte a déjà atteint le nombre maximal d'identifiants MCP. Révoquez-en un sur la page du compte, puis réessayez.",
     "mcpRemoteKeyUnavailable": "Deiden cloud n'a pas pu émettre d'identifiant MCP pour le moment. Réessayez dans un instant.",
     "urlSchemeNotAllowed": "Seules les adresses http et https peuvent être ouvertes.",
