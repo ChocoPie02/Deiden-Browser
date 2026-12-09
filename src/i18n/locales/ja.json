@@ -297,6 +297,29 @@
     },
     "network": {
       "title": "ネットワーク"
+    },
+    "agentModel": {
+      "title": "AIエージェント",
+      "label": "エージェントのモデル",
+      "description": "エージェントはDeiden内で動作し、このエンドポイントを呼び出します。このコンピューター上のモデルを含め、OpenAI互換のAPIなら何でも使えます。エージェントが読むページはそこへ送られますが、パスワードとシークレットは送られません。",
+      "baseUrl": "APIアドレス",
+      "model": "モデル",
+      "modelPlaceholder": "例: gpt-4.1-mini、qwen2.5:14b",
+      "apiKey": "APIキー",
+      "keySaved": "保存済み。入力すると置き換えます",
+      "keyOptional": "ローカルモデルでは任意",
+      "save": "保存",
+      "saved": "エージェントのモデルを保存しました",
+      "test": "テスト",
+      "testing": "テスト中…",
+      "testPassed": "モデルが{{ms}} msでツール呼び出しを返しました（{{tokens}}トークン）",
+      "clearKey": "キーを削除",
+      "presets": {
+        "openai": "OpenAI",
+        "openrouter": "OpenRouter",
+        "ollama": "Ollama（ローカル）",
+        "lmstudio": "LM Studio（ローカル）"
+      }
     }
   },
   "header": {
@@ -3026,7 +3049,14 @@
     "furyPersonaInvalid": "このプロファイルの Fury ペルソナに矛盾があります: {{problems}}",
     "furyCoreConfigInvalid": "Fury が有効なフィンガープリント設定を作成できませんでした: {{problems}}",
     "furyLaunchFailed": "Fury を起動できませんでした: {{detail}}",
-    "furyVersionNotPinned": "Fury コア {{requested}} は利用できません。この Deiden のバージョンは Fury {{pinned}} をインストールします。"
+    "furyVersionNotPinned": "Fury コア {{requested}} は利用できません。この Deiden のバージョンは Fury {{pinned}} をインストールします。",
+    "agentModelNotConfigured": "先に設定でエージェントのモデルを設定してください",
+    "agentModelUnreachable": "エージェントのモデルに接続できません: {{detail}}",
+    "agentModelRefused": "エージェントのモデルが要求を拒否しました（{{status}}）: {{detail}}",
+    "agentModelNoTools": "このモデルはツールを呼び出しませんでした。ツール呼び出しに対応したモデルを選んでください",
+    "agentModelUrlInvalid": "パスワードやクエリを含まない http または https のAPIアドレスを入力してください",
+    "agentModelNameInvalid": "モデル名を入力してください",
+    "agentModelKeyInvalid": "APIキーが無効です"
   },
   "rail": {
     "profiles": "プロファイル",
