@@ -100,8 +100,10 @@ Konsekuensinya:
 | Persepsi halaman, locator | `Wayfern.capturePagePerception`, `resolveLocator` | Skrip persepsi dan resolver di halaman (`Runtime.evaluate`), `engine: fallback` | 6.5b |
 | Ekstraksi terstruktur | `Wayfern.extractStructured` | Belum ada; ditolak dengan `ENGINE_FEATURE_UNSUPPORTED` (bukan lagi "browser terlalu tua") | 6.5b menolak, padanan menyusul |
 | Download | `Wayfern.getDownloads`, `confirmDownload` (download ditahan sampai diputuskan) | `standard_downloads.rs`: `Browser.setDownloadBehavior` + event `Browser.download*` sejak launch. Fury menyimpan sendiri; agent bisa melihat dan membatalkan, tidak bisa memilih nama file | 6.5c |
-| Recorder, element picker, synchronizer | `Wayfern.enableInputCapture`, `startElementPicker` | Skrip di halaman + `Runtime.addBinding` | 6.5d |
-| Agent tasks | `Wayfern.agent*` | Tidak ada; dikunci untuk Fury (K3) | 6.5d |
+| Recorder recipe | `Wayfern.enableInputCapture` | Skrip capture di top frame + `Runtime.addBinding` (nama acak per rekaman, hanya event `isTrusted`; binding terlihat oleh halaman selama merekam) | 6.5d |
+| Element picker | `Wayfern.startElementPicker` | Belum ada; `ENGINE_FEATURE_UNSUPPORTED` | menyusul |
+| Synchronizer | `Wayfern.enableInputCapture` | Belum; leader dan follower tetap harus Wayfern (`synchronizer.rs`) | menyusul |
+| Agent tasks | `Wayfern.agent*` | Tidak ada; sudah dikunci ke profil Wayfern (`agent_tasks`), dibekukan (K3) | selesai |
 
 **6.6 Harness QA fingerprint.**
 - `fingerprintjs` v5 dibundel sebagai halaman uji lokal (tanpa jaringan), plus detect-suite Fury, di `e2e:browser`.
