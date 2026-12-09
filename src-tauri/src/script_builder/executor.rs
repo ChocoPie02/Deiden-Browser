@@ -119,7 +119,7 @@ enum Frame<'g> {
   Loop {
     node: &'g ScriptNode,
     index: u32,
-    /// The raw `for_each` item, tokens unresolved.
+    /// The `for_each` item, resolved.
     item: Option<String>,
   },
   /// On by the try_catch node's `next`. `catching` once the `catch` path
@@ -413,49 +413,48 @@ fn finish(mut trace: RunTrace, started: Instant) -> RunTrace {
   trace
 }
 
-/// Node text with its tokens resolved: `{{loop.*}}` from the innermost loop,
-/// the rest by the run's resolver.
+/// Node text with its tokens resolved in one pass: `{{loop.*}}` from the
+/// innermost loop, every other token by the run's resolver. A value put in
+/// is never read for tokens again, so text a page supplied cannot name a
+/// secret.
 struct Texts<'a> {
   resolver: &'a dyn TemplateResolver,
+  /// The innermost loop's iteration and its resolved `for_each` item.
   loop_vars: Option<(u32, Option<String>)>,
 }
 
 impl Texts<'_> {
   fn resolve(&self, text: &str) -> Result<String, DriverError> {
-    let text = self.with_loop_vars(text)?;
-    self
-      .resolver
-      .resolve(&text)
-      .map_err(|reason| DriverError::Engine(format!("template: {reason}")))
+    let fail = |reason: String| DriverError::Engine(format!("template: {reason}"));
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(start) = rest.find("{{") {
+      out.push_str(&rest[..start]);
+      let after = &rest[start + 2..];
+      let end = after
+        .find("}}")
+        .ok_or_else(|| fail("a {{ is never closed".to_string()))?;
+      let token = &rest[start..start + end + 4];
+      let value = match after[..end].trim().strip_prefix("loop.") {
+        Some(key) => self.loop_value(key).map_err(fail)?,
+        None => self.resolver.resolve(token).map_err(fail)?,
+      };
+      out.push_str(&value);
+      rest = &after[end + 2..];
+    }
+    out.push_str(rest);
+    Ok(out)
   }
 
-  fn with_loop_vars(&self, text: &str) -> Result<String, DriverError> {
-    if !text.contains("loop.") {
-      return Ok(text.to_string());
-    }
-    let pattern =
-      regex_lite::Regex::new(r"\{\{\s*loop\.([A-Za-z_]+)\s*\}\}").expect("valid pattern");
-    let mut problem = None;
-    let replaced = pattern.replace_all(text, |captures: &regex_lite::Captures| {
-      let value = match (&captures[1], &self.loop_vars) {
-        ("index", Some((index, _))) => Some(index.to_string()),
-        ("item", Some((_, Some(item)))) => Some(item.clone()),
-        _ => None,
-      };
-      value.unwrap_or_else(|| {
-        problem.get_or_insert_with(|| match &captures[1] {
-          "index" | "item" if self.loop_vars.is_none() => {
-            format!("{{{{loop.{}}}}} is only set inside a loop", &captures[1])
-          }
-          "item" => "{{loop.item}} is only set inside a for_each loop".to_string(),
-          other => format!("{{{{loop.{other}}}}} is not a loop value (index, item)"),
-        });
-        String::new()
-      })
-    });
-    match problem {
-      Some(reason) => Err(DriverError::Engine(format!("template: {reason}"))),
-      None => Ok(replaced.into_owned()),
+  fn loop_value(&self, key: &str) -> Result<String, String> {
+    match (key, &self.loop_vars) {
+      ("index", Some((index, _))) => Ok(index.to_string()),
+      ("item", Some((_, Some(item)))) => Ok(item.clone()),
+      ("index" | "item", None) => Err(format!("{{{{loop.{key}}}}} is only set inside a loop")),
+      ("item", Some(_)) => Err("{{loop.item}} is only set inside a for_each loop".to_string()),
+      (other, _) => Err(format!(
+        "{{{{loop.{other}}}}} is not a loop value (index, item)"
+      )),
     }
   }
 }
@@ -506,7 +505,10 @@ async fn act(
     NodeKind::Loop { over } => {
       let again = match over {
         LoopOver::Count { times } => (iteration < *times).then_some(None),
-        LoopOver::ForEach { items } => items.get(iteration as usize).cloned().map(Some),
+        LoopOver::ForEach { items } => match items.get(iteration as usize) {
+          Some(item) => Some(Some(texts.resolve(item)?)),
+          None => None,
+        },
         LoopOver::While {
           condition,
           max_iterations,
@@ -1435,5 +1437,50 @@ mod tests {
     .await;
     assert_eq!(trace.status, RunStatus::Failed);
     assert!(!serde_json::to_string(&trace).unwrap().contains("hunter2"));
+  }
+
+  #[tokio::test]
+  async fn a_resolved_value_is_never_read_for_tokens_again() {
+    let graph = graph_of(
+      vec![
+        (
+          "each",
+          NodeKind::Loop {
+            over: LoopOver::ForEach {
+              items: vec!["{{vars.site}}".into()],
+            },
+          },
+        ),
+        (
+          "open",
+          navigate("https://{{loop.item}}/{{secrets.password}}"),
+        ),
+      ],
+      &[("start", "next", "each"), ("each", "loop_body", "open")],
+    );
+    struct Values;
+    impl TemplateResolver for Values {
+      fn resolve(&self, text: &str) -> Result<String, String> {
+        match text {
+          "{{vars.site}}" => Ok("{{secrets.password}}.example".into()),
+          "{{secrets.password}}" => Ok("pw".into()),
+          other => Err(format!("unexpected {other}")),
+        }
+      }
+    }
+    let mut driver = MockDriver::default();
+    let trace = run(
+      &graph,
+      &mut driver,
+      &Values,
+      &RunOptions::default(),
+      &CancellationToken::new(),
+    )
+    .await;
+    assert_eq!(trace.status, RunStatus::Succeeded, "{trace:?}");
+    assert_eq!(
+      navigated(&driver),
+      vec!["https://{{secrets.password}}.example/pw"]
+    );
   }
 }
