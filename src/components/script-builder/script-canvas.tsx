@@ -5,11 +5,13 @@ import {
   type Edge,
   Handle,
   type Node,
+  type NodeChangeset,
   type NodeProps,
+  type OnConnect,
   Position,
   ReactFlow,
 } from "@xyflow/react";
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   ERROR,
@@ -32,6 +34,7 @@ type ScriptNodeData = {
   handles: string[];
   disabled: boolean;
   issue: "error" | "warning" | null;
+  editable: boolean;
 };
 
 type ScriptFlowNode = Node<ScriptNodeData, "script">;
@@ -59,7 +62,7 @@ function ScriptNodeCard({ data, selected }: NodeProps<ScriptFlowNode>) {
         <Handle
           type="target"
           position={Position.Left}
-          isConnectable={false}
+          isConnectable={data.editable}
           className={HANDLE_CLASS}
         />
       )}
@@ -84,7 +87,7 @@ function ScriptNodeCard({ data, selected }: NodeProps<ScriptFlowNode>) {
               id={handle}
               type="source"
               position={Position.Right}
-              isConnectable={false}
+              isConnectable={data.editable}
               className={cn(
                 HANDLE_CLASS,
                 handle === ERROR && "!bg-destructive",
@@ -108,23 +111,38 @@ function ScriptNodeCard({ data, selected }: NodeProps<ScriptFlowNode>) {
 
 const NODE_TYPES = { script: ScriptNodeCard };
 
+export interface CanvasEdits {
+  onMove: (id: string, position: { x: number; y: number }) => void;
+  onConnect: (source: string, handle: string, target: string) => void;
+  onRemove: (nodeIds: string[], edgeIds: string[]) => void;
+  onSelect: (nodeId: string | null) => void;
+}
+
 export function ScriptCanvas({
   graph,
   report,
+  edits,
+  selectedId = null,
 }: {
   graph: ScriptGraph;
   report: ScriptReport | null;
+  /** Without it the canvas is read-only. */
+  edits?: CanvasEdits;
+  selectedId?: string | null;
 }) {
   const { t } = useTranslation();
+  const editable = Boolean(edits);
 
-  const { nodes, edges } = useMemo(() => {
+  const derived = useMemo(() => {
     const positions = layoutPositions(graph);
     const targets = issueTargets(report);
     const nodes: ScriptFlowNode[] = graph.nodes.map((node) => ({
       id: node.id,
       type: "script",
       position: positions.get(node.id) ?? node.position,
-      draggable: false,
+      draggable: editable,
+      deletable: editable && node.kind.type !== "start",
+      selected: node.id === selectedId,
       data: {
         type: node.kind.type,
         label: node.label,
@@ -136,6 +154,7 @@ export function ScriptCanvas({
           : targets.nodeWarnings.has(node.id)
             ? "warning"
             : null,
+        editable,
       },
     }));
     const edges: Edge[] = graph.edges.map((edge) => {
@@ -145,6 +164,7 @@ export function ScriptCanvas({
         source: edge.source,
         sourceHandle: handle,
         target: edge.target,
+        deletable: editable,
         className: cn(
           handle === ERROR && "script-edge-error",
           targets.edgeErrors.has(edge.id) && "script-edge-invalid",
@@ -152,7 +172,38 @@ export function ScriptCanvas({
       };
     });
     return { nodes, edges };
-  }, [graph, report]);
+  }, [graph, report, editable, selectedId]);
+
+  // Drags move the drawn copy at once; the script hears of it when the drag
+  // ends, so a drag is one edit.
+  const [nodes, setNodes] = useState(derived.nodes);
+  useEffect(() => {
+    setNodes(derived.nodes);
+  }, [derived.nodes]);
+
+  const onNodesChange = (changes: NodeChangeset<ScriptFlowNode>) => {
+    if (!edits) return;
+    setNodes((current) => changes.applyTo(current));
+    for (const change of changes.getByType("position")) {
+      if (change.dragging === false && change.position) {
+        edits.onMove(change.id, change.position);
+      }
+    }
+    const removed = changes.getByType("remove").map((change) => change.id);
+    if (removed.length) edits.onRemove(removed, []);
+    for (const change of changes.getByType("select")) {
+      if (change.selected) edits.onSelect(change.id);
+    }
+  };
+
+  const onConnect: OnConnect = (connection) => {
+    if (!edits || !connection.source || !connection.target) return;
+    edits.onConnect(
+      connection.source,
+      connection.sourceHandle ?? NEXT,
+      connection.target,
+    );
+  };
 
   return (
     <div
@@ -161,10 +212,18 @@ export function ScriptCanvas({
     >
       <ReactFlow
         nodes={nodes}
-        edges={edges}
+        edges={derived.edges}
         nodeTypes={NODE_TYPES}
-        nodesDraggable={false}
-        nodesConnectable={false}
+        onNodesChange={onNodesChange}
+        onEdgesChange={(changes) => {
+          const removed = changes.getByType("remove").map((c) => c.id);
+          if (edits && removed.length) edits.onRemove([], removed);
+        }}
+        onConnect={onConnect}
+        onPaneClick={() => edits?.onSelect(null)}
+        nodesDraggable={editable}
+        nodesConnectable={editable}
+        deleteKeyCode={editable ? ["Backspace", "Delete"] : null}
         elementsSelectable
         fitView
         minZoom={0.2}

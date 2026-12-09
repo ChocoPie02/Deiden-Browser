@@ -4254,10 +4254,8 @@ mod tests {
       "list_profile_secrets",
       "set_profile_secret",
       "delete_profile_secret",
-      // Local scripts the editor does not edit yet (Fase 7.2/7.3). MCP and
-      // the integrations suite drive them meanwhile.
-      "save_script",
-      "delete_script",
+      // Local scripts the editor does not run yet (Fase 7.3). MCP and the
+      // integrations suite drive them meanwhile.
       "debug_run_script",
       "run_script_batch",
       "get_script_batch_status",
