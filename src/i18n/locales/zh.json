@@ -3056,7 +3056,8 @@
     "agentModelNoTools": "此模型没有调用工具。请选择支持工具调用的模型",
     "agentModelUrlInvalid": "请输入不含密码或查询参数的 http 或 https API 地址",
     "agentModelNameInvalid": "请输入模型名称",
-    "agentModelKeyInvalid": "API 密钥无效"
+    "agentModelKeyInvalid": "API 密钥无效",
+    "agentStepLimit": "代理步骤过多仍未完成。请尝试更具体的任务"
   },
   "rail": {
     "profiles": "配置文件",

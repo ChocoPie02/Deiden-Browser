@@ -3076,7 +3076,8 @@
     "agentModelNoTools": "Este modelo no llamó a ninguna herramienta. Elige un modelo que admita llamadas a herramientas",
     "agentModelUrlInvalid": "Introduce una dirección http o https sin contraseña ni consulta",
     "agentModelNameInvalid": "Introduce el nombre del modelo",
-    "agentModelKeyInvalid": "La clave de API no es válida"
+    "agentModelKeyInvalid": "La clave de API no es válida",
+    "agentStepLimit": "El agente dio demasiados pasos sin terminar. Prueba con una tarea más concreta"
   },
   "rail": {
     "profiles": "Perfiles",

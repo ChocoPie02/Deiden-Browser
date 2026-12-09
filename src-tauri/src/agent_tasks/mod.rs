@@ -21,6 +21,7 @@ pub mod host;
 pub mod inbox;
 pub mod integrations;
 pub mod llm;
+mod local_engine;
 mod logins;
 pub mod memory;
 #[cfg(feature = "e2e")]
@@ -222,6 +223,10 @@ fn publish(batch: &Batch) {
 async fn ensure_entitled() -> Result<(), String> {
   #[cfg(feature = "e2e")]
   if mock::active() {
+    return Ok(());
+  }
+  // The local engine needs no plan: the person pays their own model.
+  if local_engine::wanted() {
     return Ok(());
   }
   match crate::cloud_auth::CLOUD_AUTH.entitlements().await {
@@ -597,6 +602,19 @@ async fn attach(
     .await?;
   }
   let fresh = load_profile(&profile_id)?;
+  // With the person's own model set up, Deiden runs the engine itself, on
+  // any Chromium engine: Fury has none of its own.
+  if local_engine::wanted() {
+    if let Err(code) = wait_for_debugging(&fresh).await {
+      if !running && headless {
+        stop_browser(&profile_id).await;
+      }
+      return Err(code);
+    }
+    let link = local_engine::link(&profile_id);
+    store().links.insert(profile_id.clone(), link.clone());
+    return Ok((link, !running));
+  }
   let link = match engine::connect(&fresh, CONNECT_PATIENCE).await {
     Ok(link) => link,
     Err(e) => {
@@ -616,6 +634,20 @@ async fn attach(
   ensure_token_refresher();
   chat::stop_orphans(&profile_id, &link).await;
   Ok((link, !running))
+}
+
+/// Wait until the browser takes CDP commands, so the first tool call finds it.
+async fn wait_for_debugging(profile: &crate::profile::BrowserProfile) -> Result<(), String> {
+  let deadline = tokio::time::Instant::now() + CONNECT_PATIENCE;
+  loop {
+    if crate::cdp_target::resolve(profile).await.is_ok() {
+      return Ok(());
+    }
+    if tokio::time::Instant::now() >= deadline {
+      return Err(crate::backend_error("AGENT_BROWSER_UNREACHABLE"));
+    }
+    tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+  }
 }
 
 /// `logins` goes only when the profile has some for the task's site.

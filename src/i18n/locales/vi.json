@@ -3056,7 +3056,8 @@
     "agentModelNoTools": "Mô hình này không gọi công cụ nào. Hãy chọn mô hình hỗ trợ gọi công cụ",
     "agentModelUrlInvalid": "Nhập địa chỉ API http hoặc https không có mật khẩu hay truy vấn",
     "agentModelNameInvalid": "Nhập tên mô hình",
-    "agentModelKeyInvalid": "Khóa API không hợp lệ"
+    "agentModelKeyInvalid": "Khóa API không hợp lệ",
+    "agentStepLimit": "Tác tử đã đi quá nhiều bước mà chưa xong. Hãy thử một tác vụ hẹp hơn"
   },
   "rail": {
     "profiles": "Profile",

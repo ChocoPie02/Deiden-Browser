@@ -3056,7 +3056,8 @@
     "agentModelNoTools": "このモデルはツールを呼び出しませんでした。ツール呼び出しに対応したモデルを選んでください",
     "agentModelUrlInvalid": "パスワードやクエリを含まない http または https のAPIアドレスを入力してください",
     "agentModelNameInvalid": "モデル名を入力してください",
-    "agentModelKeyInvalid": "APIキーが無効です"
+    "agentModelKeyInvalid": "APIキーが無効です",
+    "agentStepLimit": "エージェントが完了せずに手順を使い切りました。もっと絞ったタスクを試してください"
   },
   "rail": {
     "profiles": "プロファイル",
