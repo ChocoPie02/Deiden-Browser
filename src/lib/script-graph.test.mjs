@@ -1,10 +1,17 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  addNode,
+  blankScript,
+  connect,
+  defaultKind,
   issueTargets,
   layoutPositions,
   nodeDetail,
   outputHandles,
+  PALETTE,
+  removeElements,
+  tokenSuggestions,
 } from "./script-graph.ts";
 
 const node = (id, type, x = 0, y = 0, extra = {}) => ({
@@ -88,4 +95,75 @@ test("node details name what a node acts on", () => {
     nodeDetail({ type: "loop", over: { mode: "count", times: 3 } }),
     "×3",
   );
+});
+
+test("new nodes get free ids and default fields", () => {
+  let graph = blankScript("New");
+  const first = addNode(graph, "click", { x: 1, y: 2 });
+  graph = first.graph;
+  const second = addNode(graph, "click", { x: 3, y: 4 });
+  assert.equal(first.id, "click_1");
+  assert.equal(second.id, "click_2");
+  assert.deepEqual(defaultKind("loop"), {
+    type: "loop",
+    over: { mode: "count", times: 3 },
+  });
+  for (const type of PALETTE) assert.equal(defaultKind(type).type, type);
+});
+
+test("a handle leads to one node", () => {
+  let graph = blankScript("New");
+  graph = addNode(graph, "navigate", { x: 0, y: 0 }).graph;
+  graph = addNode(graph, "click", { x: 0, y: 0 }).graph;
+  graph = connect(graph, "start", "next", "navigate_1");
+  graph = connect(graph, "start", "next", "click_1");
+  graph = connect(graph, "navigate_1", "error", "click_1");
+  assert.equal(graph.edges.length, 2);
+  assert.equal(graph.edges.find((e) => e.source === "start").target, "click_1");
+  assert.equal(
+    graph.edges.find((e) => e.source === "start").source_handle,
+    undefined,
+  );
+  assert.equal(
+    graph.edges.find((e) => e.source === "navigate_1").source_handle,
+    "error",
+  );
+  assert.equal(connect(graph, "click_1", "next", "click_1"), graph);
+});
+
+test("removing a node removes its edges", () => {
+  let graph = blankScript("New");
+  graph = addNode(graph, "click", { x: 0, y: 0 }).graph;
+  graph = connect(graph, "start", "next", "click_1");
+  const removed = removeElements(graph, ["click_1"]);
+  assert.equal(removed.nodes.length, 1);
+  assert.equal(removed.edges.length, 0);
+});
+
+test("tokens come from inputs, stored values and loops", () => {
+  const graph = {
+    ...blankScript("New"),
+    inputs: [
+      { key: "email", kind: "var" },
+      { key: "password", kind: "secret" },
+      { key: "city", kind: "row" },
+    ],
+  };
+  graph.nodes.push(
+    node("x", "extract", 0, 0, { into: "price", source: "text" }),
+  );
+  graph.nodes.push(
+    node("l", "loop", 0, 0, { over: { mode: "count", times: 2 } }),
+  );
+  const tokens = tokenSuggestions(graph);
+  for (const token of [
+    "{{vars.email}}",
+    "{{secrets.password}}",
+    "{{row.city}}",
+    "{{vars.price}}",
+    "{{profile.name}}",
+    "{{loop.index}}",
+  ]) {
+    assert.ok(tokens.includes(token), token);
+  }
 });

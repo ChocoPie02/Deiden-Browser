@@ -1,9 +1,11 @@
 import { invoke } from "@tauri-apps/api/core";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { LuWorkflow } from "react-icons/lu";
+import { LuPlus, LuTrash2, LuWorkflow } from "react-icons/lu";
+import { DeleteConfirmationDialog } from "@/components/delete-confirmation-dialog";
 import { EntityEmptyState } from "@/components/entity-empty-state";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -12,19 +14,50 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { FOCUS_RING } from "@/components/ui/focus-ring";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { translateBackendError } from "@/lib/backend-errors";
-import type {
-  ScriptGraph,
-  ScriptReport,
-  ScriptSummary,
+import {
+  addNode,
+  blankScript,
+  connect,
+  layoutPositions,
+  type NodeType,
+  PALETTE,
+  removeElements,
+  type ScriptGraph,
+  type ScriptReport,
+  type ScriptSummary,
+  tokenSuggestions,
+  updateNode,
+  withPositions,
 } from "@/lib/script-graph";
+import { showErrorToast } from "@/lib/toast-utils";
 import { cn } from "@/lib/utils";
-import { ScriptCanvas } from "./script-canvas";
+import { type CanvasEdits, ScriptCanvas } from "./script-canvas";
+import { NodeInspector, ScriptSettings } from "./script-inspector";
+
+const AUTOSAVE_MS = 600;
+
+interface Saved {
+  script: ScriptGraph;
+  validation: ScriptReport;
+}
 
 interface ScriptsPageProps {
   isOpen: boolean;
   onClose: () => void;
   subPage?: boolean;
+}
+
+/** Draws once with stored positions, so later drags never collapse the rest. */
+function placed(graph: ScriptGraph): ScriptGraph {
+  return withPositions(graph, layoutPositions(graph));
 }
 
 export function ScriptsPage({ isOpen, onClose, subPage }: ScriptsPageProps) {
@@ -34,6 +67,11 @@ export function ScriptsPage({ isOpen, onClose, subPage }: ScriptsPageProps) {
   const [graph, setGraph] = useState<ScriptGraph | null>(null);
   const [report, setReport] = useState<ScriptReport | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [nodeId, setNodeId] = useState<string | null>(null);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  // The edit the autosave has not written yet.
+  const pending = useRef<ScriptGraph | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const loadList = useCallback(async () => {
     try {
@@ -52,11 +90,62 @@ export function ScriptsPage({ isOpen, onClose, subPage }: ScriptsPageProps) {
     }
   }, [t]);
 
-  useEffect(() => {
-    if (isOpen) void loadList();
-  }, [isOpen, loadList]);
+  const save = useCallback(
+    async (script: ScriptGraph) => {
+      try {
+        const saved = await invoke<Saved>("save_script", { script });
+        setReport(saved.validation);
+        setScripts((list) =>
+          (list ?? []).map((item) =>
+            item.id === saved.script.id
+              ? {
+                  ...item,
+                  name: saved.script.name,
+                  node_count: saved.script.nodes.length,
+                  updated_at: saved.script.updated_at,
+                }
+              : item,
+          ),
+        );
+        return saved;
+      } catch (err) {
+        showErrorToast(translateBackendError(t, err));
+        return null;
+      }
+    },
+    [t],
+  );
+
+  const flush = useCallback(() => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+    const script = pending.current;
+    pending.current = null;
+    if (script) void save(script);
+  }, [save]);
+
+  const edit = useCallback(
+    (change: (current: ScriptGraph) => ScriptGraph) => {
+      setGraph((current) => {
+        if (!current) return current;
+        const next = change(current);
+        pending.current = next;
+        if (timer.current) clearTimeout(timer.current);
+        timer.current = setTimeout(flush, AUTOSAVE_MS);
+        return next;
+      });
+    },
+    [flush],
+  );
 
   useEffect(() => {
+    if (isOpen) void loadList();
+    return flush;
+  }, [isOpen, loadList, flush]);
+
+  useEffect(() => {
+    flush();
+    setNodeId(null);
     if (!selectedId) {
       setGraph(null);
       setReport(null);
@@ -72,7 +161,7 @@ export function ScriptsPage({ isOpen, onClose, subPage }: ScriptsPageProps) {
           script,
         });
         if (cancelled) return;
-        setGraph(script);
+        setGraph(placed(script));
         setReport(checked);
         setError(null);
       } catch (err) {
@@ -85,7 +174,65 @@ export function ScriptsPage({ isOpen, onClose, subPage }: ScriptsPageProps) {
     return () => {
       cancelled = true;
     };
-  }, [selectedId, t]);
+  }, [selectedId, t, flush]);
+
+  const createScript = async () => {
+    flush();
+    const saved = await save(blankScript(t("scripts.newName")));
+    if (!saved) return;
+    await loadList();
+    setSelectedId(saved.script.id);
+  };
+
+  const deleteScript = async () => {
+    if (!selectedId) return;
+    if (timer.current) clearTimeout(timer.current);
+    pending.current = null;
+    try {
+      await invoke("delete_script", { scriptId: selectedId });
+      setSelectedId(null);
+      await loadList();
+    } catch (err) {
+      showErrorToast(translateBackendError(t, err));
+    } finally {
+      setDeleteOpen(false);
+    }
+  };
+
+  const edits: CanvasEdits = useMemo(
+    () => ({
+      onMove: (id, position) => {
+        edit((current) => updateNode(current, id, { position }));
+      },
+      onConnect: (source, handle, target) => {
+        edit((current) => connect(current, source, handle, target));
+      },
+      onRemove: (nodeIds, edgeIds) => {
+        edit((current) => removeElements(current, nodeIds, edgeIds));
+        setNodeId((current) =>
+          current && nodeIds.includes(current) ? null : current,
+        );
+      },
+      onSelect: setNodeId,
+    }),
+    [edit],
+  );
+
+  const addFromPalette = (type: NodeType) => {
+    edit((current) => {
+      const lowest = Math.max(
+        0,
+        ...current.nodes.map((node) => node.position.y),
+      );
+      const added = addNode(current, type, { x: 0, y: lowest + 140 });
+      setNodeId(added.id);
+      return added.graph;
+    });
+  };
+
+  const tokens = useMemo(() => (graph ? tokenSuggestions(graph) : []), [graph]);
+  const selectedNode = graph?.nodes.find((node) => node.id === nodeId) ?? null;
+  const issues = report ? [...report.errors, ...report.warnings] : [];
 
   const updated = (seconds: number) =>
     new Date(seconds * 1000).toLocaleString(i18n.language, {
@@ -95,7 +242,7 @@ export function ScriptsPage({ isOpen, onClose, subPage }: ScriptsPageProps) {
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose} subPage={subPage}>
-      <DialogContent className="flex max-h-[85vh] max-w-[min(80rem,calc(100%-4rem))] flex-col">
+      <DialogContent className="flex max-h-[85vh] max-w-[min(90rem,calc(100%-4rem))] flex-col">
         {!subPage && (
           <DialogHeader>
             <DialogTitle>{t("scripts.title")}</DialogTitle>
@@ -107,11 +254,25 @@ export function ScriptsPage({ isOpen, onClose, subPage }: ScriptsPageProps) {
           data-slot="scripts-page"
           className="flex min-h-0 w-full flex-1 flex-col gap-3"
         >
-          {subPage && (
-            <p className="shrink-0 text-xs text-muted-foreground">
-              {t("scripts.description")}
-            </p>
-          )}
+          <div className="flex shrink-0 items-center gap-2">
+            {subPage && (
+              <p className="flex-1 text-xs text-muted-foreground">
+                {t("scripts.description")}
+              </p>
+            )}
+            <Button
+              data-slot="script-new"
+              size="sm"
+              variant="soft"
+              className="ml-auto"
+              onClick={() => {
+                void createScript();
+              }}
+            >
+              <LuPlus className="size-4" />
+              {t("scripts.newScript")}
+            </Button>
+          </div>
           {error && (
             <p role="alert" className="shrink-0 text-xs text-destructive">
               {error}
@@ -132,7 +293,7 @@ export function ScriptsPage({ isOpen, onClose, subPage }: ScriptsPageProps) {
               <ul
                 data-slot="scripts-list"
                 aria-label={t("scripts.listLabel")}
-                className="flex w-64 shrink-0 flex-col gap-1 overflow-y-auto"
+                className="flex w-56 shrink-0 flex-col gap-1 overflow-y-auto"
               >
                 {scripts.map((script) => (
                   <li key={script.id}>
@@ -161,48 +322,154 @@ export function ScriptsPage({ isOpen, onClose, subPage }: ScriptsPageProps) {
                 ))}
               </ul>
 
-              <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2">
-                {graph && (
-                  <>
-                    <div className="flex shrink-0 flex-wrap items-center gap-2">
-                      <h3 className="truncate text-sm font-medium">
-                        {graph.name}
-                      </h3>
-                      {report && (
-                        <Badge
-                          data-slot="script-validity"
-                          variant={report.valid ? "soft" : "destructive"}
-                        >
-                          {report.valid
-                            ? t("scripts.valid")
-                            : t("scripts.invalid", {
-                                count: report.errors.length,
-                              })}
-                        </Badge>
-                      )}
-                      {report && report.warnings.length > 0 && (
-                        <Badge variant="outline">
-                          {t("scripts.warnings", {
-                            count: report.warnings.length,
-                          })}
-                        </Badge>
-                      )}
-                    </div>
-                    {graph.description && (
-                      <p className="shrink-0 text-xs text-muted-foreground">
-                        {graph.description}
-                      </p>
+              {graph && (
+                <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2">
+                  <div className="flex shrink-0 flex-wrap items-center gap-2">
+                    <h3 className="truncate text-sm font-medium">
+                      {graph.name}
+                    </h3>
+                    {report && (
+                      <Badge
+                        data-slot="script-validity"
+                        variant={report.valid ? "soft" : "destructive"}
+                      >
+                        {report.valid
+                          ? t("scripts.valid")
+                          : t("scripts.invalid", {
+                              count: report.errors.length,
+                            })}
+                      </Badge>
                     )}
-                    <div className="min-h-0 flex-1">
-                      <ScriptCanvas graph={graph} report={report} />
+                    {report && report.warnings.length > 0 && (
+                      <Badge variant="outline">
+                        {t("scripts.warnings", {
+                          count: report.warnings.length,
+                        })}
+                      </Badge>
+                    )}
+                    <div className="ml-auto flex items-center gap-1">
+                      <Select
+                        value=""
+                        onValueChange={(type) => {
+                          addFromPalette(type as NodeType);
+                        }}
+                      >
+                        <SelectTrigger
+                          data-slot="script-palette"
+                          size="sm"
+                          className="w-40"
+                          aria-label={t("scripts.addNode")}
+                        >
+                          <SelectValue placeholder={t("scripts.addNode")} />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {PALETTE.map((type) => (
+                            <SelectItem key={type} value={type}>
+                              {t(`scripts.nodes.${type}`)}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <Button
+                        data-slot="script-delete"
+                        size="icon"
+                        variant="subtle"
+                        aria-label={t("scripts.deleteScript")}
+                        onClick={() => {
+                          setDeleteOpen(true);
+                        }}
+                      >
+                        <LuTrash2 className="size-4" />
+                      </Button>
                     </div>
-                  </>
-                )}
-              </div>
+                  </div>
+                  <div className="flex min-h-0 flex-1 gap-3">
+                    <div className="min-h-0 min-w-0 flex-1">
+                      <ScriptCanvas
+                        graph={graph}
+                        report={report}
+                        edits={edits}
+                        selectedId={nodeId}
+                      />
+                    </div>
+                    <aside
+                      data-slot="script-inspector"
+                      aria-label={t("scripts.inspector.title")}
+                      className="flex w-72 shrink-0 flex-col gap-4 overflow-y-auto"
+                    >
+                      {selectedNode ? (
+                        <NodeInspector
+                          key={selectedNode.id}
+                          node={selectedNode}
+                          tokens={tokens}
+                          onChange={(patch) => {
+                            edit((current) =>
+                              updateNode(current, selectedNode.id, patch),
+                            );
+                          }}
+                        />
+                      ) : (
+                        <ScriptSettings
+                          graph={graph}
+                          onChange={(patch) => {
+                            edit((current) => ({ ...current, ...patch }));
+                          }}
+                        />
+                      )}
+                      {issues.length > 0 && (
+                        <div
+                          data-slot="script-issues"
+                          className="flex flex-col gap-1"
+                        >
+                          <span className="text-sm font-medium">
+                            {t("scripts.issuesTitle")}
+                          </span>
+                          {issues.map((issue, index) => (
+                            <button
+                              key={index}
+                              type="button"
+                              disabled={!issue.node_id}
+                              onClick={() => {
+                                if (issue.node_id) setNodeId(issue.node_id);
+                              }}
+                              className={cn(
+                                "rounded px-1.5 py-1 text-left text-xs hover:bg-foreground/5 disabled:cursor-default",
+                                report?.errors.includes(issue)
+                                  ? "text-destructive"
+                                  : "text-warning-text",
+                                FOCUS_RING,
+                              )}
+                            >
+                              {t(`scripts.issues.${issue.code}`)}
+                              {issue.node_id && (
+                                <span className="ml-1 font-mono text-muted-foreground">
+                                  {issue.node_id}
+                                </span>
+                              )}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </aside>
+                  </div>
+                </div>
+              )}
             </div>
           )}
         </div>
       </DialogContent>
+      <DeleteConfirmationDialog
+        isOpen={deleteOpen}
+        onClose={() => {
+          setDeleteOpen(false);
+        }}
+        onConfirm={deleteScript}
+        title={t("scripts.deleteTitle")}
+        description={t("scripts.deleteDescription", {
+          name: graph?.name ?? "",
+        })}
+        confirmButtonText={t("common.buttons.delete")}
+      />
     </Dialog>
   );
 }
