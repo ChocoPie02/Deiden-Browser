@@ -10,6 +10,7 @@ import test from "node:test";
 import en from "../../src/i18n/locales/en.json" with { type: "json" };
 import { appFromEnvironment, wayfernTermsPath } from "../lib/app.mjs";
 import { CdpClient } from "../lib/cdp.mjs";
+import { personaMismatches } from "../lib/fingerprint.mjs";
 import {
   cachedFixtureVersion,
   currentHostOs,
@@ -3934,6 +3935,142 @@ test("a password-protected profile keeps what each session saved", async () => {
       ).find((item) => item.process_id === browserPid);
       if (profile)
         await app.invoke("kill_browser_profile", { profile }).catch(() => {});
+    }
+    await app.close();
+  }
+});
+
+/** Why the Fury fingerprint test cannot run here, or nothing when it can. */
+function furySkipReason() {
+  const host = currentHostOs();
+  if (host === "windows" && os.arch() === "x64") return false;
+  if (host === "macos" && os.arch() === "arm64") return false;
+  return `Fury publishes no pinned core for ${host}/${os.arch()} (K1)`;
+}
+
+test("Fury shows fingerprintjs a stable device per profile that matches its persona", {
+  skip: furySkipReason(),
+}, async () => {
+  const app = appFromEnvironment("browser-fury-fingerprint", {
+    onboardingCompleted: true,
+  });
+  const pids = new Set();
+  let cdp;
+  try {
+    await app.start();
+    const catalog = await app.invoke("list_fury_personas");
+    await app.invoke("download_browser", {
+      browserStr: "fury",
+      version: catalog.version,
+    });
+    const hostPlatform = currentHostOs() === "windows" ? "Win32" : "MacIntel";
+    // Both profiles get the same persona, so only the seed tells them apart.
+    const persona =
+      catalog.personas.find((item) => item.os.platform === hostPlatform) ??
+      catalog.personas[0];
+    const create = (name) =>
+      app.invoke("create_browser_profile_new", {
+        name,
+        browserStr: "fury",
+        version: catalog.version,
+        releaseType: "stable",
+        proxyId: null,
+        vpnId: null,
+        wayfernConfig: null,
+        groupId: null,
+        ephemeral: false,
+        dnsBlocklist: null,
+        launchHook: null,
+        furyPersona: persona.id,
+      });
+    const first = await create("Fury A");
+    const second = await create("Fury B");
+    assert.equal(first.fury_config.persona.id, persona.id);
+    assert.notEqual(first.fury_config.seed, second.fury_config.seed);
+
+    const settings = await app.invoke("get_app_settings");
+    const saved = await app.invoke("save_app_settings", {
+      settings: {
+        ...settings,
+        api_enabled: true,
+        api_port: 0,
+        api_token: null,
+        onboarding_completed: true,
+      },
+    });
+    const port = await app.invoke("start_api_server", { port: 0 });
+    const base = `http://127.0.0.1:${port}`;
+
+    const fingerprintOf = async (profile) => {
+      const launched = await request(`${base}/v1/profiles/${profile.id}/run`, {
+        method: "POST",
+        token: saved.api_token,
+        body: { url: `${fixtureUrl}/fingerprint`, headless: true },
+      });
+      assert.equal(
+        launched.response.status,
+        200,
+        JSON.stringify(launched.value),
+      );
+      const pid = (await app.invoke("list_browser_profiles")).find(
+        (item) => item.id === profile.id,
+      )?.process_id;
+      if (pid) pids.add(pid);
+      cdp = await CdpClient.connect(launched.value.remote_debugging_port, {
+        match: (target) => target.url.includes("/fingerprint"),
+      });
+      await cdp.waitFor("window.__fp !== undefined", {
+        description: "fingerprintjs on the harness page",
+      });
+      const reported = await cdp.evaluate("window.__fp");
+      cdp.close();
+      cdp = null;
+      const killed = await request(`${base}/v1/profiles/${profile.id}/kill`, {
+        method: "POST",
+        token: saved.api_token,
+      });
+      assert.equal(killed.response.status, 204);
+      if (pid) await waitForProcessExit(app, pid);
+      assert.equal(reported.error, undefined, reported.error);
+      return reported;
+    };
+
+    const firstRun = await fingerprintOf(first);
+    const relaunch = await fingerprintOf(first);
+    const other = await fingerprintOf(second);
+
+    assert.equal(
+      relaunch.visitorId,
+      firstRun.visitorId,
+      "a profile keeps its visitorId across launches",
+    );
+    assert.notEqual(
+      other.visitorId,
+      firstRun.visitorId,
+      "two profiles of one persona differ by their seed",
+    );
+    for (const reported of [firstRun, other]) {
+      assert.deepEqual(personaMismatches(persona, reported), []);
+    }
+
+    await app.invoke("stop_api_server");
+    for (const profile of [first, second]) {
+      await app.invoke("delete_profile", { profileId: profile.id });
+    }
+  } catch (error) {
+    await app.capture("failure");
+    throw error;
+  } finally {
+    cdp?.close();
+    for (const pid of pids) {
+      if (!processExists(pid)) continue;
+      const running = (
+        await app.invoke("list_browser_profiles").catch(() => [])
+      ).find((item) => item.process_id === pid);
+      if (running)
+        await app
+          .invoke("kill_browser_profile", { profile: running })
+          .catch(() => {});
     }
     await app.close();
   }
