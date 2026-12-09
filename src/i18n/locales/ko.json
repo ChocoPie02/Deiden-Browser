@@ -3049,7 +3049,9 @@
       "feedback": "피드백 보내기",
       "feedbackHint": "버그 신고 또는 아이디어 공유",
       "previews": "실시간 미리보기",
-      "previewsHint": "실행 중인 모든 프로필을 한눈에"
+      "previewsHint": "실행 중인 모든 프로필을 한눈에",
+      "scripts": "스크립트",
+      "scriptsHint": "이 기기의 자동화 흐름"
     },
     "network": "네트워크",
     "integrations": "통합",
@@ -3072,7 +3074,8 @@
     "cookieBot": "Cookie Bot",
     "trash": "휴지통",
     "agent": "에이전트",
-    "previews": "실시간 미리보기"
+    "previews": "실시간 미리보기",
+    "scripts": "스크립트"
   },
   "encryption": {
     "required": {
@@ -5471,6 +5474,49 @@
       "title": "루틴이 저장되었습니다",
       "body": "표에서 프로필을 선택하고 에이전트 메뉴에서 실행하거나, 에이전트 페이지에서 일정을 지정하세요.",
       "open": "루틴 열기"
+    }
+  },
+  "scripts": {
+    "title": "스크립트",
+    "description": "이 기기에 저장된 자동화 스크립트입니다. AI 에이전트가 MCP scripts 도구 모음으로 작성하거나, 녹화를 스크립트로 저장합니다.",
+    "listLabel": "스크립트",
+    "summary": "노드: {{count}} · {{date}}",
+    "valid": "유효",
+    "invalid": "오류: {{count}}",
+    "warnings": "경고: {{count}}",
+    "canvasLabel": "{{name}} 흐름",
+    "empty": {
+      "title": "아직 스크립트가 없습니다",
+      "description": "scripts 도구 모음으로 AI 에이전트를 연결하거나, 흐름을 녹화해 스크립트로 저장하세요."
+    },
+    "nodes": {
+      "start": "시작",
+      "navigate": "페이지 열기",
+      "click": "클릭",
+      "type": "입력",
+      "wait_for": "대기",
+      "sleep": "일시 정지",
+      "if_else": "조건 분기",
+      "loop": "반복",
+      "try_catch": "시도 / 처리",
+      "set_var": "변수 설정",
+      "extract": "페이지에서 읽기",
+      "press_key": "키 누르기",
+      "scroll": "스크롤",
+      "screenshot": "스크린샷",
+      "hold": "길게 누르기",
+      "totp_code": "2FA 코드",
+      "sub_flow": "스크립트 실행"
+    },
+    "handles": {
+      "next": "다음",
+      "error": "오류",
+      "true": "참",
+      "false": "거짓",
+      "loop_body": "각각",
+      "loop_done": "완료",
+      "try": "시도",
+      "catch": "처리"
     }
   }
 }

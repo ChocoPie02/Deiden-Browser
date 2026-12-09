@@ -547,3 +547,34 @@
     backdrop-filter: none;
   }
 }
+
+/* The script editor's canvas (@xyflow/react) in the theme's colors. */
+.script-canvas .react-flow {
+  --xy-background-color: var(--background);
+  --xy-background-pattern-color: color-mix(
+    in oklab,
+    var(--foreground) 12%,
+    transparent
+  );
+  --xy-edge-stroke: var(--muted-foreground);
+  --xy-edge-stroke-selected: var(--primary);
+  --xy-controls-button-background-color: var(--card);
+  --xy-controls-button-background-color-hover: color-mix(
+    in oklab,
+    var(--foreground) 6%,
+    var(--card)
+  );
+  --xy-controls-button-color: var(--foreground);
+  --xy-controls-button-color-hover: var(--foreground);
+  --xy-controls-button-border-color: var(--border);
+  --xy-attribution-background-color: transparent;
+}
+
+.script-canvas .script-edge-error path {
+  stroke: var(--destructive);
+  stroke-dasharray: 4 3;
+}
+
+.script-canvas .script-edge-invalid path {
+  stroke: var(--destructive);
+}

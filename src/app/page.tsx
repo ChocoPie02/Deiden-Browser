@@ -63,6 +63,7 @@ import { ProxyAssignmentDialog } from "@/components/proxy-assignment-dialog";
 import { ProxyDistributionDialog } from "@/components/proxy-distribution-dialog";
 import { ProxyManagementDialog } from "@/components/proxy-management-dialog";
 import { type AppPage, pageDirection, RailNav } from "@/components/rail-nav";
+import { ScriptsPage } from "@/components/script-builder/scripts-page";
 import { SettingsDialog } from "@/components/settings-dialog";
 import { ShortcutsPage } from "@/components/shortcuts-page";
 import { SyncAllDialog } from "@/components/sync-all-dialog";
@@ -218,6 +219,7 @@ const PAGE_TITLE_KEYS = {
   import: "pageTitle.import",
   shortcuts: "pageTitle.shortcuts",
   previews: "pageTitle.previews",
+  scripts: "pageTitle.scripts",
   trash: "pageTitle.trash",
 } as const satisfies Record<Exclude<AppPage, "profiles">, string>;
 
@@ -521,6 +523,7 @@ export default function Home() {
     string | null
   >(null);
   const [trashPageOpen, setTrashPageOpen] = useState(false);
+  const [scriptsPageOpen, setScriptsPageOpen] = useState(false);
   const [integrationsDialogOpen, setIntegrationsDialogOpen] = useState(false);
   const [importProfileDialogOpen, setImportProfileDialogOpen] = useState(false);
   const [proxyManagementDialogOpen, setProxyManagementDialogOpen] =
@@ -675,6 +678,7 @@ export default function Home() {
     setCookieBotDialogOpen(false);
     setAgentDialogOpen(false);
     setTrashPageOpen(false);
+    setScriptsPageOpen(false);
     setSettingsInitialSection(null);
 
     setCurrentPage(page);
@@ -717,6 +721,9 @@ export default function Home() {
         break;
       case "trash":
         setTrashPageOpen(true);
+        break;
+      case "scripts":
+        setScriptsPageOpen(true);
         break;
       case "shortcuts":
       case "previews":
@@ -3466,6 +3473,16 @@ export default function Home() {
                     }}
                   />
                 </Suspense>
+              )}
+
+              {scriptsPageOpen && (
+                <ScriptsPage
+                  isOpen={scriptsPageOpen}
+                  onClose={() => {
+                    closeSubPage(() => setScriptsPageOpen(false));
+                  }}
+                  subPage={currentPage === "scripts"}
+                />
               )}
 
               {trashPageOpen && (

@@ -1,0 +1,246 @@
+/**
+ * The stored shape of a local script (`src-tauri/src/script_builder/model.rs`)
+ * and how the editor draws it.
+ *
+ * Kept free of runtime imports so `script-graph.test.mjs` can load it
+ * directly.
+ */
+
+export type NodeType =
+  | "start"
+  | "navigate"
+  | "click"
+  | "type"
+  | "wait_for"
+  | "sleep"
+  | "if_else"
+  | "loop"
+  | "try_catch"
+  | "set_var"
+  | "extract"
+  | "press_key"
+  | "scroll"
+  | "screenshot"
+  | "hold"
+  | "totp_code"
+  | "sub_flow";
+
+export interface ScriptNodeKind {
+  type: NodeType;
+  [field: string]: unknown;
+}
+
+export interface ScriptNode {
+  id: string;
+  kind: ScriptNodeKind;
+  label?: string;
+  position: { x: number; y: number };
+  disabled?: boolean;
+  continue_on_error?: boolean;
+  timeout_ms?: number;
+}
+
+export interface ScriptEdge {
+  id: string;
+  source: string;
+  source_handle?: string;
+  target: string;
+}
+
+export interface ScriptInputParam {
+  key: string;
+  kind: string;
+  required?: boolean;
+  description?: string;
+}
+
+export interface ScriptGraph {
+  id: string;
+  schema_version: number;
+  name: string;
+  description?: string;
+  tags: string[];
+  inputs: ScriptInputParam[];
+  nodes: ScriptNode[];
+  edges: ScriptEdge[];
+  created_at: number;
+  updated_at: number;
+}
+
+export interface ScriptSummary {
+  id: string;
+  name: string;
+  description?: string;
+  tags: string[];
+  node_count: number;
+  inputs: string[];
+  updated_at: number;
+}
+
+export interface ScriptIssue {
+  code: string;
+  node_id?: string;
+  edge_id?: string;
+  message: string;
+}
+
+export interface ScriptReport {
+  valid: boolean;
+  errors: ScriptIssue[];
+  warnings: ScriptIssue[];
+}
+
+export const NEXT = "next";
+export const ERROR = "error";
+
+/** The handles a node of each type may leave by, in drawing order. */
+export function outputHandles(type: NodeType): string[] {
+  switch (type) {
+    case "if_else":
+      return ["true", "false", ERROR];
+    case "loop":
+      return ["loop_body", "loop_done", ERROR];
+    case "try_catch":
+      return ["try", "catch", NEXT];
+    case "start":
+      return [NEXT];
+    default:
+      return [NEXT, ERROR];
+  }
+}
+
+export function edgeHandle(edge: ScriptEdge): string {
+  return edge.source_handle ?? NEXT;
+}
+
+const COLUMN = 260;
+const ROW = 120;
+
+/**
+ * Where to draw each node. Stored positions win; a script whose nodes all sit
+ * at the origin (an AI wrote it and placed nothing) is laid out in columns by
+ * its distance from the start, rows in the order the edges reach them.
+ */
+export function layoutPositions(
+  graph: Pick<ScriptGraph, "nodes" | "edges">,
+): Map<string, { x: number; y: number }> {
+  const positions = new Map<string, { x: number; y: number }>();
+  const placed = graph.nodes.some(
+    (node) => node.position.x !== 0 || node.position.y !== 0,
+  );
+  if (placed) {
+    for (const node of graph.nodes) positions.set(node.id, node.position);
+    return positions;
+  }
+
+  const ids = new Set(graph.nodes.map((node) => node.id));
+  const next = new Map<string, string[]>();
+  for (const edge of graph.edges) {
+    if (!ids.has(edge.source) || !ids.has(edge.target)) continue;
+    const list = next.get(edge.source) ?? [];
+    list.push(edge.target);
+    next.set(edge.source, list);
+  }
+
+  const depth = new Map<string, number>();
+  const roots = graph.nodes.filter((node) => node.kind.type === "start");
+  const queue = (roots.length ? roots : graph.nodes.slice(0, 1)).map(
+    (node) => node.id,
+  );
+  for (const id of queue) depth.set(id, 0);
+  while (queue.length) {
+    const id = queue.shift() as string;
+    const d = depth.get(id) as number;
+    for (const target of next.get(id) ?? []) {
+      if (depth.has(target)) continue;
+      depth.set(target, d + 1);
+      queue.push(target);
+    }
+  }
+
+  let deepest = Math.max(-1, ...depth.values());
+  for (const node of graph.nodes) {
+    if (!depth.has(node.id)) depth.set(node.id, ++deepest);
+  }
+
+  const rows = new Map<number, number>();
+  for (const node of graph.nodes) {
+    const column = depth.get(node.id) as number;
+    const row = rows.get(column) ?? 0;
+    rows.set(column, row + 1);
+    positions.set(node.id, { x: column * COLUMN, y: row * ROW });
+  }
+  return positions;
+}
+
+/** The node ids and edge ids a report names, by severity. */
+export function issueTargets(report: ScriptReport | null): {
+  nodeErrors: Set<string>;
+  nodeWarnings: Set<string>;
+  edgeErrors: Set<string>;
+} {
+  const nodeErrors = new Set<string>();
+  const nodeWarnings = new Set<string>();
+  const edgeErrors = new Set<string>();
+  for (const issue of report?.errors ?? []) {
+    if (issue.node_id) nodeErrors.add(issue.node_id);
+    if (issue.edge_id) edgeErrors.add(issue.edge_id);
+  }
+  for (const issue of report?.warnings ?? []) {
+    if (issue.node_id) nodeWarnings.add(issue.node_id);
+  }
+  return { nodeErrors, nodeWarnings, edgeErrors };
+}
+
+/**
+ * A short, untranslated detail of what a node does (a URL, a selector, a
+ * duration) for its card; the node's type name is translated by the caller.
+ */
+export function nodeDetail(kind: ScriptNodeKind): string {
+  const target = kind.target as
+    | { selector?: string; locator?: Record<string, unknown> }
+    | undefined;
+  const targetText = () => {
+    if (!target) return "";
+    if (target.selector) return target.selector;
+    const locator = target.locator ?? {};
+    const role = typeof locator.role === "string" ? locator.role : "";
+    const name = ["name", "name_contains", "text", "text_contains"]
+      .map((key) => locator[key])
+      .find((value) => typeof value === "string") as string | undefined;
+    return [role, name ? `"${name}"` : ""].filter(Boolean).join(" ");
+  };
+  switch (kind.type) {
+    case "navigate":
+      return String(kind.url ?? "");
+    case "click":
+    case "hold":
+      return targetText();
+    case "type":
+      return `${targetText()} ← ${String(kind.text ?? "")}`.trim();
+    case "sleep":
+      return `${kind.min_ms}–${kind.max_ms} ms`;
+    case "set_var":
+      return `vars.${String(kind.name ?? "")}`;
+    case "extract":
+    case "totp_code":
+      return `vars.${String(kind.into ?? "")}`;
+    case "press_key": {
+      const modifiers = Array.isArray(kind.modifiers) ? kind.modifiers : [];
+      return [...modifiers, kind.key].join("+");
+    }
+    case "scroll":
+      return `${String(kind.direction ?? "down")} ×${String(kind.pages ?? 1)}`;
+    case "sub_flow":
+      return String(kind.script_id ?? "");
+    case "loop": {
+      const over = (kind.over ?? {}) as Record<string, unknown>;
+      if (over.mode === "count") return `×${String(over.times ?? "")}`;
+      if (over.mode === "for_each" && Array.isArray(over.items))
+        return `${over.items.length} ×`;
+      return "";
+    }
+    default:
+      return "";
+  }
+}

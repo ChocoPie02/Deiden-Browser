@@ -3069,7 +3069,9 @@
       "feedback": "Enviar comentarios",
       "feedbackHint": "Informa de un error o comparte una idea",
       "previews": "Vistas previas en vivo",
-      "previewsHint": "Todos los perfiles en ejecución de un vistazo"
+      "previewsHint": "Todos los perfiles en ejecución de un vistazo",
+      "scripts": "Scripts",
+      "scriptsHint": "Flujos de automatización en este dispositivo"
     },
     "network": "Red",
     "integrations": "Integraciones",
@@ -3092,7 +3094,8 @@
     "cookieBot": "Cookie Bot",
     "trash": "Papelera",
     "agent": "Agente",
-    "previews": "Vistas previas en vivo"
+    "previews": "Vistas previas en vivo",
+    "scripts": "Scripts"
   },
   "encryption": {
     "required": {
@@ -5527,6 +5530,49 @@
       "title": "Rutina guardada",
       "body": "Selecciona perfiles en la tabla y ejecútala desde el menú Agente, o prográmala en la página Agente.",
       "open": "Abrir rutina"
+    }
+  },
+  "scripts": {
+    "title": "Scripts",
+    "description": "Scripts de automatización guardados en este dispositivo. Un agente de IA los escribe con el conjunto de herramientas MCP «scripts», o guardas una grabación como script.",
+    "listLabel": "Scripts",
+    "summary": "Nodos: {{count}} · {{date}}",
+    "valid": "Válido",
+    "invalid": "Errores: {{count}}",
+    "warnings": "Avisos: {{count}}",
+    "canvasLabel": "Flujo de {{name}}",
+    "empty": {
+      "title": "Aún no hay scripts",
+      "description": "Conecta un agente de IA con el conjunto «scripts», o graba un flujo y guárdalo como script."
+    },
+    "nodes": {
+      "start": "Inicio",
+      "navigate": "Abrir página",
+      "click": "Clic",
+      "type": "Escribir",
+      "wait_for": "Esperar a",
+      "sleep": "Pausa",
+      "if_else": "Si / si no",
+      "loop": "Bucle",
+      "try_catch": "Intentar / capturar",
+      "set_var": "Definir variable",
+      "extract": "Leer de la página",
+      "press_key": "Pulsar tecla",
+      "scroll": "Desplazar",
+      "screenshot": "Captura",
+      "hold": "Mantener pulsado",
+      "totp_code": "Código 2FA",
+      "sub_flow": "Ejecutar script"
+    },
+    "handles": {
+      "next": "siguiente",
+      "error": "error",
+      "true": "sí",
+      "false": "no",
+      "loop_body": "cada",
+      "loop_done": "fin",
+      "try": "intentar",
+      "catch": "capturar"
     }
   }
 }

@@ -3049,7 +3049,9 @@
       "feedback": "Geri bildirim gönder",
       "feedbackHint": "Hata bildirin veya fikir paylaşın",
       "previews": "Canlı önizlemeler",
-      "previewsHint": "Çalışan tüm profiller tek bakışta"
+      "previewsHint": "Çalışan tüm profiller tek bakışta",
+      "scripts": "Betikler",
+      "scriptsHint": "Bu cihazdaki otomasyon akışları"
     },
     "network": "Ağ",
     "integrations": "Entegrasyonlar",
@@ -3072,7 +3074,8 @@
     "cookieBot": "Cookie Bot",
     "trash": "Çöp Kutusu",
     "agent": "Ajan",
-    "previews": "Canlı önizlemeler"
+    "previews": "Canlı önizlemeler",
+    "scripts": "Betikler"
   },
   "encryption": {
     "required": {
@@ -5471,6 +5474,49 @@
       "title": "Rutin kaydedildi",
       "body": "Tabloda profilleri seçip Ajan menüsünden çalıştırın ya da Ajan sayfasında bir zamanlama verin.",
       "open": "Rutini aç"
+    }
+  },
+  "scripts": {
+    "title": "Betikler",
+    "description": "Bu cihazda kayıtlı otomasyon betikleri. Bir yapay zekâ ajanı bunları MCP “scripts” araç setiyle yazar ya da bir kaydı betik olarak kaydedersiniz.",
+    "listLabel": "Betikler",
+    "summary": "Düğüm: {{count}} · {{date}}",
+    "valid": "Geçerli",
+    "invalid": "Hata: {{count}}",
+    "warnings": "Uyarı: {{count}}",
+    "canvasLabel": "{{name}} akışı",
+    "empty": {
+      "title": "Henüz betik yok",
+      "description": "“scripts” araç setiyle bir yapay zekâ ajanı bağlayın ya da bir akışı kaydedip betik olarak saklayın."
+    },
+    "nodes": {
+      "start": "Başlangıç",
+      "navigate": "Sayfa aç",
+      "click": "Tıkla",
+      "type": "Yaz",
+      "wait_for": "Bekle",
+      "sleep": "Duraklat",
+      "if_else": "Eğer / değilse",
+      "loop": "Döngü",
+      "try_catch": "Dene / yakala",
+      "set_var": "Değişken ata",
+      "extract": "Sayfadan oku",
+      "press_key": "Tuşa bas",
+      "scroll": "Kaydır",
+      "screenshot": "Ekran görüntüsü",
+      "hold": "Basılı tut",
+      "totp_code": "2FA kodu",
+      "sub_flow": "Betik çalıştır"
+    },
+    "handles": {
+      "next": "sonraki",
+      "error": "hata",
+      "true": "doğru",
+      "false": "yanlış",
+      "loop_body": "her",
+      "loop_done": "bitti",
+      "try": "dene",
+      "catch": "yakala"
     }
   }
 }

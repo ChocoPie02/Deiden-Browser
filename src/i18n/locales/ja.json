@@ -3049,7 +3049,9 @@
       "feedback": "フィードバックを送信",
       "feedbackHint": "不具合の報告やアイデアの共有",
       "previews": "ライブプレビュー",
-      "previewsHint": "実行中のすべてのプロファイルを一覧"
+      "previewsHint": "実行中のすべてのプロファイルを一覧",
+      "scripts": "スクリプト",
+      "scriptsHint": "このデバイスの自動化フロー"
     },
     "network": "ネットワーク",
     "integrations": "連携",
@@ -3072,7 +3074,8 @@
     "cookieBot": "Cookie Bot",
     "trash": "ゴミ箱",
     "agent": "エージェント",
-    "previews": "ライブプレビュー"
+    "previews": "ライブプレビュー",
+    "scripts": "スクリプト"
   },
   "encryption": {
     "required": {
@@ -5471,6 +5474,49 @@
       "title": "ルーティンを保存しました",
       "body": "表でプロファイルを選び、エージェントメニューから実行するか、エージェントページでスケジュールを設定します。",
       "open": "ルーティンを開く"
+    }
+  },
+  "scripts": {
+    "title": "スクリプト",
+    "description": "このデバイスに保存された自動化スクリプトです。AI エージェントが MCP の scripts ツールセットで作成するか、録画をスクリプトとして保存します。",
+    "listLabel": "スクリプト",
+    "summary": "ノード: {{count}} · {{date}}",
+    "valid": "有効",
+    "invalid": "エラー: {{count}}",
+    "warnings": "警告: {{count}}",
+    "canvasLabel": "{{name}} のフロー",
+    "empty": {
+      "title": "スクリプトはまだありません",
+      "description": "scripts ツールセットで AI エージェントを接続するか、操作を録画してスクリプトとして保存してください。"
+    },
+    "nodes": {
+      "start": "開始",
+      "navigate": "ページを開く",
+      "click": "クリック",
+      "type": "入力",
+      "wait_for": "待機条件",
+      "sleep": "一時停止",
+      "if_else": "条件分岐",
+      "loop": "ループ",
+      "try_catch": "試行 / 捕捉",
+      "set_var": "変数を設定",
+      "extract": "ページから読む",
+      "press_key": "キーを押す",
+      "scroll": "スクロール",
+      "screenshot": "スクリーンショット",
+      "hold": "長押し",
+      "totp_code": "2FA コード",
+      "sub_flow": "スクリプトを実行"
+    },
+    "handles": {
+      "next": "次",
+      "error": "エラー",
+      "true": "真",
+      "false": "偽",
+      "loop_body": "各回",
+      "loop_done": "完了",
+      "try": "試行",
+      "catch": "捕捉"
     }
   }
 }
