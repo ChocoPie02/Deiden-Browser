@@ -3049,7 +3049,12 @@
     "agentHookBusy": "Слишком много вызовов вебхука ждут эту рутину.",
     "agentRoutineDisabled": "Рутина выключена.",
     "agentActionCap": "Достигнут дневной лимит действий.",
-    "furyCoreChecksumMismatch": "Загруженное ядро Fury ({{asset}}) не совпадает с закреплённой контрольной суммой, поэтому оно не установлено."
+    "furyCoreChecksumMismatch": "Загруженное ядро Fury ({{asset}}) не совпадает с закреплённой контрольной суммой, поэтому оно не установлено.",
+    "furyCoreNotInstalled": "Ядро Fury ещё не установлено.",
+    "furyPersonaMissing": "У этого профиля нет персоны Fury.",
+    "furyPersonaInvalid": "Персона Fury этого профиля противоречива: {{problems}}",
+    "furyCoreConfigInvalid": "Fury не удалось создать корректную конфигурацию отпечатка: {{problems}}",
+    "furyLaunchFailed": "Не удалось запустить Fury: {{detail}}"
   },
   "rail": {
     "profiles": "Профили",

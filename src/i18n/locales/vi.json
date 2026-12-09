@@ -3009,7 +3009,12 @@
     "agentHookBusy": "Có quá nhiều lệnh gọi webhook đang chờ quy trình này.",
     "agentRoutineDisabled": "Quy trình đang tắt.",
     "agentActionCap": "Đã đạt giới hạn thao tác hằng ngày.",
-    "furyCoreChecksumMismatch": "Lõi Fury đã tải ({{asset}}) không khớp với mã kiểm tra đã ghim nên không được cài đặt."
+    "furyCoreChecksumMismatch": "Lõi Fury đã tải ({{asset}}) không khớp với mã kiểm tra đã ghim nên không được cài đặt.",
+    "furyCoreNotInstalled": "Lõi Fury chưa được cài đặt.",
+    "furyPersonaMissing": "Hồ sơ này không có persona Fury.",
+    "furyPersonaInvalid": "Persona Fury của hồ sơ này không nhất quán: {{problems}}",
+    "furyCoreConfigInvalid": "Fury không thể tạo cấu hình vân tay hợp lệ: {{problems}}",
+    "furyLaunchFailed": "Không thể khởi động Fury: {{detail}}"
   },
   "rail": {
     "profiles": "Profile",

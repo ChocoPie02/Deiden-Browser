@@ -3029,7 +3029,12 @@
     "agentHookBusy": "Demasiadas llamadas de webhook esperan a esta rutina.",
     "agentRoutineDisabled": "La rutina está desactivada.",
     "agentActionCap": "Se alcanzó el límite diario de acciones.",
-    "furyCoreChecksumMismatch": "El núcleo de Fury descargado ({{asset}}) no coincide con la suma de verificación fijada, así que no se instaló."
+    "furyCoreChecksumMismatch": "El núcleo de Fury descargado ({{asset}}) no coincide con la suma de verificación fijada, así que no se instaló.",
+    "furyCoreNotInstalled": "El núcleo de Fury aún no está instalado.",
+    "furyPersonaMissing": "Este perfil no tiene una persona de Fury.",
+    "furyPersonaInvalid": "La persona de Fury de este perfil es incoherente: {{problems}}",
+    "furyCoreConfigInvalid": "Fury no pudo crear una configuración de huella válida: {{problems}}",
+    "furyLaunchFailed": "Fury no pudo iniciarse: {{detail}}"
   },
   "rail": {
     "profiles": "Perfiles",

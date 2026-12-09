@@ -3009,7 +3009,12 @@
     "agentHookBusy": "このルーティンを待つ Webhook 呼び出しが多すぎます。",
     "agentRoutineDisabled": "ルーティンはオフです。",
     "agentActionCap": "1日のアクション上限に達しました。",
-    "furyCoreChecksumMismatch": "ダウンロードした Fury コア ({{asset}}) が固定されたチェックサムと一致しないため、インストールしませんでした。"
+    "furyCoreChecksumMismatch": "ダウンロードした Fury コア ({{asset}}) が固定されたチェックサムと一致しないため、インストールしませんでした。",
+    "furyCoreNotInstalled": "Fury コアはまだインストールされていません。",
+    "furyPersonaMissing": "このプロファイルには Fury ペルソナがありません。",
+    "furyPersonaInvalid": "このプロファイルの Fury ペルソナに矛盾があります: {{problems}}",
+    "furyCoreConfigInvalid": "Fury が有効なフィンガープリント設定を作成できませんでした: {{problems}}",
+    "furyLaunchFailed": "Fury を起動できませんでした: {{detail}}"
   },
   "rail": {
     "profiles": "プロファイル",

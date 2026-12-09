@@ -3009,7 +3009,12 @@
     "agentHookBusy": "Bu rutini bekleyen çok fazla webhook çağrısı var.",
     "agentRoutineDisabled": "Rutin kapalı.",
     "agentActionCap": "Günlük eylem sınırına ulaşıldı.",
-    "furyCoreChecksumMismatch": "İndirilen Fury çekirdeği ({{asset}}) sabitlenen sağlama toplamıyla eşleşmiyor, bu yüzden kurulmadı."
+    "furyCoreChecksumMismatch": "İndirilen Fury çekirdeği ({{asset}}) sabitlenen sağlama toplamıyla eşleşmiyor, bu yüzden kurulmadı.",
+    "furyCoreNotInstalled": "Fury çekirdeği henüz yüklenmedi.",
+    "furyPersonaMissing": "Bu profilin bir Fury personası yok.",
+    "furyPersonaInvalid": "Bu profilin Fury personası tutarsız: {{problems}}",
+    "furyCoreConfigInvalid": "Fury geçerli bir parmak izi yapılandırması oluşturamadı: {{problems}}",
+    "furyLaunchFailed": "Fury başlatılamadı: {{detail}}"
   },
   "rail": {
     "profiles": "Profiller",

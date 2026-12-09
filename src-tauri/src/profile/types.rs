@@ -151,6 +151,10 @@ impl BrowserProfile {
   /// Whether this profile's directory runs on every supported OS, whichever OS
   /// wrote it. True for Wayfern; other browsers stay on the OS that created
   /// their profile.
+  pub fn drives_over_cdp(&self) -> bool {
+    matches!(self.browser.as_str(), "wayfern" | "fury")
+  }
+
   pub fn runs_on_any_os(&self) -> bool {
     self.browser == "wayfern"
   }

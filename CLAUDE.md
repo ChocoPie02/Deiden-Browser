@@ -94,7 +94,7 @@ donutbrowser/
 │   │   ├── xray_worker_storage.rs   # Private Xray worker state and runtime files
 │   │   ├── wayfern_manager.rs       # Wayfern (Chromium) browser management
 │   │   ├── chromium_common.rs       # Engine-neutral Chromium launch parts: launch-arg whitelist, launch kinds, debug port, process stops
-│   │   ├── fury/                    # Fury core (replaces Wayfern/Camoufox): pinned release + checksum, persona model, per-profile seed
+│   │   ├── fury/                    # Fury core (replaces Wayfern/Camoufox): pinned release + checksum, persona model, per-profile seed, core config + launch (launch.rs), runner hook (manager.rs: tracked in the Wayfern registry until 6.8)
 │   │   ├── downloader.rs           # Browser binary downloader
 │   │   ├── extraction.rs           # Archive extraction (zip, tar, dmg, msi)
 │   │   ├── portable_update.rs      # Portable Windows ZIP self-update: staged in .update/, files swapped at restart

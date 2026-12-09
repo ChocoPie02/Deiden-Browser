@@ -3009,7 +3009,12 @@
     "agentHookBusy": "等待此例程的 Webhook 调用过多。",
     "agentRoutineDisabled": "例程已关闭。",
     "agentActionCap": "已达到每日操作上限。",
-    "furyCoreChecksumMismatch": "下载的 Fury 内核（{{asset}}）与固定的校验和不一致，因此未安装。"
+    "furyCoreChecksumMismatch": "下载的 Fury 内核（{{asset}}）与固定的校验和不一致，因此未安装。",
+    "furyCoreNotInstalled": "Fury 内核尚未安装。",
+    "furyPersonaMissing": "此配置文件没有 Fury 人设。",
+    "furyPersonaInvalid": "此配置文件的 Fury 人设不一致：{{problems}}",
+    "furyCoreConfigInvalid": "Fury 无法生成有效的指纹配置：{{problems}}",
+    "furyLaunchFailed": "Fury 无法启动：{{detail}}"
   },
   "rail": {
     "profiles": "配置文件",

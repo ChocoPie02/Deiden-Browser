@@ -8,14 +8,14 @@
 //! `fingerprint_consistency`.
 
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, Stdio};
+use std::process::{Command, Stdio};
 
 use fury_platform::Carrier;
 use fury_shared::persona::{Persona, ProfileContext};
 use serde_json::Value;
 
 use super::persona::FuryConfig;
-use super::release::{FURY_CHROMIUM_VERSION, FURY_VERSION};
+use super::release::FURY_CHROMIUM_VERSION;
 
 /// What the profile's exit told us. Every field may be missing: a proxy that
 /// does not answer the probe still launches, with the fallbacks Fury uses.
@@ -111,9 +111,9 @@ fn add_webrtc_exit(config: &mut Value, exit_ip: Option<&str>) {
 #[derive(Debug, Clone)]
 pub struct LaunchSpec {
   pub user_data_dir: PathBuf,
-  /// The local deiden-proxy worker. `None` only for a profile with no proxy,
-  /// which then goes out directly, as a Wayfern profile does.
-  pub proxy_port: Option<u16>,
+  /// The local deiden-proxy worker, as a proxy URL (`socks5://127.0.0.1:N`).
+  /// `None` only when no worker runs, and the browser then goes out directly.
+  pub proxy: Option<String>,
   pub ui_locale: String,
   pub extensions: Vec<PathBuf>,
   pub headless: bool,
@@ -135,8 +135,8 @@ const DISABLED_FEATURES: &[&str] = &["DeviceBoundSessions"];
 /// carrier at spawn). Fury explains each switch in `agent/src/launcher.rs`.
 pub fn build_args(spec: &LaunchSpec, config: &Value) -> Vec<String> {
   let mut args = vec![format!("--user-data-dir={}", spec.user_data_dir.display())];
-  if let Some(port) = spec.proxy_port {
-    args.push(format!("--proxy-server=http://127.0.0.1:{port}"));
+  if let Some(proxy) = &spec.proxy {
+    args.push(format!("--proxy-server={proxy}"));
     args.push("--proxy-bypass-list=<-loopback>".to_string());
   }
   args.extend(
@@ -208,18 +208,24 @@ fn headless_screen_info(config: &Value) -> Option<String> {
   ))
 }
 
-/// Starts the core with its config on an inherited file (fd 3 on Unix, a
-/// handle on Windows), never on the command line or on disk.
-pub fn spawn(core_binary: &Path, args: &[String], config: &Value) -> Result<Child, String> {
-  let failed = |e: std::io::Error| {
-    serde_json::json!({
-      "code": "FURY_LAUNCH_FAILED",
-      "params": { "detail": e.to_string() }
-    })
-    .to_string()
-  };
-  let json = serde_json::to_vec(config).map_err(|e| failed(std::io::Error::other(e)))?;
-  let carrier = Carrier::new(&json, 3).map_err(failed)?;
+fn launch_failed(e: impl std::fmt::Display) -> String {
+  serde_json::json!({
+    "code": "FURY_LAUNCH_FAILED",
+    "params": { "detail": e.to_string() }
+  })
+  .to_string()
+}
+
+/// The core's command with its config on an inherited file (fd 3 on Unix, a
+/// handle on Windows), never on the command line or on disk. The carrier must
+/// stay alive until the command is spawned.
+pub fn command(
+  core_binary: &Path,
+  args: &[String],
+  config: &Value,
+) -> Result<(Command, Carrier), String> {
+  let json = serde_json::to_vec(config).map_err(launch_failed)?;
+  let carrier = Carrier::new(&json, 3).map_err(launch_failed)?;
   let mut cmd = Command::new(core_binary);
   cmd
     .args(args)
@@ -229,12 +235,20 @@ pub fn spawn(core_binary: &Path, args: &[String], config: &Value) -> Result<Chil
     .stderr(Stdio::null());
   carrier.attach(&mut cmd);
   keep_config_fd_open(&mut cmd);
-  let child = cmd.spawn().map_err(failed)?;
+  Ok((cmd, carrier))
+}
+
+/// Spawns the core now. The launcher spawns through tokio instead, from
+/// [`command`], so it can watch the child while the CDP port comes up.
+#[cfg(all(test, unix))]
+fn spawn(
+  core_binary: &Path,
+  args: &[String],
+  config: &Value,
+) -> Result<std::process::Child, String> {
+  let (mut cmd, carrier) = command(core_binary, args, config)?;
+  let child = cmd.spawn().map_err(launch_failed)?;
   drop(carrier);
-  log::info!(
-    "Fury core spawned pid={} fury={FURY_VERSION} chromium={FURY_CHROMIUM_VERSION}",
-    child.id()
-  );
   Ok(child)
 }
 
@@ -268,7 +282,7 @@ mod tests {
   fn spec() -> LaunchSpec {
     LaunchSpec {
       user_data_dir: PathBuf::from("/tmp/profile"),
-      proxy_port: Some(18080),
+      proxy: Some("socks5://127.0.0.1:18080".into()),
       ui_locale: "de".into(),
       extensions: vec![],
       headless: false,
@@ -375,7 +389,7 @@ mod tests {
   fn args_route_through_the_worker_and_open_cdp() {
     let args = build_args(&spec(), &Value::Null);
     assert_eq!(args[0], "--user-data-dir=/tmp/profile");
-    assert!(args.contains(&"--proxy-server=http://127.0.0.1:18080".to_string()));
+    assert!(args.contains(&"--proxy-server=socks5://127.0.0.1:18080".to_string()));
     assert!(args.contains(&"--proxy-bypass-list=<-loopback>".to_string()));
     assert!(args.contains(&"--lang=de".to_string()));
     assert!(args.contains(&"--remote-debugging-port=9333".to_string()));
@@ -391,7 +405,7 @@ mod tests {
 
     let direct = build_args(
       &LaunchSpec {
-        proxy_port: None,
+        proxy: None,
         debug_port: None,
         ..spec()
       },

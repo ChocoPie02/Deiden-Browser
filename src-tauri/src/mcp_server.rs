@@ -8282,7 +8282,7 @@ impl McpServer {
       })?;
 
     // Check if it's a Wayfern profile
-    if profile.browser != "wayfern" {
+    if !profile.drives_over_cdp() {
       return Err(McpError {
         code: -32000,
         message: "MCP only supports Wayfern profiles".to_string(),
@@ -8344,7 +8344,7 @@ impl McpServer {
       })?;
 
     // Check if it's a Wayfern profile
-    if profile.browser != "wayfern" {
+    if !profile.drives_over_cdp() {
       return Err(McpError {
         code: -32000,
         message: "MCP only supports Wayfern profiles".to_string(),
@@ -8469,7 +8469,7 @@ impl McpServer {
       })?;
 
     // Check if it's a Wayfern profile
-    if profile.browser != "wayfern" {
+    if !profile.drives_over_cdp() {
       return Err(McpError {
         code: -32000,
         message: "MCP only supports Wayfern profiles".to_string(),
@@ -8583,7 +8583,7 @@ impl McpServer {
         lines.push(format!("{profile_id}: not found"));
         continue;
       };
-      if profile.browser != "wayfern" {
+      if !profile.drives_over_cdp() {
         lines.push(format!(
           "{profile_id}: unsupported browser (MCP supports Wayfern)"
         ));
@@ -9268,7 +9268,7 @@ impl McpServer {
       })?;
 
     // Check if it's a Wayfern profile
-    if profile.browser != "wayfern" {
+    if !profile.drives_over_cdp() {
       return Err(McpError {
         code: -32000,
         message: "MCP only supports Wayfern profiles".to_string(),
@@ -11457,7 +11457,7 @@ impl McpServer {
         data: None,
       })?;
 
-    if profile.browser != "wayfern" {
+    if !profile.drives_over_cdp() {
       return Err(McpError {
         code: -32000,
         message: "MCP only supports Wayfern profiles".to_string(),

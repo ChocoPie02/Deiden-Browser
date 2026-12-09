@@ -82,6 +82,11 @@ export type BackendErrorCode =
   | "SYNC_SERVER_ADDRESS_MISMATCH"
   | "REMOTE_NEEDS_DEIDEN_SYNC"
   | "FURY_CORE_CHECKSUM_MISMATCH"
+  | "FURY_CORE_NOT_INSTALLED"
+  | "FURY_PERSONA_MISSING"
+  | "FURY_PERSONA_INVALID"
+  | "FURY_CORE_CONFIG_INVALID"
+  | "FURY_LAUNCH_FAILED"
   | "PROXY_NOT_FOUND"
   | "GROUP_NOT_FOUND"
   | "GROUP_ALREADY_EXISTS"
@@ -708,6 +713,22 @@ export function translateBackendError(t: TFunction, err: unknown): string {
     case "FURY_CORE_CHECKSUM_MISMATCH":
       return t("backendErrors.furyCoreChecksumMismatch", {
         asset: parsed.params?.asset ?? "",
+      });
+    case "FURY_CORE_NOT_INSTALLED":
+      return t("backendErrors.furyCoreNotInstalled");
+    case "FURY_PERSONA_MISSING":
+      return t("backendErrors.furyPersonaMissing");
+    case "FURY_PERSONA_INVALID":
+      return t("backendErrors.furyPersonaInvalid", {
+        problems: parsed.params?.problems ?? "",
+      });
+    case "FURY_CORE_CONFIG_INVALID":
+      return t("backendErrors.furyCoreConfigInvalid", {
+        problems: parsed.params?.problems ?? "",
+      });
+    case "FURY_LAUNCH_FAILED":
+      return t("backendErrors.furyLaunchFailed", {
+        detail: parsed.params?.detail ?? "",
       });
     case "PROXY_NOT_FOUND":
       return t("backendErrors.proxyNotFound");

@@ -1175,7 +1175,7 @@ pub struct WayfernManager {
 }
 
 #[derive(Debug, Deserialize)]
-struct CdpTarget {
+pub(crate) struct CdpTarget {
   #[serde(rename = "type")]
   target_type: String,
   #[serde(rename = "webSocketDebuggerUrl")]
@@ -1711,7 +1711,7 @@ impl WayfernManager {
 
   /// Wait until the browser answers CDP with a page. `result_file` is where
   /// it reports why it quit, for the profile `profile_id`.
-  async fn wait_for_cdp_ready_while_running(
+  pub(crate) async fn wait_for_cdp_ready_while_running(
     &self,
     port: u16,
     child: &mut tokio::process::Child,
@@ -3392,6 +3392,36 @@ impl WayfernManager {
       cdp_port: Some(port),
       stored_profile,
     })
+  }
+
+  /// Tracks a Chromium browser another engine started (Fury, until 6.8
+  /// moves this registry out of the Wayfern manager), so status, stop and the
+  /// CDP tools find it like any Wayfern browser.
+  pub(crate) async fn register_instance(
+    &self,
+    process_id: Option<u32>,
+    profile_path: &str,
+    url: Option<&str>,
+    cdp_port: u16,
+  ) -> WayfernLaunchResult {
+    let id = uuid::Uuid::new_v4().to_string();
+    self.inner.lock().await.instances.insert(
+      id.clone(),
+      WayfernInstance {
+        process_id,
+        profile_path: Some(profile_path.to_string()),
+        url: url.map(str::to_string),
+        cdp_port: Some(cdp_port),
+      },
+    );
+    WayfernLaunchResult {
+      id,
+      processId: process_id,
+      profilePath: Some(profile_path.to_string()),
+      url: url.map(str::to_string),
+      cdp_port: Some(cdp_port),
+      stored_profile: None,
+    }
   }
 
   pub async fn stop_wayfern(
