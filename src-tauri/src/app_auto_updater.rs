@@ -114,12 +114,10 @@ fn null_as_empty<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<St
   Ok(Option::<String>::deserialize(deserializer)?.unwrap_or_default())
 }
 
-/// GitHub's API for this repository.
-const GITHUB_REPO_API: &str = "https://api.github.com/repos/donutbrowser/donutbrowser";
-/// Donut's copy of the newest stable and nightly releases, which the cloud
-/// reads from GitHub with a token. It still answers when GitHub refuses an
-/// address that many installs share (60 unauthenticated requests an hour).
-const DONUT_RELEASES_URL: &str = "https://api.deiden.example/api/app-releases";
+/// GitHub's API for this fork. Never upstream's: its releases are Donut
+/// builds, and a portable update from there replaces Deiden with Donut.
+const GITHUB_REPO: &str = "ChocoPie02/Deiden-Browser";
+const GITHUB_REPO_API: &str = "https://api.github.com/repos/ChocoPie02/Deiden-Browser";
 /// One release list is small; a source slower than this is skipped.
 const SOURCE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(30);
 /// How long after a check the next one runs.
@@ -338,7 +336,7 @@ impl AppAutoUpdater {
     }
 
     let release_page_url = format!(
-      "https://github.com/donutbrowser/donutbrowser/releases/tag/{}",
+      "https://github.com/{GITHUB_REPO}/releases/tag/{}",
       latest_release.tag_name
     );
 
@@ -430,42 +428,22 @@ impl AppAutoUpdater {
     }
   }
 
-  /// The releases of this build's channel from every source that answers,
-  /// newest first: GitHub and Donut's copy, asked at the same time. Fails
-  /// only when neither answers.
+  /// The releases of this build's channel, newest first, from this fork's
+  /// GitHub releases.
   async fn fetch_app_releases(
     &self,
     nightly: bool,
   ) -> Result<Vec<AppRelease>, Box<dyn std::error::Error + Send + Sync>> {
-    let (github, donut) = tokio::join!(
-      self.fetch_github_releases(nightly),
-      self.fetch_donut_releases()
-    );
-    let mut lists = Vec::new();
-    let mut failures = Vec::new();
-    for (source, fetched) in [("github", github), ("deiden.example", donut)] {
-      match fetched {
-        Ok(releases) => lists.push((source, releases)),
-        Err(e) => failures.push((source, e.to_string())),
+    match self.fetch_github_releases(nightly).await {
+      Ok(releases) => {
+        APP_UPDATE_SOURCE_STREAK.succeeded("github");
+        Ok(merge_releases([releases]))
+      }
+      Err(e) => {
+        APP_UPDATE_SOURCE_STREAK.failed("github", e.to_string());
+        Err(e)
       }
     }
-    if lists.is_empty() {
-      let all = failures
-        .iter()
-        .map(|(source, e)| format!("{source}: {e}"))
-        .collect::<Vec<_>>()
-        .join("; ");
-      return Err(all.into());
-    }
-    for (source, _) in &lists {
-      APP_UPDATE_SOURCE_STREAK.succeeded(source);
-    }
-    for (source, e) in &failures {
-      APP_UPDATE_SOURCE_STREAK.failed(source, e);
-    }
-    Ok(merge_releases(
-      lists.into_iter().map(|(_, releases)| releases),
-    ))
   }
 
   /// The latest stable release alone (a few kilobytes), or the newest ten
@@ -495,25 +473,6 @@ impl AppAutoUpdater {
     } else {
       Ok(vec![response.json().await?])
     }
-  }
-
-  async fn fetch_donut_releases(
-    &self,
-  ) -> Result<Vec<AppRelease>, Box<dyn std::error::Error + Send + Sync>> {
-    let response = self
-      .client
-      .get(DONUT_RELEASES_URL)
-      .header(
-        "User-Agent",
-        format!("DeidenBrowser/{}", Self::get_current_version()),
-      )
-      .timeout(SOURCE_TIMEOUT)
-      .send()
-      .await?;
-    if !response.status().is_success() {
-      return Err(format!("Donut releases request failed: {}", response.status()).into());
-    }
-    Ok(response.json().await?)
   }
 
   /// Determine if an update should be performed

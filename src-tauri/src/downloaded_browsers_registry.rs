@@ -1660,8 +1660,14 @@ pub async fn ensure_active_browsers_downloaded(
           break;
         }
         Some(Err(e)) => {
+          // Another download of the same version (one the person started) is
+          // running: it finishes the job, and retrying only collides with it.
+          if e.contains("is already being downloaded") {
+            succeeded = true;
+            break;
+          }
           // A proxy setting stays wrong until the user changes it.
-          if crate::system_proxy::is_unreachable_error(&e.to_string()) {
+          if crate::system_proxy::is_unreachable_error(&e) {
             break;
           }
         }

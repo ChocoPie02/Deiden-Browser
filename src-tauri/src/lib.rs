@@ -2715,7 +2715,7 @@ pub fn run_with_builder(
         .map(|rest| format!("~/{}", rest.display()))
         .unwrap_or_else(|| data_dir.display().to_string());
       log::info!(
-        "Donut started version={} os=\"{}\" arch={} pid={} tz={} portable={} data_dir={}",
+        "Deiden started version={} os=\"{}\" arch={} pid={} tz={} portable={} data_dir={}",
         env!("BUILD_VERSION"),
         sysinfo::System::long_os_version().unwrap_or_else(|_| std::env::consts::OS.to_string()),
         std::env::consts::ARCH,
@@ -4038,7 +4038,7 @@ pub fn run_with_builder(
         tauri::async_runtime::block_on(discard_stale_ephemeral_dirs());
         ephemeral_dirs::detach_unused_ram_disk();
         wayfern_manager::release_screen_helper_at_exit();
-        log::info!("Donut exiting {}", process_report::summary());
+        log::info!("Deiden exiting {}", process_report::summary());
         tauri::async_runtime::block_on(
           team_lock::PROFILE_LOCK.release_all_held_within(team_lock::SHUTDOWN_RELEASE_TIMEOUT),
         );

@@ -3260,12 +3260,7 @@ pub async fn create_browser_profile_new(
   )
   .await?;
   let profile = match fury_config {
-    Some(config) => ProfileManager::instance()
-      .update_stored(&profile.id, |stored| {
-        stored.fury_config = Some(config);
-        true
-      })
-      .map_err(|e| crate::wrap_backend_error(e, "Failed to save the persona"))?,
+    Some(config) => attach_fury_config(&profile, config)?,
     None => profile,
   };
   match start_urls.filter(|urls| !urls.is_empty()) {
@@ -3276,9 +3271,38 @@ pub async fn create_browser_profile_new(
   }
 }
 
+/// The pinned Fury core for a profile created outside the app's dialog (REST,
+/// MCP), downloaded and checked first when it is not on disk yet.
+pub(crate) async fn ready_fury_core(app_handle: &tauri::AppHandle) -> Result<String, String> {
+  let version = crate::fury::release::FURY_VERSION.to_string();
+  let registry = crate::downloaded_browsers_registry::DownloadedBrowsersRegistry::instance();
+  if !registry.is_browser_downloaded("fury", &version) {
+    crate::downloader::Downloader::instance()
+      .download_browser_full(app_handle, "fury".to_string(), version.clone())
+      .await
+      .map_err(|e| e.to_string())?;
+  }
+  Ok(version)
+}
+
+/// Give a just-created profile its Fury persona and seed.
+pub(crate) fn attach_fury_config(
+  profile: &BrowserProfile,
+  config: crate::fury::persona::FuryConfig,
+) -> Result<BrowserProfile, String> {
+  ProfileManager::instance()
+    .update_stored(&profile.id, |stored| {
+      stored.fury_config = Some(config);
+      true
+    })
+    .map_err(|e| crate::wrap_backend_error(e, "Failed to save the persona"))
+}
+
 /// The persona a new Fury profile presents, with a seed of its own: the one
 /// named, or the first built-in one.
-fn fury_config_for(persona_id: Option<&str>) -> Result<crate::fury::persona::FuryConfig, String> {
+pub(crate) fn fury_config_for(
+  persona_id: Option<&str>,
+) -> Result<crate::fury::persona::FuryConfig, String> {
   use crate::fury::persona;
   let chosen = match persona_id {
     Some(id) => persona::builtin_persona(id),

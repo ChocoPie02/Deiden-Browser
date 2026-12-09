@@ -1887,6 +1887,12 @@ pub async fn launch_browser_profile_impl(
   emit_launch_stage(&profile, "queued", None);
   let mut result = if cancel.is_set() {
     Err(crate::backend_error("LAUNCH_CANCELLED"))
+  } else if profile.browser == "wayfern"
+    && !crate::wayfern_terms::WayfernTermsManager::instance().is_terms_accepted()
+  {
+    // Wayfern's terms gate Wayfern alone: a Fury profile, and the API and
+    // MCP that drive it, need nothing of them.
+    Err(crate::backend_error("WAYFERN_TERMS_REQUIRED"))
   } else {
     launch_browser_profile_tracked(
       app_handle.clone(),
