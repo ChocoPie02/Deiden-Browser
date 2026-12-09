@@ -5,8 +5,8 @@
 //! that still runs (an unreachable node, an input nobody uses).
 
 use super::model::{
-  handle, CompareOp, Condition, ConditionTest, LoopOver, NodeKind, ScriptGraph, TargetSpec,
-  MAX_LOOP_ITERATIONS,
+  handle, is_var_name, CompareOp, Condition, ConditionTest, ExtractSource, LoopOver, NodeKind,
+  ScriptGraph, TargetSpec, VarValue, HOLD_MS, MAX_LOOP_ITERATIONS, SCROLL_PAGES,
 };
 use serde::Serialize;
 use std::collections::{HashMap, HashSet};
@@ -226,6 +226,111 @@ fn check_fields(report: &mut Report, id: &str, kind: &NodeKind) {
       }
     }
     NodeKind::TryCatch => {}
+    NodeKind::SetVar { name, value } => {
+      check_var_name(report, id, name);
+      let bad = match value {
+        VarValue::Text { .. } => None,
+        VarValue::RandomInt { min, max } => (min > max).then_some("random_int needs min <= max"),
+        VarValue::RandomLine { lines } => lines
+          .is_empty()
+          .then_some("random_line needs at least one line"),
+      };
+      if let Some(message) = bad {
+        report.error("INVALID_VALUE", Some(id), None, message.to_string());
+      }
+    }
+    NodeKind::Extract {
+      target,
+      source,
+      attribute,
+      into,
+      ..
+    } => {
+      check_var_name(report, id, into);
+      match (source, target) {
+        (ExtractSource::Title, Some(_)) => report.error(
+          "INVALID_EXTRACT",
+          Some(id),
+          None,
+          "title is read from the page; leave target out".to_string(),
+        ),
+        (ExtractSource::Text | ExtractSource::Value | ExtractSource::Attribute, None) => report
+          .error(
+            "INVALID_EXTRACT",
+            Some(id),
+            None,
+            "this source reads an element; give a target".to_string(),
+          ),
+        (_, Some(target)) => check_target(report, id, target),
+        (_, None) => {}
+      }
+      let has_attribute = attribute.as_deref().is_some_and(|a| !a.trim().is_empty());
+      if has_attribute != (*source == ExtractSource::Attribute) {
+        report.error(
+          "INVALID_EXTRACT",
+          Some(id),
+          None,
+          "attribute is given exactly when source is attribute".to_string(),
+        );
+      }
+    }
+    NodeKind::PressKey { key, .. } => {
+      if key.trim().is_empty() {
+        report.error(
+          "MISSING_KEY",
+          Some(id),
+          None,
+          "press_key needs a key".to_string(),
+        );
+      }
+    }
+    NodeKind::Scroll { pages, .. } => {
+      if !SCROLL_PAGES.contains(pages) {
+        report.error(
+          "INVALID_SCROLL",
+          Some(id),
+          None,
+          "pages must be from 0.1 to 10".to_string(),
+        );
+      }
+    }
+    NodeKind::Screenshot { .. } => {}
+    NodeKind::Hold {
+      target,
+      duration_ms,
+    } => {
+      check_target(report, id, target);
+      if !HOLD_MS.contains(duration_ms) {
+        report.error(
+          "INVALID_HOLD",
+          Some(id),
+          None,
+          "duration_ms must be from 100 to 30000".to_string(),
+        );
+      }
+    }
+    NodeKind::TotpCode { label, into } => {
+      check_var_name(report, id, into);
+      if label.trim().is_empty() || label.contains("{{") || label.contains("}}") {
+        report.error(
+          "INVALID_TOTP_LABEL",
+          Some(id),
+          None,
+          "totp_code needs the label of one of the profile's 2FA keys".to_string(),
+        );
+      }
+    }
+  }
+}
+
+fn check_var_name(report: &mut Report, id: &str, name: &str) {
+  if !is_var_name(name) {
+    report.error(
+      "INVALID_VAR_NAME",
+      Some(id),
+      None,
+      "a variable name has letters, digits and _, and does not start with a digit".to_string(),
+    );
   }
 }
 
@@ -923,5 +1028,126 @@ mod tests {
     let report = validate(&graph);
     assert!(report.valid);
     assert!(report.has_warning("EMPTY_BRANCH"));
+  }
+
+  #[test]
+  fn data_nodes_check_their_fields() {
+    let cases: Vec<(NodeKind, &str)> = vec![
+      (
+        NodeKind::SetVar {
+          name: "1st".into(),
+          value: VarValue::Text { text: "x".into() },
+        },
+        "INVALID_VAR_NAME",
+      ),
+      (
+        NodeKind::SetVar {
+          name: "n".into(),
+          value: VarValue::RandomInt { min: 5, max: 1 },
+        },
+        "INVALID_VALUE",
+      ),
+      (
+        NodeKind::SetVar {
+          name: "line".into(),
+          value: VarValue::RandomLine { lines: Vec::new() },
+        },
+        "INVALID_VALUE",
+      ),
+      (
+        NodeKind::Extract {
+          target: None,
+          source: ExtractSource::Text,
+          attribute: None,
+          into: "t".into(),
+          sensitive: false,
+        },
+        "INVALID_EXTRACT",
+      ),
+      (
+        NodeKind::Extract {
+          target: Some(TargetSpec::selector("a")),
+          source: ExtractSource::Title,
+          attribute: None,
+          into: "t".into(),
+          sensitive: false,
+        },
+        "INVALID_EXTRACT",
+      ),
+      (
+        NodeKind::Extract {
+          target: Some(TargetSpec::selector("a")),
+          source: ExtractSource::Attribute,
+          attribute: None,
+          into: "t".into(),
+          sensitive: false,
+        },
+        "INVALID_EXTRACT",
+      ),
+      (
+        NodeKind::PressKey {
+          key: " ".into(),
+          modifiers: Vec::new(),
+        },
+        "MISSING_KEY",
+      ),
+      (
+        NodeKind::Scroll {
+          direction: ScrollDirection::Up,
+          pages: 11.0,
+        },
+        "INVALID_SCROLL",
+      ),
+      (
+        NodeKind::Hold {
+          target: TargetSpec::selector("#h"),
+          duration_ms: 50,
+        },
+        "INVALID_HOLD",
+      ),
+      (
+        NodeKind::TotpCode {
+          label: "x}}".into(),
+          into: "otp".into(),
+        },
+        "INVALID_TOTP_LABEL",
+      ),
+    ];
+    for (kind, code) in cases {
+      let graph = chain(vec![("n", kind)]);
+      assert!(validate(&graph).has_error(code), "expected {code}");
+    }
+
+    let graph = chain(vec![
+      (
+        "url",
+        NodeKind::Extract {
+          target: None,
+          source: ExtractSource::Url,
+          attribute: None,
+          into: "here".into(),
+          sensitive: false,
+        },
+      ),
+      (
+        "href",
+        NodeKind::Extract {
+          target: Some(TargetSpec::selector("a.next")),
+          source: ExtractSource::Attribute,
+          attribute: Some("href".into()),
+          into: "_next".into(),
+          sensitive: false,
+        },
+      ),
+      (
+        "otp",
+        NodeKind::TotpCode {
+          label: "Shop A".into(),
+          into: "otp".into(),
+        },
+      ),
+    ]);
+    let report = validate(&graph);
+    assert!(report.valid, "{report:?}");
   }
 }

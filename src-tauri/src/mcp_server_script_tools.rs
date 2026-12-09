@@ -140,14 +140,22 @@ pub(super) fn script_schema() -> Value {
       "sleep": { "fields": { "min_ms": "integer", "max_ms": "integer" }, "handles": ["next"] },
       "if_else": { "fields": { "condition": "condition" }, "handles": ["true", "false", "error"] },
       "loop": { "fields": { "over": "{mode: count, times} | {mode: for_each, items: [string, may hold tokens]} | {mode: while, condition, max_iterations}; 1 to 10000 iterations" }, "handles": ["loop_body", "loop_done", "error"] },
-      "try_catch": { "fields": {}, "handles": ["try", "catch", "next"] }
+      "try_catch": { "fields": {}, "handles": ["try", "catch", "next"] },
+      "set_var": { "fields": { "name": "variable name", "value": "{kind: text, text (may hold tokens)} | {kind: random_int, min, max} | {kind: random_line, lines}" }, "handles": ["next", "error"] },
+      "extract": { "fields": { "target": "target; leave out for the page's url or title", "source": "text|value|attribute|url|title", "attribute": "the attribute name when source is attribute", "into": "variable name", "sensitive": "boolean: mask the value like a secret" }, "handles": ["next", "error"] },
+      "press_key": { "fields": { "key": "Enter, Tab, Escape, arrows, ... or one character", "modifiers": "array of alt|ctrl|meta|shift" }, "handles": ["next", "error"] },
+      "scroll": { "fields": { "direction": "down|up|left|right (default down)", "pages": "viewports, 0.1 to 10 (default 1)" }, "handles": ["next", "error"] },
+      "screenshot": { "fields": { "full_page": "boolean" }, "handles": ["next", "error"] },
+      "hold": { "fields": { "target": "target", "duration_ms": "100 to 30000 (default 3000)" }, "handles": ["next", "error"] },
+      "totp_code": { "fields": { "label": "the label of one of the profile's 2FA keys", "into": "variable name; the code is masked like a secret" }, "handles": ["next", "error"] }
     },
+    "variables": "set_var, extract and totp_code store a value under {{vars.<name>}} for the rest of the run, over an input of the same name. A variable name has letters, digits and _, not starting with a digit. Values never appear in a trace; a screenshot's trace step names the file it saved.",
     "branches": "A path ends at a node with no edge to follow. The end of a loop_body path runs the loop again; the end of a try or catch path goes on by the try_catch's next. A node that fails on the try path with no error edge sends the run to catch. A branch path must not join what follows its loop or try_catch, and the graph has no cycles.",
     "condition": "{kind: element, target} | {kind: text, text} | {kind: url_contains, value} | {kind: compare, left, op: equals|not_equals|contains|matches, right}, plus negate: boolean. Texts may hold tokens; matches takes a regular expression. A page test answers at once, it never waits.",
     "target": "{locator: {role, name, nameContains, text, textContains, attributes: [{name, value}]}} (preferred) or {selector: CSS}; exactly one. inspect_page_locators suggests them.",
     "tokens": {
       "{{profile.id}} {{profile.name}}": "the profile the run is on",
-      "{{vars.<key>}}": "a value given to the run",
+      "{{vars.<key>}}": "a value given to the run, or stored by set_var, extract or totp_code",
       "{{secrets.<name>}}": "a secret stored for the profile in Deiden; never shown to you",
       "{{totp.<label>}}": "the current code of the profile's 2FA key with that label",
       "{{loop.index}} {{loop.item}}": "the innermost loop's iteration (from 0) and, in a for_each loop, its item"

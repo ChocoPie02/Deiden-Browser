@@ -145,6 +145,7 @@ pub async fn debug_run(
   let options = RunOptions {
     stop_before: run.breakpoint_node_id,
     step_limit: run.step_limit,
+    artifact_dir: Some(root.join("runs").join(&graph.id)),
   };
   log::info!("Script debug run started script={script_id} profile={profile_id}");
   let mut trace = executor::run(
