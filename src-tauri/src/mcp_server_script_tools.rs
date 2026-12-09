@@ -147,8 +147,10 @@ pub(super) fn script_schema() -> Value {
       "scroll": { "fields": { "direction": "down|up|left|right (default down)", "pages": "viewports, 0.1 to 10 (default 1)" }, "handles": ["next", "error"] },
       "screenshot": { "fields": { "full_page": "boolean" }, "handles": ["next", "error"] },
       "hold": { "fields": { "target": "target", "duration_ms": "100 to 30000 (default 3000)" }, "handles": ["next", "error"] },
-      "totp_code": { "fields": { "label": "the label of one of the profile's 2FA keys", "into": "variable name; the code is masked like a secret" }, "handles": ["next", "error"] }
+      "totp_code": { "fields": { "label": "the label of one of the profile's 2FA keys", "into": "variable name; the code is masked like a secret" }, "handles": ["next", "error"] },
+      "sub_flow": { "fields": { "script_id": "the id of another stored script (list_scripts)", "vars": "object of variable name -> value (may hold tokens), the sub-flow's {{vars.*}}" }, "handles": ["next", "error"] }
     },
+    "sub_flows": "A sub_flow runs another stored script on the same page and goes on by next; its failure is the node's, with the inner code. Sub-flows nest at most 8 deep and spend the caller's max_steps; values a sub-flow stores stay in it. The trace step carries the sub-flow's own trace as sub_run.",
     "variables": "set_var, extract and totp_code store a value under {{vars.<name>}} for the rest of the run, over an input of the same name. A variable name has letters, digits and _, not starting with a digit. Values never appear in a trace; a screenshot's trace step names the file it saved.",
     "branches": "A path ends at a node with no edge to follow. The end of a loop_body path runs the loop again; the end of a try or catch path goes on by the try_catch's next. A node that fails on the try path with no error edge sends the run to catch. A branch path must not join what follows its loop or try_catch, and the graph has no cycles.",
     "condition": "{kind: element, target} | {kind: text, text} | {kind: url_contains, value} | {kind: compare, left, op: equals|not_equals|contains|matches, right}, plus negate: boolean. Texts may hold tokens; matches takes a regular expression. A page test answers at once, it never waits.",

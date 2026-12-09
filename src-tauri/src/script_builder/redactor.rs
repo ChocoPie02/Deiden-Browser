@@ -63,6 +63,9 @@ impl RunRedactor {
       if let Some(error) = &mut step.error {
         error.message = self.redact(&error.message);
       }
+      if let Some(sub) = &mut step.sub_run {
+        self.redact_trace(sub);
+      }
     }
     if let Some(error) = &mut trace.error {
       error.message = self.redact(&error.message);

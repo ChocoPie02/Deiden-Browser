@@ -6,6 +6,7 @@
 //! keep reading the old name with `#[serde(alias)]`.
 
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 
 /// The stored-format version this build writes.
 pub const SCHEMA_VERSION: u32 = 1;
@@ -169,7 +170,7 @@ pub struct NodePosition {
 ///
 /// Data nodes (`set_var`, `extract`, `totp_code`) store a value under
 /// `{{vars.<into>}}` for the rest of the run; it replaces an input of the same
-/// name. `sub_flow` comes later in Fase 5.
+/// name.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum NodeKind {
@@ -262,7 +263,18 @@ pub enum NodeKind {
     label: String,
     into: String,
   },
+  /// Run another stored script on the same page, then go on by `next`; its
+  /// failure is this node's. `vars` (values may hold tokens) are its
+  /// `{{vars.*}}`; its own stored values stay in it.
+  SubFlow {
+    script_id: String,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    vars: BTreeMap<String, String>,
+  },
 }
+
+/// How deep `sub_flow` nodes nest, the top script not counted.
+pub const MAX_SUB_FLOW_DEPTH: u32 = 8;
 
 fn one_page() -> f64 {
   1.0
@@ -375,6 +387,7 @@ impl NodeKind {
       NodeKind::Screenshot { .. } => "screenshot",
       NodeKind::Hold { .. } => "hold",
       NodeKind::TotpCode { .. } => "totp_code",
+      NodeKind::SubFlow { .. } => "sub_flow",
     }
   }
 
@@ -392,7 +405,8 @@ impl NodeKind {
       | NodeKind::Scroll { .. }
       | NodeKind::Screenshot { .. }
       | NodeKind::Hold { .. }
-      | NodeKind::TotpCode { .. } => &[handle::NEXT, handle::ERROR],
+      | NodeKind::TotpCode { .. }
+      | NodeKind::SubFlow { .. } => &[handle::NEXT, handle::ERROR],
       NodeKind::IfElse { .. } => &[handle::TRUE, handle::FALSE, handle::ERROR],
       NodeKind::Loop { .. } => &[handle::LOOP_BODY, handle::LOOP_DONE, handle::ERROR],
       NodeKind::TryCatch => &[handle::TRY, handle::CATCH, handle::NEXT],

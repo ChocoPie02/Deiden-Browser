@@ -116,6 +116,15 @@ pub fn validate(graph: &ScriptGraph) -> Report {
 
   for node in &graph.nodes {
     check_fields(&mut report, &node.id, &node.kind);
+    if matches!(&node.kind, NodeKind::SubFlow { script_id, .. } if !graph.id.is_empty() && *script_id == graph.id)
+    {
+      report.error(
+        "SUB_FLOW_SELF",
+        Some(&node.id),
+        None,
+        "A script cannot run itself as a sub-flow".to_string(),
+      );
+    }
     if node.timeout_ms == Some(0) {
       report.error(
         "INVALID_TIMEOUT",
@@ -307,6 +316,19 @@ fn check_fields(report: &mut Report, id: &str, kind: &NodeKind) {
           None,
           "duration_ms must be from 100 to 30000".to_string(),
         );
+      }
+    }
+    NodeKind::SubFlow { script_id, vars } => {
+      if script_id.trim().is_empty() {
+        report.error(
+          "MISSING_SCRIPT_ID",
+          Some(id),
+          None,
+          "sub_flow needs the id of a stored script".to_string(),
+        );
+      }
+      for name in vars.keys() {
+        check_var_name(report, id, name);
       }
     }
     NodeKind::TotpCode { label, into } => {
@@ -1149,5 +1171,29 @@ mod tests {
     ]);
     let report = validate(&graph);
     assert!(report.valid, "{report:?}");
+  }
+
+  #[test]
+  fn a_sub_flow_names_another_script() {
+    let mut graph = chain(vec![(
+      "call",
+      NodeKind::SubFlow {
+        script_id: String::new(),
+        vars: Default::default(),
+      },
+    )]);
+    assert!(validate(&graph).has_error("MISSING_SCRIPT_ID"));
+    graph.nodes[1].kind = NodeKind::SubFlow {
+      script_id: graph.id.clone(),
+      vars: [("bad-name".to_string(), "x".to_string())].into(),
+    };
+    let report = validate(&graph);
+    assert!(report.has_error("SUB_FLOW_SELF"));
+    assert!(report.has_error("INVALID_VAR_NAME"));
+    graph.nodes[1].kind = NodeKind::SubFlow {
+      script_id: "other".into(),
+      vars: [("user".to_string(), "{{vars.user}}".to_string())].into(),
+    };
+    assert!(validate(&graph).valid);
   }
 }

@@ -18,11 +18,14 @@
 use super::driver::{AutomationDriver, DriverError};
 use super::model::{
   handle, CompareOp, Condition, ConditionTest, LoopOver, NodeKind, ScriptGraph, ScriptNode,
-  VarValue,
+  VarValue, MAX_SUB_FLOW_DEPTH,
 };
+use super::store;
 use super::validator;
 use serde::Serialize;
 use std::collections::BTreeMap;
+use std::future::Future;
+use std::pin::Pin;
 use std::time::{Duration, Instant};
 use tokio_util::sync::CancellationToken;
 
@@ -59,6 +62,8 @@ pub struct RunOptions {
   /// Where `screenshot` nodes save their pictures. Without one a picture is
   /// taken and dropped.
   pub artifact_dir: Option<std::path::PathBuf>,
+  /// The script store `sub_flow` nodes load from.
+  pub library: Option<std::path::PathBuf>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -109,6 +114,9 @@ pub struct StepTrace {
   /// The file a `screenshot` node saved.
   #[serde(skip_serializing_if = "Option::is_none")]
   pub artifact: Option<String>,
+  /// What a `sub_flow` node's script did.
+  #[serde(skip_serializing_if = "Option::is_none")]
+  pub sub_run: Option<Box<RunTrace>>,
 }
 
 fn step_trace(node: &ScriptNode, status: StepStatus, duration_ms: u64) -> StepTrace {
@@ -122,6 +130,7 @@ fn step_trace(node: &ScriptNode, status: StepStatus, duration_ms: u64) -> StepTr
     iteration: None,
     caught_by: None,
     artifact: None,
+    sub_run: None,
   }
 }
 
@@ -147,6 +156,79 @@ fn innermost_loop(frames: &[Frame]) -> Option<(u32, Option<String>)> {
     Frame::Loop { index, item, .. } => Some((*index, item.clone())),
     Frame::Try { .. } => None,
   })
+}
+
+/// The steps a run took, its sub-flows' included.
+fn steps_run(trace: &RunTrace) -> u32 {
+  trace
+    .steps
+    .iter()
+    .map(|step| 1 + step.sub_run.as_deref().map_or(0, steps_run))
+    .sum()
+}
+
+fn step_error(code: &str, message: String) -> StepError {
+  StepError {
+    code: code.to_string(),
+    message,
+  }
+}
+
+/// The script a `sub_flow` node runs and the values it passes in, or why it
+/// cannot run.
+fn sub_flow_start(
+  options: &RunOptions,
+  script_id: &str,
+  depth: u32,
+  given: &BTreeMap<String, String>,
+  texts: &Texts<'_>,
+) -> Result<(ScriptGraph, BTreeMap<String, String>), StepError> {
+  if depth + 1 > MAX_SUB_FLOW_DEPTH {
+    return Err(step_error(
+      "SUB_FLOW_TOO_DEEP",
+      format!("sub-flows nest at most {MAX_SUB_FLOW_DEPTH} deep"),
+    ));
+  }
+  let Some(library) = &options.library else {
+    return Err(step_error(
+      "SUB_FLOW_UNAVAILABLE",
+      "this run has no script library to load sub-flows from".to_string(),
+    ));
+  };
+  let sub = store::load(library, script_id).map_err(|error| match error {
+    store::StoreError::NotFound | store::StoreError::InvalidId => {
+      step_error("SUB_FLOW_NOT_FOUND", format!("no script {script_id:?}"))
+    }
+    other => step_error("SUB_FLOW_UNREADABLE", format!("{other:?}")),
+  })?;
+  let mut vars = BTreeMap::new();
+  for (name, value) in given {
+    let value = texts.resolve(value).map_err(|error| StepError {
+      code: error.code().to_string(),
+      message: texts.resolver.redact(&error.to_string()),
+    })?;
+    vars.insert(name.clone(), value);
+  }
+  Ok((sub, vars))
+}
+
+/// How a `sub_flow` node ended, from its script's run. `None` when it was
+/// cancelled.
+fn sub_flow_result(script_id: &str, sub: &RunTrace) -> Option<Result<Act, StepError>> {
+  match sub.status {
+    RunStatus::Succeeded => Some(Ok(Act::Follow(handle::NEXT))),
+    RunStatus::Cancelled => None,
+    _ => {
+      let inner = sub
+        .error
+        .clone()
+        .unwrap_or_else(|| step_error("SUB_FLOW_FAILED", "the sub-flow stopped".to_string()));
+      Some(Err(StepError {
+        code: inner.code,
+        message: format!("in sub-flow {script_id:?}: {}", inner.message),
+      }))
+    }
+  }
 }
 
 /// What a node's work decided.
@@ -184,243 +266,304 @@ pub async fn run(
   options: &RunOptions,
   cancel: &CancellationToken,
 ) -> RunTrace {
-  let started = Instant::now();
-  let mut trace = RunTrace {
-    script_id: graph.id.clone(),
-    status: RunStatus::Succeeded,
-    steps: Vec::new(),
-    ended_at: None,
-    error: None,
-    duration_ms: 0,
-    validation: None,
+  let top = Nest {
+    depth: 0,
+    vars: BTreeMap::new(),
+    budget: None,
   };
+  run_at(graph, driver, resolver, options, cancel, top).await
+}
 
-  let report = validator::validate(graph);
-  if !report.valid {
-    trace.status = RunStatus::Invalid;
-    trace.error = Some(StepError {
-      code: "INVALID_SCRIPT".to_string(),
-      message: format!("{} validation error(s)", report.errors.len()),
-    });
-    trace.validation = Some(report);
-    return finish(trace, started);
-  }
+/// Where a run sits: the top script, or a `sub_flow` of one.
+struct Nest {
+  /// 0 for the top script.
+  depth: u32,
+  /// The values the `sub_flow` node passed in.
+  vars: BTreeMap<String, String>,
+  /// The steps the calling runs have left.
+  budget: Option<u32>,
+}
 
-  let step_cap = options
-    .step_limit
-    .map_or(graph.defaults.max_steps, |limit| {
-      limit.min(graph.defaults.max_steps)
-    });
-  let start = graph
-    .nodes
-    .iter()
-    .find(|node| matches!(node.kind, NodeKind::Start))
-    .expect("validated: exactly one start");
-
-  let mut current = graph.target_of(&start.id, handle::NEXT).map(str::to_string);
-  let mut frames: Vec<Frame> = Vec::new();
-  let mut executed: u32 = 0;
-  let mut vars: BTreeMap<String, String> = BTreeMap::new();
-
-  loop {
-    // When a path ends, the innermost branch decides where the run goes on.
-    let (node, repeat) = match current.take() {
-      Some(node_id) => (
-        graph.node(&node_id).expect("validated: edges join nodes"),
-        false,
-      ),
-      None => match frames.last() {
-        None => break,
-        Some(Frame::Try { node, .. }) => {
-          let node: &ScriptNode = node;
-          frames.pop();
-          current = graph.target_of(&node.id, handle::NEXT).map(str::to_string);
-          continue;
-        }
-        Some(Frame::Loop { node, .. }) => (*node, true),
-      },
+fn run_at<'a>(
+  graph: &'a ScriptGraph,
+  driver: &'a mut dyn AutomationDriver,
+  resolver: &'a dyn TemplateResolver,
+  options: &'a RunOptions,
+  cancel: &'a CancellationToken,
+  nest: Nest,
+) -> Pin<Box<dyn Future<Output = RunTrace> + Send + 'a>> {
+  Box::pin(async move {
+    let started = Instant::now();
+    let mut trace = RunTrace {
+      script_id: graph.id.clone(),
+      status: RunStatus::Succeeded,
+      steps: Vec::new(),
+      ended_at: None,
+      error: None,
+      duration_ms: 0,
+      validation: None,
     };
-    if cancel.is_cancelled() {
-      return end(trace, started, RunStatus::Cancelled, &node.id, cancelled());
-    }
-    if !repeat && options.stop_before.as_deref() == Some(node.id.as_str()) {
-      trace.status = RunStatus::Breakpoint;
-      trace.ended_at = Some(node.id.clone());
+
+    let report = validator::validate(graph);
+    if !report.valid {
+      trace.status = RunStatus::Invalid;
+      trace.error = Some(StepError {
+        code: "INVALID_SCRIPT".to_string(),
+        message: format!("{} validation error(s)", report.errors.len()),
+      });
+      trace.validation = Some(report);
       return finish(trace, started);
     }
-    if executed >= step_cap {
-      let error = StepError {
-        code: "STEP_LIMIT".to_string(),
-        message: format!("stopped after {step_cap} steps"),
+
+    let step_cap = options
+      .step_limit
+      .into_iter()
+      .chain(nest.budget)
+      .fold(graph.defaults.max_steps, u32::min);
+    let start = graph
+      .nodes
+      .iter()
+      .find(|node| matches!(node.kind, NodeKind::Start))
+      .expect("validated: exactly one start");
+
+    let mut current = graph.target_of(&start.id, handle::NEXT).map(str::to_string);
+    let mut frames: Vec<Frame> = Vec::new();
+    let mut executed: u32 = 0;
+    let mut vars = nest.vars;
+
+    loop {
+      // When a path ends, the innermost branch decides where the run goes on.
+      let (node, repeat) = match current.take() {
+        Some(node_id) => (
+          graph.node(&node_id).expect("validated: edges join nodes"),
+          false,
+        ),
+        None => match frames.last() {
+          None => break,
+          Some(Frame::Try { node, .. }) => {
+            let node: &ScriptNode = node;
+            frames.pop();
+            current = graph.target_of(&node.id, handle::NEXT).map(str::to_string);
+            continue;
+          }
+          Some(Frame::Loop { node, .. }) => (*node, true),
+        },
       };
-      return end(trace, started, RunStatus::StepLimit, &node.id, error);
-    }
-    executed += 1;
-
-    if node.disabled {
-      let skip = node.kind.skip_handle();
-      let next = graph.target_of(&node.id, skip).map(str::to_string);
-      let mut step = step_trace(node, StepStatus::Skipped, 0);
-      step.followed = next.as_ref().map(|_| skip.to_string());
-      trace.steps.push(step);
-      trace.ended_at = Some(node.id.clone());
-      current = next;
-      continue;
-    }
-
-    let iteration = match (repeat, frames.last_mut()) {
-      (true, Some(Frame::Loop { index, .. })) => {
-        *index += 1;
-        *index
+      if cancel.is_cancelled() {
+        return end(trace, started, RunStatus::Cancelled, &node.id, cancelled());
       }
-      _ => 0,
-    };
-    let is_loop = matches!(node.kind, NodeKind::Loop { .. });
-    let texts = Texts {
-      resolver,
-      vars: &vars,
-      loop_vars: if is_loop {
-        Some((iteration, None))
-      } else {
-        innermost_loop(&frames)
-      },
-    };
-
-    let node_started = Instant::now();
-    let timeout = Duration::from_millis(node.timeout_ms.unwrap_or(graph.defaults.node_timeout_ms));
-    let outcome = tokio::select! {
-      _ = cancel.cancelled() => None,
-      result = tokio::time::timeout(timeout, act(graph, node, iteration, driver, &texts)) => Some(
-        result.unwrap_or_else(|_| Err(DriverError::Timeout(format!(
-          "node took longer than {} ms",
-          timeout.as_millis()
-        ))))
-      ),
-    };
-    let duration_ms = node_started.elapsed().as_millis() as u64;
-    let Some(result) = outcome else {
-      let mut step = step_trace(node, StepStatus::Failed, duration_ms);
-      step.error = Some(cancelled());
-      trace.steps.push(step);
-      return end(trace, started, RunStatus::Cancelled, &node.id, cancelled());
-    };
-
-    trace.ended_at = Some(node.id.clone());
-    let mut step = step_trace(node, StepStatus::Ok, duration_ms);
-    if is_loop {
-      step.iteration = Some(iteration);
-    }
-    match result {
-      Ok(act) => {
-        let taken = match act {
-          Act::Follow(taken) => {
-            if repeat {
-              frames.pop();
-            }
-            taken
-          }
-          Act::Iterate(item) => {
-            match frames.last_mut() {
-              Some(Frame::Loop { item: current, .. }) if repeat => *current = item,
-              _ => frames.push(Frame::Loop {
-                node,
-                index: 0,
-                item,
-              }),
-            }
-            handle::LOOP_BODY
-          }
-          Act::EnterTry => {
-            frames.push(Frame::Try {
-              node,
-              catching: false,
-            });
-            handle::TRY
-          }
-          Act::Store(name, value) => {
-            vars.insert(name, value);
-            handle::NEXT
-          }
-          Act::Picture(bytes) => {
-            if let Some(dir) = &options.artifact_dir {
-              match save_picture(dir, &node.id, executed, &bytes) {
-                Ok(path) => step.artifact = Some(path),
-                Err(e) => log::warn!(
-                  "Script screenshot not saved script={} node={} err=\"{e}\"",
-                  graph.id,
-                  node.id
-                ),
-              }
-            }
-            handle::NEXT
-          }
+      if !repeat && options.stop_before.as_deref() == Some(node.id.as_str()) {
+        trace.status = RunStatus::Breakpoint;
+        trace.ended_at = Some(node.id.clone());
+        return finish(trace, started);
+      }
+      if executed >= step_cap {
+        let error = StepError {
+          code: "STEP_LIMIT".to_string(),
+          message: format!("stopped after {step_cap} steps"),
         };
-        let next = graph.target_of(&node.id, taken).map(str::to_string);
-        step.followed = next.as_ref().map(|_| taken.to_string());
+        return end(trace, started, RunStatus::StepLimit, &node.id, error);
+      }
+      executed += 1;
+
+      if node.disabled {
+        let skip = node.kind.skip_handle();
+        let next = graph.target_of(&node.id, skip).map(str::to_string);
+        let mut step = step_trace(node, StepStatus::Skipped, 0);
+        step.followed = next.as_ref().map(|_| skip.to_string());
         trace.steps.push(step);
+        trace.ended_at = Some(node.id.clone());
         current = next;
+        continue;
       }
-      Err(error) => {
-        if repeat {
-          frames.pop();
+
+      let iteration = match (repeat, frames.last_mut()) {
+        (true, Some(Frame::Loop { index, .. })) => {
+          *index += 1;
+          *index
         }
-        let step_error = StepError {
-          code: error.code().to_string(),
-          message: resolver.redact(&error.to_string()),
-        };
-        let (next, followed) = match graph.target_of(&node.id, handle::ERROR) {
-          Some(target) => (Some(target.to_string()), Some(handle::ERROR)),
-          None if node.continue_on_error => {
-            let skip = node.kind.skip_handle();
-            (
-              graph.target_of(&node.id, skip).map(str::to_string),
-              Some(skip),
-            )
+        _ => 0,
+      };
+      let is_loop = matches!(node.kind, NodeKind::Loop { .. });
+      let texts = Texts {
+        resolver,
+        vars: &vars,
+        loop_vars: if is_loop {
+          Some((iteration, None))
+        } else {
+          innermost_loop(&frames)
+        },
+      };
+
+      let node_started = Instant::now();
+      let timeout =
+        Duration::from_millis(node.timeout_ms.unwrap_or(graph.defaults.node_timeout_ms));
+      let mut sub_run = None;
+      let outcome = if let NodeKind::SubFlow {
+        script_id,
+        vars: given,
+      } = &node.kind
+      {
+        // Each node of the sub-flow keeps its own timeout.
+        match sub_flow_start(options, script_id, nest.depth, given, &texts) {
+          Err(error) => Some(Err(error)),
+          Ok((sub, sub_vars)) => {
+            let sub_options = RunOptions {
+              stop_before: None,
+              step_limit: None,
+              ..options.clone()
+            };
+            let inner = Nest {
+              depth: nest.depth + 1,
+              vars: sub_vars,
+              budget: Some(step_cap - executed),
+            };
+            let sub_trace = run_at(&sub, &mut *driver, resolver, &sub_options, cancel, inner).await;
+            executed += steps_run(&sub_trace);
+            let result = sub_flow_result(script_id, &sub_trace);
+            sub_run = Some(Box::new(sub_trace));
+            result
           }
-          None => (None, None),
-        };
-        step.status = StepStatus::Failed;
-        step.error = Some(step_error.clone());
-        step.followed = next.as_ref().and(followed).map(str::to_string);
-        if followed.is_some() {
+        }
+      } else {
+        tokio::select! {
+          _ = cancel.cancelled() => None,
+          result = tokio::time::timeout(timeout, act(graph, node, iteration, driver, &texts)) => Some(
+            result
+              .unwrap_or_else(|_| Err(DriverError::Timeout(format!(
+                "node took longer than {} ms",
+                timeout.as_millis()
+              ))))
+              .map_err(|error| StepError {
+                code: error.code().to_string(),
+                message: resolver.redact(&error.to_string()),
+              })
+          ),
+        }
+      };
+      let duration_ms = node_started.elapsed().as_millis() as u64;
+      let Some(result) = outcome else {
+        let mut step = step_trace(node, StepStatus::Failed, duration_ms);
+        step.error = Some(cancelled());
+        step.sub_run = sub_run;
+        trace.steps.push(step);
+        return end(trace, started, RunStatus::Cancelled, &node.id, cancelled());
+      };
+
+      trace.ended_at = Some(node.id.clone());
+      let mut step = step_trace(node, StepStatus::Ok, duration_ms);
+      step.sub_run = sub_run;
+      if is_loop {
+        step.iteration = Some(iteration);
+      }
+      match result {
+        Ok(act) => {
+          let taken = match act {
+            Act::Follow(taken) => {
+              if repeat {
+                frames.pop();
+              }
+              taken
+            }
+            Act::Iterate(item) => {
+              match frames.last_mut() {
+                Some(Frame::Loop { item: current, .. }) if repeat => *current = item,
+                _ => frames.push(Frame::Loop {
+                  node,
+                  index: 0,
+                  item,
+                }),
+              }
+              handle::LOOP_BODY
+            }
+            Act::EnterTry => {
+              frames.push(Frame::Try {
+                node,
+                catching: false,
+              });
+              handle::TRY
+            }
+            Act::Store(name, value) => {
+              vars.insert(name, value);
+              handle::NEXT
+            }
+            Act::Picture(bytes) => {
+              if let Some(dir) = &options.artifact_dir {
+                match save_picture(dir, &node.id, executed, &bytes) {
+                  Ok(path) => step.artifact = Some(path),
+                  Err(e) => log::warn!(
+                    "Script screenshot not saved script={} node={} err=\"{e}\"",
+                    graph.id,
+                    node.id
+                  ),
+                }
+              }
+              handle::NEXT
+            }
+          };
+          let next = graph.target_of(&node.id, taken).map(str::to_string);
+          step.followed = next.as_ref().map(|_| taken.to_string());
           trace.steps.push(step);
           current = next;
-          continue;
         }
-        let catcher = frames.iter().rposition(|frame| {
-          matches!(
-            frame,
-            Frame::Try {
-              catching: false,
-              ..
+        Err(step_error) => {
+          if repeat {
+            frames.pop();
+          }
+          let (next, followed) = match graph.target_of(&node.id, handle::ERROR) {
+            Some(target) => (Some(target.to_string()), Some(handle::ERROR)),
+            None if node.continue_on_error => {
+              let skip = node.kind.skip_handle();
+              (
+                graph.target_of(&node.id, skip).map(str::to_string),
+                Some(skip),
+              )
             }
-          )
-        });
-        let Some(position) = catcher else {
+            None => (None, None),
+          };
+          step.status = StepStatus::Failed;
+          step.error = Some(step_error.clone());
+          step.followed = next.as_ref().and(followed).map(str::to_string);
+          if followed.is_some() {
+            trace.steps.push(step);
+            current = next;
+            continue;
+          }
+          let catcher = frames.iter().rposition(|frame| {
+            matches!(
+              frame,
+              Frame::Try {
+                catching: false,
+                ..
+              }
+            )
+          });
+          let Some(position) = catcher else {
+            trace.steps.push(step);
+            trace.status = RunStatus::Failed;
+            trace.error = Some(step_error);
+            return finish(trace, started);
+          };
+          frames.truncate(position + 1);
+          let Some(Frame::Try {
+            node: try_node,
+            catching,
+          }) = frames.last_mut()
+          else {
+            unreachable!("the catcher is a try frame");
+          };
+          *catching = true;
+          step.caught_by = Some(try_node.id.clone());
           trace.steps.push(step);
-          trace.status = RunStatus::Failed;
-          trace.error = Some(step_error);
-          return finish(trace, started);
-        };
-        frames.truncate(position + 1);
-        let Some(Frame::Try {
-          node: try_node,
-          catching,
-        }) = frames.last_mut()
-        else {
-          unreachable!("the catcher is a try frame");
-        };
-        *catching = true;
-        step.caught_by = Some(try_node.id.clone());
-        trace.steps.push(step);
-        current = graph
-          .target_of(&try_node.id, handle::CATCH)
-          .map(str::to_string);
+          current = graph
+            .target_of(&try_node.id, handle::CATCH)
+            .map(str::to_string);
+        }
       }
     }
-  }
 
-  finish(trace, started)
+    finish(trace, started)
+  })
 }
 
 fn cancelled() -> StepError {
@@ -599,6 +742,7 @@ async fn act(
     NodeKind::Screenshot { full_page } => {
       return Ok(Act::Picture(driver.screenshot(*full_page).await?));
     }
+    NodeKind::SubFlow { .. } => unreachable!("sub-flows run in run_at"),
     NodeKind::TotpCode { label, into } => {
       // The resolver masks every code it hands out.
       let code = texts.resolve(&format!("{{{{totp.{label}}}}}"))?;
@@ -1784,5 +1928,192 @@ mod tests {
     let trace = run_plain(&graph, &mut driver).await;
     assert_eq!(trace.status, RunStatus::Failed);
     assert_eq!(trace.error.unwrap().code, "NOT_FOUND");
+  }
+
+  /// A stored script's id (a UUID) from a short test name.
+  fn sid(name: &str) -> String {
+    let n = name
+      .bytes()
+      .fold(0u64, |n, b| n.wrapping_mul(131).wrapping_add(b as u64));
+    format!("00000000-0000-4000-8000-{:012x}", n & 0xFFFF_FFFF_FFFF)
+  }
+
+  fn sub_flow(script_id: &str, vars: &[(&str, &str)]) -> NodeKind {
+    NodeKind::SubFlow {
+      script_id: sid(script_id),
+      vars: vars
+        .iter()
+        .map(|(k, v)| (k.to_string(), v.to_string()))
+        .collect(),
+    }
+  }
+
+  fn library_with(scripts: Vec<(&str, ScriptGraph)>) -> (tempfile::TempDir, RunOptions) {
+    let dir = tempfile::tempdir().unwrap();
+    for (id, mut graph) in scripts {
+      graph.id = sid(id);
+      crate::script_builder::store::save(dir.path(), &mut graph).unwrap();
+    }
+    let options = RunOptions {
+      library: Some(dir.path().to_path_buf()),
+      ..RunOptions::default()
+    };
+    (dir, options)
+  }
+
+  async fn run_with(
+    graph: &ScriptGraph,
+    driver: &mut MockDriver,
+    options: &RunOptions,
+  ) -> RunTrace {
+    run(graph, driver, &Verbatim, options, &CancellationToken::new()).await
+  }
+
+  #[tokio::test]
+  async fn a_sub_flow_runs_its_script_with_the_values_passed_in() {
+    let login = chain(vec![
+      ("open", navigate("https://example.com/{{vars.site}}")),
+      ("user", type_into("#user", "{{vars.user}}")),
+      (
+        "mine",
+        NodeKind::SetVar {
+          name: "user".into(),
+          value: VarValue::Text {
+            text: "changed inside".into(),
+          },
+        },
+      ),
+    ]);
+    let (_dir, options) = library_with(vec![("login", login)]);
+    let mut main = chain(vec![
+      (
+        "who",
+        NodeKind::SetVar {
+          name: "user".into(),
+          value: VarValue::Text {
+            text: "alice".into(),
+          },
+        },
+      ),
+      (
+        "sign_in",
+        sub_flow("login", &[("site", "shop"), ("user", "{{vars.user}}")]),
+      ),
+      ("again", type_into("#echo", "{{vars.user}}")),
+    ]);
+    main.id = "main".into();
+    let mut driver = MockDriver::default();
+    let trace = run_with(&main, &mut driver, &options).await;
+    assert_eq!(trace.status, RunStatus::Succeeded, "{trace:?}");
+    assert_eq!(
+      driver.calls,
+      vec![
+        Call::Navigate("https://example.com/shop".into()),
+        Call::Type {
+          target: "css \"#user\"".into(),
+          text: "alice".into(),
+          clear_first: true,
+          humanize: true,
+        },
+        Call::Type {
+          target: "css \"#echo\"".into(),
+          text: "alice".into(),
+          clear_first: true,
+          humanize: true,
+        },
+      ]
+    );
+    let sub = trace.steps[1]
+      .sub_run
+      .as_deref()
+      .expect("the sub-flow's trace");
+    assert_eq!(sub.script_id, sid("login"));
+    assert_eq!(sub.steps.len(), 3);
+    assert_eq!(steps_run(&trace), 6);
+  }
+
+  #[tokio::test]
+  async fn a_failing_sub_flow_fails_its_node_with_the_inner_code() {
+    let broken = chain(vec![("go", click("#gone"))]);
+    let (_dir, options) = library_with(vec![("broken", broken)]);
+    let main = graph_of(
+      vec![
+        ("call", sub_flow("broken", &[])),
+        ("fallback", navigate("https://example.com/fallback")),
+      ],
+      &[("start", "next", "call"), ("call", "error", "fallback")],
+    );
+    let mut driver = MockDriver::default();
+    driver
+      .fail_at
+      .insert(0, DriverError::NotFound("no #gone".into()));
+    let trace = run_with(&main, &mut driver, &options).await;
+    assert_eq!(trace.status, RunStatus::Succeeded, "{trace:?}");
+    let error = trace.steps[0].error.clone().unwrap();
+    assert_eq!(error.code, "NOT_FOUND");
+    assert!(error
+      .message
+      .contains(&format!("in sub-flow {:?}", sid("broken"))));
+    assert_eq!(navigated(&driver), vec!["https://example.com/fallback"]);
+  }
+
+  #[tokio::test]
+  async fn sub_flows_stop_at_their_depth_limit_and_need_a_library() {
+    // a and b call each other; the limit ends it.
+    let (_dir, options) = library_with(vec![
+      ("a", chain(vec![("call", sub_flow("b", &[]))])),
+      ("b", chain(vec![("call", sub_flow("a", &[]))])),
+    ]);
+    let main = chain(vec![("call", sub_flow("a", &[]))]);
+    let mut driver = MockDriver::default();
+    let trace = run_with(&main, &mut driver, &options).await;
+    assert_eq!(trace.status, RunStatus::Failed);
+    assert_eq!(trace.error.as_ref().unwrap().code, "SUB_FLOW_TOO_DEEP");
+    let mut depth = 0;
+    let mut level = &trace;
+    while let Some(sub) = level.steps[0].sub_run.as_deref() {
+      depth += 1;
+      level = sub;
+    }
+    assert_eq!(depth, MAX_SUB_FLOW_DEPTH);
+
+    let trace = run_plain(&main, &mut MockDriver::default()).await;
+    assert_eq!(trace.error.unwrap().code, "SUB_FLOW_UNAVAILABLE");
+
+    let trace = run_with(
+      &chain(vec![("call", sub_flow("nope", &[]))]),
+      &mut driver,
+      &options,
+    )
+    .await;
+    assert_eq!(trace.error.unwrap().code, "SUB_FLOW_NOT_FOUND");
+  }
+
+  #[tokio::test]
+  async fn a_sub_flow_spends_the_callers_steps() {
+    let busy = graph_of(
+      vec![
+        (
+          "rows",
+          NodeKind::Loop {
+            over: LoopOver::Count { times: 1000 },
+          },
+        ),
+        ("row", click("#row")),
+      ],
+      &[("start", "next", "rows"), ("rows", "loop_body", "row")],
+    );
+    let (_dir, options) = library_with(vec![("busy", busy)]);
+    let mut main = chain(vec![
+      ("call", sub_flow("busy", &[])),
+      ("after", navigate("https://example.com/after")),
+    ]);
+    main.defaults.max_steps = 20;
+    let mut driver = MockDriver::default();
+    let trace = run_with(&main, &mut driver, &options).await;
+    assert_eq!(trace.status, RunStatus::Failed);
+    assert_eq!(trace.error.as_ref().unwrap().code, "STEP_LIMIT");
+    assert_eq!(steps_run(&trace), 20);
+    assert!(navigated(&driver).is_empty());
   }
 }
