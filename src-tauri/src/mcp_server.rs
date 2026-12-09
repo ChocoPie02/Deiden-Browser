@@ -7647,10 +7647,17 @@ impl McpServer {
         );
       }
       Err(e) => {
+        // A typing failure quotes what the field holds, which can be the
+        // text just typed: a password in a plain field, a script's secret.
+        let error_code = Self::error_code_of(e);
+        let message = if error_code == "TYPE_NOT_APPLIED" {
+          "<withheld>"
+        } else {
+          e.message.as_str()
+        };
         log::warn!(
-          "MCP tool call failed tool={tool_name} profile={profile_id} code={} elapsed_ms={elapsed_ms} err={:?}",
+          "MCP tool call failed tool={tool_name} profile={profile_id} code={} error_code={error_code} elapsed_ms={elapsed_ms} err={message:?}",
           e.code,
-          e.message
         );
       }
     }

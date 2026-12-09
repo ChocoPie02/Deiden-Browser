@@ -161,7 +161,6 @@ pub fn remove(profile_id: &str, name: &str) -> Result<(), String> {
 
 /// Every value by name, for the script executor typing into this profile's
 /// own browser. Nothing else may call it.
-#[allow(dead_code)] // The executor's template step (Fase 3.3) is the caller.
 pub(crate) fn values(profile_id: &str) -> Result<BTreeMap<String, String>, String> {
   Ok(
     read(profile_id)?
