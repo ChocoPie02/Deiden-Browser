@@ -108,6 +108,11 @@ export function getProfileNativeOs(profile: {
  * its OS created it elsewhere. Mirrors `BrowserProfile::is_cross_os`: a
  * Wayfern profile runs on every OS, so it is never cross-OS.
  */
+/** Engines the synchronizer can mirror: Chromium driven over CDP. */
+export function isSyncableProfile(profile: { browser: string }): boolean {
+  return profile.browser === "wayfern" || profile.browser === "fury";
+}
+
 export function isCrossOsProfile(profile: {
   browser: string;
   host_os?: string;

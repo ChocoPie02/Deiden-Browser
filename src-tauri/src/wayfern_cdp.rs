@@ -1734,6 +1734,10 @@ pub(crate) mod test_support {
         "truncated": false,
         "stats": { "totalNodes": 5, "returnedNodes": 1, "bytes": 120, "elapsedMs": 1, "framesVisited": 1, "framesFailed": 0 }
       })
+    } else if expression.contains("\"mode\":\"extract\"") {
+      serde_json::json!({ "rows": [{ "title": "Save" }], "containerCount": 1, "first": "s1" })
+    } else if expression.contains("\"mode\":\"pick\"") {
+      serde_json::json!({ "armed": true })
     } else if expression.contains("getBoundingClientRect") {
       serde_json::json!({ "x": 140.0, "y": 215.0, "width": 80.0, "height": 30.0 })
     } else {
@@ -1863,6 +1867,9 @@ pub(crate) mod test_support {
               | "Page.disable"
               | "Wayfern.stopElementPicker"
               | "DOM.scrollIntoViewIfNeeded"
+              | "Runtime.enable"
+              | "Runtime.addBinding"
+              | "Runtime.removeBinding"
               | "Input.dispatchMouseEvent" => ok(serde_json::json!({})),
               "Wayfern.capturePagePerception" => {
                 perception_page += 1;
@@ -1976,12 +1983,37 @@ pub(crate) mod test_support {
               "Page.getLayoutMetrics" => ok(serde_json::json!({
                 "cssLayoutViewport": { "clientWidth": 1280.0, "clientHeight": 720.0 }
               })),
+              "Runtime.evaluate"
+                if params["expression"]
+                  .as_str()
+                  .is_some_and(|e| e.starts_with("window['__dpick") && e.ends_with(":el']")) =>
+              {
+                ok(serde_json::json!({
+                  "result": { "type": "object", "subtype": "node", "objectId": "el-353" }
+                }))
+              }
               "Runtime.evaluate" => {
                 let expression = params
                   .get("expression")
                   .and_then(Value::as_str)
                   .unwrap_or("");
                 let answer = script_answer(expression, behaviour);
+                if expression.contains("\"mode\":\"pick\"") && behaviour != Fake::PickerSilent {
+                  let binding = expression
+                    .split("\"binding\":\"")
+                    .nth(1)
+                    .and_then(|rest| rest.split('"').next())
+                    .unwrap_or_default();
+                  let payload = serde_json::json!({
+                    "locator": { "role": "button", "name": "Save" },
+                    "matchCount": 1,
+                    "node": canned_candidate(),
+                  });
+                  follow_up = Some(serde_json::json!({
+                    "method": "Runtime.bindingCalled",
+                    "params": { "name": binding, "payload": payload.to_string() }
+                  }));
+                }
                 if expression.contains("\"returnElement\":true") {
                   // Answered by reference: `[report, element]`, read back
                   // through Runtime.getProperties.

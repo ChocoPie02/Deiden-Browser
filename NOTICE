@@ -1,0 +1,33 @@
+Deiden Browser
+https://github.com/ChocoPie02/Deiden-Browser
+
+Deiden Browser is a fork of Donut Browser
+(https://github.com/donutbrowser/donutbrowser), version 0.37.0,
+Copyright (C) 2025 zhom and the Donut Browser contributors,
+licensed under the GNU Affero General Public License version 3.
+
+Deiden Browser is modified from that work and is distributed under the
+same license (see LICENSE). It is not affiliated with or endorsed by the
+Donut Browser project. "Donut Browser" is the name of the upstream
+project and is used here only to identify the origin of the code.
+
+The changes made in this fork are recorded in this repository's Git
+history and summarized in README.md ("Origin and credits") and
+BRAND_NOTES.md.
+
+Third-party components that Deiden downloads, bundles or tests with,
+each under its own license:
+
+- Wayfern (https://wayfern.com): downloaded at runtime under its own terms.
+- Camoufox (https://github.com/daijro/camoufox): MPL-2.0, downloaded at
+  runtime.
+- Fury (https://github.com/furyteamtop/fury-antidetect-browser): core
+  patches BSD-3-Clause, tooling AGPL-3.0-or-later, shared schema
+  Apache-2.0; a pinned release is downloaded at runtime.
+- Xray-core (https://github.com/XTLS/Xray-core): MPL-2.0, bundled as a
+  sidecar together with its license file.
+- FingerprintJS (https://github.com/fingerprintjs/fingerprintjs): MIT,
+  used in tests only.
+
+The licenses of the other npm and Cargo dependencies are generated into
+src/generated/licenses.json and shown in the app.
