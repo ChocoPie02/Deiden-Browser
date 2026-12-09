@@ -189,6 +189,7 @@ export type BackendErrorCode =
   | "MCP_REMOTE_NOT_ENTITLED"
   | "MCP_REMOTE_UNREACHABLE"
   | "MCP_REMOTE_KEY_MISSING"
+  | "MCP_LOCAL_API_OFF"
   | "MCP_REMOTE_KEY_LIMIT"
   | "MCP_REMOTE_KEY_UNAVAILABLE"
   | "VLESS_CONFIG_INVALID"
@@ -887,6 +888,8 @@ export function translateBackendError(t: TFunction, err: unknown): string {
       return t("backendErrors.mcpRemoteUnreachable");
     case "MCP_REMOTE_KEY_MISSING":
       return t("backendErrors.mcpRemoteKeyMissing");
+    case "MCP_LOCAL_API_OFF":
+      return t("backendErrors.mcpLocalApiOff");
     case "MCP_REMOTE_KEY_LIMIT":
       return t("backendErrors.mcpRemoteKeyLimit");
     case "MCP_REMOTE_KEY_UNAVAILABLE":

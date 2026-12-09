@@ -841,6 +841,11 @@ impl SettingsManager {
     Self::decrypt_from_file(&self.api_token_file(), b"DBAPI")
   }
 
+  /// The stored REST API token, read without an app handle.
+  pub fn api_token_now(&self) -> Result<Option<String>, Box<dyn std::error::Error>> {
+    Self::decrypt_from_file(&self.api_token_file(), b"DBAPI")
+  }
+
   pub async fn remove_api_token(
     &self,
     _app_handle: &tauri::AppHandle,

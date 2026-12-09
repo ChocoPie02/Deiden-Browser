@@ -1152,6 +1152,10 @@
       "credentialForgetDescription": "Deiden 会吊销此凭据并将其从这台电脑上删除。使用它的客户端会停止工作，直到你创建新的凭据。",
       "credentialForgotten": "凭据已删除",
       "credentialForgetFailed": "无法删除凭据"
+    },
+    "localMcp": {
+      "commandLabel": "添加到 Claude Code",
+      "commandDescription": "在终端中运行此命令，或在下方将 Deiden 添加到客户端。此电脑上的客户端使用你的 API 令牌，通过本地 /mcp 端点使用 Deiden 的工具。"
     }
   },
   "import": {
@@ -2759,6 +2763,7 @@
     "mcpRemoteNotEntitled": "你的方案不包含远程 MCP。",
     "mcpRemoteUnreachable": "当前无法连接 Deiden 云。正在自动重新连接。",
     "mcpRemoteKeyMissing": "此设备尚未保存远程 MCP 凭证。先创建一个，然后重新添加客户端。",
+    "mcpLocalApiOff": "请先在设置中开启本地 API。此电脑上的 AI 客户端通过它连接 Deiden。",
     "mcpRemoteKeyLimit": "此账户持有的 MCP 凭据已达上限。在账户页面撤销一个后再试。",
     "mcpRemoteKeyUnavailable": "Deiden cloud 目前无法签发 MCP 凭据。稍后再试。",
     "urlSchemeNotAllowed": "只能打开 http 和 https 地址。",

@@ -466,8 +466,12 @@ export function IntegrationsDialog({
    */
   const pendingMint = useRef<Promise<void> | null>(null);
 
+  // With the local API on, clients get its /mcp endpoint and its token, so
+  // there is no remote credential to mint.
+  const localMcp = settings.api_enabled && apiServerPort !== null;
+
   const ensureCredential = () => {
-    if (credential?.present) return Promise.resolve();
+    if (localMcp || credential?.present) return Promise.resolve();
     if (!pendingMint.current) {
       pendingMint.current = invoke<McpRemoteCredentialRotation>(
         "rotate_mcp_remote_credential",
@@ -673,6 +677,9 @@ export function IntegrationsDialog({
   const apiDisplayTarget = { baseUrl: apiBaseUrl, token: maskedApiToken };
   const apiCopyTarget = { baseUrl: apiBaseUrl, token: apiToken || "TOKEN" };
   const apiQuickStart = LOCAL_API_EXAMPLES[0].request;
+  const localMcpUrl = `${apiBaseUrl}/mcp`;
+  const claudeMcpCommand = (token: string) =>
+    `claude mcp add --transport http deiden-browser ${localMcpUrl} --header "Authorization: Bearer ${token}"`;
 
   // Only the read-only listing is sent for real: it changes nothing, and it
   // proves the server, the port and the token in one answer.
@@ -1179,6 +1186,29 @@ export function IntegrationsDialog({
                         successMessage={t("common.buttons.copied")}
                       />
                     </section>
+
+                    {localMcp && (
+                      <section
+                        className="flex flex-col gap-2"
+                        data-slot="local-mcp"
+                      >
+                        <h3 className={SECTION_LABEL_CLASS}>
+                          {t("integrations.localMcp.commandLabel")}
+                        </h3>
+                        <p className="text-xs text-muted-foreground">
+                          {t("integrations.localMcp.commandDescription")}
+                        </p>
+                        <CodeSnippet
+                          prompt
+                          code={claudeMcpCommand(maskedApiToken)}
+                          copyText={claudeMcpCommand(apiToken || "TOKEN")}
+                          highlights={[maskedApiToken]}
+                          copyLabel={t("integrations.localMcp.commandLabel")}
+                          successMessage={t("common.buttons.copied")}
+                        />
+                      </section>
+                    )}
+                    {localMcp && clientsGrid}
                   </div>
                 </AnimatedDisclosureContent>
 
