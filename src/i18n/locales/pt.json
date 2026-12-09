@@ -617,6 +617,14 @@
       "size": "{{width}} × {{height}}",
       "search": "Pesquisar tamanhos de tela...",
       "notFound": "Nenhum tamanho de tela encontrado."
+    },
+    "fury": {
+      "engine": "Motor",
+      "furyBeta": "Fury (beta)",
+      "persona": "Persona",
+      "personaLabel": "{{os}} · {{width}}×{{height}}",
+      "description": "O Fury {{version}} usa a impressão digital da persona, com uma semente própria deste perfil. O núcleo é baixado em segundo plano após criar o perfil.",
+      "oneAtATime": "Por enquanto o Fury cria um perfil de cada vez, sem modelo."
     }
   },
   "deleteDialog": {

@@ -616,6 +616,14 @@
       "size": "{{width}} × {{height}}",
       "search": "Bildschirmgrößen suchen...",
       "notFound": "Keine Bildschirmgröße gefunden."
+    },
+    "fury": {
+      "engine": "Engine",
+      "furyBeta": "Fury (Beta)",
+      "persona": "Persona",
+      "personaLabel": "{{os}} · {{width}}×{{height}}",
+      "description": "Fury {{version}} übernimmt den Fingerabdruck aus der Persona, mit einem eigenen Seed für dieses Profil. Der Kern wird nach dem Erstellen im Hintergrund heruntergeladen.",
+      "oneAtATime": "Fury erstellt vorerst ein Profil nach dem anderen, ohne Vorlage."
     }
   },
   "deleteDialog": {

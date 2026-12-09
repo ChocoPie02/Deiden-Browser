@@ -617,6 +617,14 @@
       "size": "{{width}} × {{height}}",
       "search": "Buscar tamaños de pantalla...",
       "notFound": "No se encontró ningún tamaño de pantalla."
+    },
+    "fury": {
+      "engine": "Motor",
+      "furyBeta": "Fury (beta)",
+      "persona": "Persona",
+      "personaLabel": "{{os}} · {{width}}×{{height}}",
+      "description": "Fury {{version}} toma la huella de la persona, con una semilla propia de este perfil. El núcleo se descarga en segundo plano tras crear el perfil.",
+      "oneAtATime": "Por ahora Fury crea un perfil cada vez, sin plantilla."
     }
   },
   "deleteDialog": {

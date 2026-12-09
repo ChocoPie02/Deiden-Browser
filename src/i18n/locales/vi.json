@@ -616,6 +616,14 @@
       "size": "{{width}} × {{height}}",
       "search": "Tìm kích thước màn hình...",
       "notFound": "Không tìm thấy kích thước màn hình."
+    },
+    "fury": {
+      "engine": "Engine",
+      "furyBeta": "Fury (beta)",
+      "persona": "Persona",
+      "personaLabel": "{{os}} · {{width}}×{{height}}",
+      "description": "Fury {{version}} lấy dấu vân tay từ persona, với seed riêng của hồ sơ này. Lõi được tải xuống nền sau khi tạo hồ sơ.",
+      "oneAtATime": "Hiện tại Fury chỉ tạo từng hồ sơ một, không dùng mẫu."
     }
   },
   "deleteDialog": {

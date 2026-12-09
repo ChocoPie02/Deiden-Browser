@@ -616,6 +616,14 @@
       "size": "{{width}} × {{height}}",
       "search": "Ekran boyutu ara...",
       "notFound": "Ekran boyutu bulunamadı."
+    },
+    "fury": {
+      "engine": "Motor",
+      "furyBeta": "Fury (beta)",
+      "persona": "Persona",
+      "personaLabel": "{{os}} · {{width}}×{{height}}",
+      "description": "Fury {{version}} parmak izini personadan alır ve bu profile ait bir seed kullanır. Çekirdek, profil oluşturulduktan sonra arka planda indirilir.",
+      "oneAtATime": "Fury şimdilik şablon olmadan tek seferde bir profil oluşturur."
     }
   },
   "deleteDialog": {

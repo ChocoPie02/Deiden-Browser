@@ -616,6 +616,14 @@
       "size": "{{width}} × {{height}}",
       "search": "画面サイズを検索...",
       "notFound": "画面サイズが見つかりません。"
+    },
+    "fury": {
+      "engine": "エンジン",
+      "furyBeta": "Fury（ベータ）",
+      "persona": "ペルソナ",
+      "personaLabel": "{{os}} · {{width}}×{{height}}",
+      "description": "Fury {{version}} はペルソナからフィンガープリントを取り、このプロファイル固有のシードを使います。コアはプロファイル作成後にバックグラウンドでダウンロードされます。",
+      "oneAtATime": "現在 Fury はテンプレートなしで一度に 1 つのプロファイルのみ作成できます。"
     }
   },
   "deleteDialog": {
