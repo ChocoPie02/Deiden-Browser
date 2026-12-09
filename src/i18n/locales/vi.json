@@ -3049,7 +3049,9 @@
       "feedback": "Gửi phản hồi",
       "feedbackHint": "Báo lỗi hoặc chia sẻ ý tưởng",
       "previews": "Xem trước trực tiếp",
-      "previewsHint": "Mọi profile đang chạy trong một màn hình"
+      "previewsHint": "Mọi profile đang chạy trong một màn hình",
+      "scripts": "Kịch bản",
+      "scriptsHint": "Luồng tự động hóa trên thiết bị này"
     },
     "network": "Mạng",
     "integrations": "Tích hợp",
@@ -3072,7 +3074,8 @@
     "cookieBot": "Cookie Bot",
     "trash": "Thùng rác",
     "agent": "Tác nhân",
-    "previews": "Xem trước trực tiếp"
+    "previews": "Xem trước trực tiếp",
+    "scripts": "Kịch bản"
   },
   "encryption": {
     "required": {
@@ -5471,6 +5474,49 @@
       "title": "Đã lưu quy trình",
       "body": "Chọn hồ sơ trong bảng và chạy từ menu Tác tử, hoặc đặt lịch trên trang Tác tử.",
       "open": "Mở quy trình"
+    }
+  },
+  "scripts": {
+    "title": "Kịch bản",
+    "description": "Kịch bản tự động hóa lưu trên thiết bị này. Tác tử AI viết chúng qua bộ công cụ MCP “scripts”, hoặc bạn lưu một bản ghi thành kịch bản.",
+    "listLabel": "Kịch bản",
+    "summary": "Nút: {{count}} · {{date}}",
+    "valid": "Hợp lệ",
+    "invalid": "Lỗi: {{count}}",
+    "warnings": "Cảnh báo: {{count}}",
+    "canvasLabel": "Luồng của {{name}}",
+    "empty": {
+      "title": "Chưa có kịch bản",
+      "description": "Kết nối tác tử AI với bộ công cụ “scripts”, hoặc ghi lại một luồng rồi lưu thành kịch bản."
+    },
+    "nodes": {
+      "start": "Bắt đầu",
+      "navigate": "Mở trang",
+      "click": "Nhấp",
+      "type": "Nhập",
+      "wait_for": "Chờ",
+      "sleep": "Tạm dừng",
+      "if_else": "Nếu / không thì",
+      "loop": "Vòng lặp",
+      "try_catch": "Thử / bắt lỗi",
+      "set_var": "Đặt biến",
+      "extract": "Đọc từ trang",
+      "press_key": "Nhấn phím",
+      "scroll": "Cuộn",
+      "screenshot": "Chụp màn hình",
+      "hold": "Nhấn giữ",
+      "totp_code": "Mã 2FA",
+      "sub_flow": "Chạy kịch bản"
+    },
+    "handles": {
+      "next": "tiếp",
+      "error": "lỗi",
+      "true": "đúng",
+      "false": "sai",
+      "loop_body": "mỗi",
+      "loop_done": "xong",
+      "try": "thử",
+      "catch": "bắt"
     }
   }
 }

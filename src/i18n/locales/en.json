@@ -3049,7 +3049,9 @@
       "feedback": "Send feedback",
       "feedbackHint": "Report a bug or share an idea",
       "previews": "Live previews",
-      "previewsHint": "Every running profile at a glance"
+      "previewsHint": "Every running profile at a glance",
+      "scripts": "Scripts",
+      "scriptsHint": "Automation flows on this device"
     },
     "network": "Network",
     "integrations": "Integrations",
@@ -3072,7 +3074,8 @@
     "cookieBot": "Cookie Bot",
     "trash": "Trash",
     "agent": "Agent",
-    "previews": "Live previews"
+    "previews": "Live previews",
+    "scripts": "Scripts"
   },
   "encryption": {
     "required": {
@@ -5471,6 +5474,49 @@
       "title": "Routine saved",
       "body": "Select profiles in the table and run it from the Agent menu, or give it a schedule on the Agent page.",
       "open": "Open routine"
+    }
+  },
+  "scripts": {
+    "title": "Scripts",
+    "description": "Automation scripts saved on this device. An AI agent writes them through the MCP scripts toolset, or you save a recording as one.",
+    "listLabel": "Scripts",
+    "summary": "Nodes: {{count}} · {{date}}",
+    "valid": "Valid",
+    "invalid": "Errors: {{count}}",
+    "warnings": "Warnings: {{count}}",
+    "canvasLabel": "Flow of {{name}}",
+    "empty": {
+      "title": "No scripts yet",
+      "description": "Connect an AI agent with the scripts toolset, or record a flow and save it as a script."
+    },
+    "nodes": {
+      "start": "Start",
+      "navigate": "Open page",
+      "click": "Click",
+      "type": "Type",
+      "wait_for": "Wait for",
+      "sleep": "Pause",
+      "if_else": "If / else",
+      "loop": "Loop",
+      "try_catch": "Try / catch",
+      "set_var": "Set variable",
+      "extract": "Read from page",
+      "press_key": "Press key",
+      "scroll": "Scroll",
+      "screenshot": "Screenshot",
+      "hold": "Press and hold",
+      "totp_code": "2FA code",
+      "sub_flow": "Run script"
+    },
+    "handles": {
+      "next": "next",
+      "error": "error",
+      "true": "true",
+      "false": "false",
+      "loop_body": "each",
+      "loop_done": "done",
+      "try": "try",
+      "catch": "catch"
     }
   }
 }

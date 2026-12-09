@@ -3069,7 +3069,9 @@
       "feedback": "Envoyer un avis",
       "feedbackHint": "Signaler un bug ou partager une idée",
       "previews": "Aperçus en direct",
-      "previewsHint": "Tous les profils lancés d'un coup d'œil"
+      "previewsHint": "Tous les profils lancés d'un coup d'œil",
+      "scripts": "Scripts",
+      "scriptsHint": "Flux d’automatisation sur cet appareil"
     },
     "network": "Réseau",
     "integrations": "Intégrations",
@@ -3092,7 +3094,8 @@
     "cookieBot": "Cookie Bot",
     "trash": "Corbeille",
     "agent": "Agent",
-    "previews": "Aperçus en direct"
+    "previews": "Aperçus en direct",
+    "scripts": "Scripts"
   },
   "encryption": {
     "required": {
@@ -5527,6 +5530,49 @@
       "title": "Routine enregistrée",
       "body": "Sélectionnez des profils dans le tableau et lancez-la depuis le menu Agent, ou planifiez-la sur la page Agent.",
       "open": "Ouvrir la routine"
+    }
+  },
+  "scripts": {
+    "title": "Scripts",
+    "description": "Scripts d’automatisation enregistrés sur cet appareil. Un agent IA les écrit avec la boîte à outils MCP « scripts », ou vous enregistrez un enregistrement comme script.",
+    "listLabel": "Scripts",
+    "summary": "Nœuds : {{count}} · {{date}}",
+    "valid": "Valide",
+    "invalid": "Erreurs : {{count}}",
+    "warnings": "Avertissements : {{count}}",
+    "canvasLabel": "Flux de {{name}}",
+    "empty": {
+      "title": "Aucun script pour l’instant",
+      "description": "Connectez un agent IA avec la boîte à outils « scripts », ou enregistrez un parcours et sauvegardez-le comme script."
+    },
+    "nodes": {
+      "start": "Début",
+      "navigate": "Ouvrir la page",
+      "click": "Cliquer",
+      "type": "Saisir",
+      "wait_for": "Attendre",
+      "sleep": "Pause",
+      "if_else": "Si / sinon",
+      "loop": "Boucle",
+      "try_catch": "Essayer / intercepter",
+      "set_var": "Définir une variable",
+      "extract": "Lire la page",
+      "press_key": "Appuyer sur une touche",
+      "scroll": "Défiler",
+      "screenshot": "Capture",
+      "hold": "Maintenir appuyé",
+      "totp_code": "Code 2FA",
+      "sub_flow": "Lancer un script"
+    },
+    "handles": {
+      "next": "suite",
+      "error": "erreur",
+      "true": "vrai",
+      "false": "faux",
+      "loop_body": "chaque",
+      "loop_done": "fini",
+      "try": "essai",
+      "catch": "erreur"
     }
   }
 }

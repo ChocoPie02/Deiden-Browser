@@ -332,6 +332,10 @@
     "license": "MIT"
   },
   {
+    "name": "@types/d3-drag",
+    "license": "MIT"
+  },
+  {
     "name": "@types/d3-ease",
     "license": "MIT"
   },
@@ -348,6 +352,10 @@
     "license": "MIT"
   },
   {
+    "name": "@types/d3-selection",
+    "license": "MIT"
+  },
+  {
     "name": "@types/d3-shape",
     "license": "MIT"
   },
@@ -357,6 +365,14 @@
   },
   {
     "name": "@types/d3-timer",
+    "license": "MIT"
+  },
+  {
+    "name": "@types/d3-transition",
+    "license": "MIT"
+  },
+  {
+    "name": "@types/d3-zoom",
     "license": "MIT"
   },
   {
@@ -398,6 +414,14 @@
   {
     "name": "@ungap/structured-clone",
     "license": "ISC"
+  },
+  {
+    "name": "@xyflow/react",
+    "license": "MIT"
+  },
+  {
+    "name": "@xyflow/system",
+    "license": "MIT"
   },
   {
     "name": "adler2",
@@ -740,6 +764,10 @@
     "license": "Apache-2.0"
   },
   {
+    "name": "classcat",
+    "license": "MIT"
+  },
+  {
     "name": "clipboard-win",
     "license": "BSL-1.0"
   },
@@ -896,6 +924,14 @@
     "license": "ISC"
   },
   {
+    "name": "d3-dispatch",
+    "license": "ISC"
+  },
+  {
+    "name": "d3-drag",
+    "license": "ISC"
+  },
+  {
     "name": "d3-ease",
     "license": "BSD-3-Clause"
   },
@@ -916,6 +952,10 @@
     "license": "ISC"
   },
   {
+    "name": "d3-selection",
+    "license": "ISC"
+  },
+  {
     "name": "d3-shape",
     "license": "ISC"
   },
@@ -929,6 +969,14 @@
   },
   {
     "name": "d3-timer",
+    "license": "ISC"
+  },
+  {
+    "name": "d3-transition",
+    "license": "ISC"
+  },
+  {
+    "name": "d3-zoom",
     "license": "ISC"
   },
   {
@@ -974,6 +1022,10 @@
   {
     "name": "defmt-parser",
     "license": "Apache-2.0 OR MIT"
+  },
+  {
+    "name": "Deiden Browser",
+    "license": "AGPL-3.0-only"
   },
   {
     "name": "dequal",
@@ -1038,10 +1090,6 @@
   {
     "name": "dom_query",
     "license": "MIT"
-  },
-  {
-    "name": "Deiden Browser",
-    "license": "AGPL-3.0-only"
   },
   {
     "name": "downcast-rs",
@@ -1222,6 +1270,14 @@
   {
     "name": "fs2",
     "license": "Apache-2.0 OR MIT"
+  },
+  {
+    "name": "fury-platform",
+    "license": "AGPL-3.0-or-later"
+  },
+  {
+    "name": "fury-shared",
+    "license": "AGPL-3.0-or-later"
   },
   {
     "name": "futures",
@@ -2332,6 +2388,10 @@
     "license": "MIT"
   },
   {
+    "name": "react-compiler-runtime",
+    "license": "MIT"
+  },
+  {
     "name": "react-dom",
     "license": "MIT"
   },
@@ -3398,6 +3458,10 @@
   {
     "name": "zune-jpeg",
     "license": "MIT OR Apache-2.0 OR Zlib"
+  },
+  {
+    "name": "zustand",
+    "license": "MIT"
   },
   {
     "name": "zvariant",

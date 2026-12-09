@@ -3049,7 +3049,9 @@
       "feedback": "Feedback senden",
       "feedbackHint": "Fehler melden oder Idee teilen",
       "previews": "Live-Vorschau",
-      "previewsHint": "Alle laufenden Profile auf einen Blick"
+      "previewsHint": "Alle laufenden Profile auf einen Blick",
+      "scripts": "Skripte",
+      "scriptsHint": "Automatisierungsabläufe auf diesem Gerät"
     },
     "network": "Netzwerk",
     "integrations": "Integrationen",
@@ -3072,7 +3074,8 @@
     "cookieBot": "Cookie Bot",
     "trash": "Papierkorb",
     "agent": "Agent",
-    "previews": "Live-Vorschau"
+    "previews": "Live-Vorschau",
+    "scripts": "Skripte"
   },
   "encryption": {
     "required": {
@@ -5471,6 +5474,49 @@
       "title": "Routine gespeichert",
       "body": "Wählen Sie Profile in der Tabelle aus und führen Sie sie über das Menü Agent aus, oder planen Sie sie auf der Seite Agent.",
       "open": "Routine öffnen"
+    }
+  },
+  "scripts": {
+    "title": "Skripte",
+    "description": "Auf diesem Gerät gespeicherte Automatisierungsskripte. Ein KI-Agent schreibt sie über das MCP-Toolset „scripts“, oder du speicherst eine Aufnahme als Skript.",
+    "listLabel": "Skripte",
+    "summary": "Knoten: {{count}} · {{date}}",
+    "valid": "Gültig",
+    "invalid": "Fehler: {{count}}",
+    "warnings": "Warnungen: {{count}}",
+    "canvasLabel": "Ablauf von {{name}}",
+    "empty": {
+      "title": "Noch keine Skripte",
+      "description": "Verbinde einen KI-Agenten mit dem Toolset „scripts“ oder nimm einen Ablauf auf und speichere ihn als Skript."
+    },
+    "nodes": {
+      "start": "Start",
+      "navigate": "Seite öffnen",
+      "click": "Klicken",
+      "type": "Tippen",
+      "wait_for": "Warten auf",
+      "sleep": "Pause",
+      "if_else": "Wenn / sonst",
+      "loop": "Schleife",
+      "try_catch": "Versuch / Fehler",
+      "set_var": "Variable setzen",
+      "extract": "Von Seite lesen",
+      "press_key": "Taste drücken",
+      "scroll": "Scrollen",
+      "screenshot": "Screenshot",
+      "hold": "Gedrückt halten",
+      "totp_code": "2FA-Code",
+      "sub_flow": "Skript ausführen"
+    },
+    "handles": {
+      "next": "weiter",
+      "error": "Fehler",
+      "true": "wahr",
+      "false": "falsch",
+      "loop_body": "jeweils",
+      "loop_done": "fertig",
+      "try": "versuch",
+      "catch": "fehler"
     }
   }
 }

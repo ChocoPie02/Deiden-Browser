@@ -19,6 +19,7 @@ import {
   LuUser,
   LuUsers,
   LuWifi,
+  LuWorkflow,
 } from "react-icons/lu";
 import { useMotionAllowed } from "@/hooks/use-motion-allowed";
 import { type CoachAnchorId, tipAnchor } from "@/lib/coach-mark";
@@ -49,6 +50,7 @@ export type AppPage =
   | "import"
   | "shortcuts"
   | "previews"
+  | "scripts"
   | "trash";
 
 const CLICK_THRESHOLD = 5;
@@ -240,6 +242,7 @@ export const PAGE_ICONS: Record<AppPage, PageIcon> = {
   import: LuDownload,
   shortcuts: LuKeyboard,
   previews: LuLayoutGrid,
+  scripts: LuWorkflow,
   trash: LuTrash2,
   settings: LuSettings,
 };
@@ -257,6 +260,7 @@ const PAGE_ORDER: AppPage[] = [
   "import",
   "shortcuts",
   "previews",
+  "scripts",
   "trash",
   "settings",
 ];
@@ -442,6 +446,13 @@ const MORE_PAGES: Array<MoreMenuItem & { page: AppPage }> = [
     Icon: PAGE_ICONS.previews,
     labelKey: "rail.more.previews",
     hintKey: "rail.more.previewsHint",
+  },
+  {
+    id: "scripts",
+    page: "scripts",
+    Icon: PAGE_ICONS.scripts,
+    labelKey: "rail.more.scripts",
+    hintKey: "rail.more.scriptsHint",
   },
   {
     id: "trash",

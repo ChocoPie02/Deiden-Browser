@@ -3049,7 +3049,9 @@
       "feedback": "发送反馈",
       "feedbackHint": "报告问题或分享想法",
       "previews": "实时预览",
-      "previewsHint": "一览所有运行中的配置文件"
+      "previewsHint": "一览所有运行中的配置文件",
+      "scripts": "脚本",
+      "scriptsHint": "此设备上的自动化流程"
     },
     "network": "网络",
     "integrations": "集成",
@@ -3072,7 +3074,8 @@
     "cookieBot": "Cookie Bot",
     "trash": "回收站",
     "agent": "智能体",
-    "previews": "实时预览"
+    "previews": "实时预览",
+    "scripts": "脚本"
   },
   "encryption": {
     "required": {
@@ -5471,6 +5474,49 @@
       "title": "例程已保存",
       "body": "在表格中选择配置文件，从智能体菜单运行，或在智能体页面设置计划。",
       "open": "打开例程"
+    }
+  },
+  "scripts": {
+    "title": "脚本",
+    "description": "保存在此设备上的自动化脚本。AI 代理通过 MCP scripts 工具集编写，或将录制内容保存为脚本。",
+    "listLabel": "脚本",
+    "summary": "节点：{{count}} · {{date}}",
+    "valid": "有效",
+    "invalid": "错误：{{count}}",
+    "warnings": "警告：{{count}}",
+    "canvasLabel": "{{name}} 的流程",
+    "empty": {
+      "title": "还没有脚本",
+      "description": "用 scripts 工具集连接 AI 代理，或录制流程并保存为脚本。"
+    },
+    "nodes": {
+      "start": "开始",
+      "navigate": "打开页面",
+      "click": "点击",
+      "type": "输入",
+      "wait_for": "等待",
+      "sleep": "暂停",
+      "if_else": "如果 / 否则",
+      "loop": "循环",
+      "try_catch": "尝试 / 捕获",
+      "set_var": "设置变量",
+      "extract": "读取页面",
+      "press_key": "按键",
+      "scroll": "滚动",
+      "screenshot": "截图",
+      "hold": "长按",
+      "totp_code": "2FA 验证码",
+      "sub_flow": "运行脚本"
+    },
+    "handles": {
+      "next": "下一步",
+      "error": "错误",
+      "true": "是",
+      "false": "否",
+      "loop_body": "每次",
+      "loop_done": "完成",
+      "try": "尝试",
+      "catch": "捕获"
     }
   }
 }
