@@ -488,6 +488,14 @@ fn beside(path: &str, name: &str) -> Option<String> {
   Some(format!("{}{name}", &path[..=end]))
 }
 
+fn standard_downloads_error(error: crate::standard_downloads::WatchError) -> McpError {
+  McpError {
+    code: -32000,
+    message: format!("The downloads of this browser cannot be read: {error}"),
+    data: None,
+  }
+}
+
 fn invalid_download_argument(message: &str) -> McpError {
   McpError {
     code: -32602,
@@ -7106,7 +7114,7 @@ impl McpServer {
       },
       McpTool {
         name: "list_downloads".to_string(),
-        description: "List the downloads of a running profile, the ones that wait for a decision first, then the rest newest first, at most 100: id, url, file_name, state (in_progress, completed, canceled or interrupted), received_bytes, total_bytes when known, tab_id (the tab that started it, as list_tabs names it), and awaiting while the person would have to decide: permission (the page asked to download several files and the tab asks whether to allow them; the entry is the tab's and its id is the tab id), location (the browser asks where to save the file) or warning (an insecure or dangerous file held until it is kept or discarded). Decide those with confirm_download. Downloads started earlier, by the person or by another call, are listed too.".to_string(),
+        description: "List the downloads of a running profile, the ones that wait for a decision first, then the rest newest first, at most 100: id, url, file_name, state (in_progress, completed, canceled or interrupted), received_bytes, total_bytes when known, tab_id (the tab that started it, as list_tabs names it), and awaiting while the person would have to decide: permission (the page asked to download several files and the tab asks whether to allow them; the entry is the tab's and its id is the tab id), location (the browser asks where to save the file) or warning (an insecure or dangerous file held until it is kept or discarded). Decide those with confirm_download. Downloads started earlier, by the person or by another call, are listed too. On a Fury profile nothing waits: the browser saves each download in its download folder, and only those begun since the profile started are listed.".to_string(),
         input_schema: serde_json::json!({
           "type": "object",
           "properties": {
@@ -7121,7 +7129,7 @@ impl McpServer {
       },
       McpTool {
         name: "confirm_download".to_string(),
-        description: "Decide what a list_downloads entry waits for, as the person would, and close the browser's prompt or dialog. permission: accept allows the site's automatic downloads and the waiting files download; deny blocks the site's automatic downloads. location: accept saves the file in the folder the browser suggests, under file_name when given; deny cancels the download. warning: accept keeps the file; deny deletes it. Call list_downloads again for the outcome.".to_string(),
+        description: "Decide what a list_downloads entry waits for, as the person would, and close the browser's prompt or dialog. permission: accept allows the site's automatic downloads and the waiting files download; deny blocks the site's automatic downloads. location: accept saves the file in the folder the browser suggests, under file_name when given; deny cancels the download. warning: accept keeps the file; deny deletes it. On a Fury profile, accept false cancels a download still in progress, and file_name is refused. Call list_downloads again for the outcome.".to_string(),
         input_schema: serde_json::json!({
           "type": "object",
           "properties": {
@@ -11616,9 +11624,19 @@ impl McpServer {
       .and_then(serde_json::Value::as_bool)
       .unwrap_or(false);
     let target = self.resolve_cdp_target(profile_id).await?;
-    let reply = self
-      .send_cdp(&target, "Wayfern.getDownloads", serde_json::json!({}))
-      .await?;
+    let reply =
+      match crate::cdp_target::run_command(&target, "Wayfern.getDownloads", serde_json::json!({}))
+        .await
+      {
+        Ok(reply) => reply,
+        Err(error) if error.is_unknown_method() && !target.is_remote() => {
+          let profile = self.get_wayfern_profile(profile_id)?;
+          crate::standard_downloads::list(&profile)
+            .await
+            .map_err(standard_downloads_error)?
+        }
+        Err(error) => return Err(command_error("Wayfern.getDownloads", error)),
+      };
     Self::json_content(&crate::mcp_views::downloads(&reply, awaiting_only))
   }
 
@@ -11638,6 +11656,11 @@ impl McpServer {
       })?;
     let file_name = download_file_name(arguments, accept)?;
     let target = self.resolve_cdp_target(profile_id).await?;
+    if !target.is_remote() && !self.has_download_domain(&target).await? {
+      return self
+        .confirm_standard_download(profile_id, id, accept, file_name.is_some())
+        .await;
+    }
     let save_to = match file_name {
       None => None,
       Some(name) => {
@@ -11660,6 +11683,56 @@ impl McpServer {
       "type": "text",
       "text": "Decided. Call list_downloads for the outcome."
     }] }))
+  }
+
+  /// Whether the browser holds downloads for a decision (Wayfern). Fury does
+  /// not: it saves them, and only a running one can be cancelled.
+  async fn has_download_domain(&self, target: &CdpTarget) -> Result<bool, McpError> {
+    match crate::cdp_target::run_command(target, "Wayfern.getDownloads", serde_json::json!({}))
+      .await
+    {
+      Ok(_) => Ok(true),
+      Err(error) if error.is_unknown_method() => Ok(false),
+      Err(error) => Err(command_error("Wayfern.getDownloads", error)),
+    }
+  }
+
+  /// confirm_download on a browser that saves downloads itself: `accept:
+  /// false` cancels a running one; nothing waits to be allowed or named.
+  async fn confirm_standard_download(
+    &self,
+    profile_id: &str,
+    id: &str,
+    accept: bool,
+    named: bool,
+  ) -> Result<serde_json::Value, McpError> {
+    if named {
+      return Err(invalid_download_argument(
+        "This browser saves downloads itself, in its download folder; file_name cannot be chosen",
+      ));
+    }
+    if accept {
+      return Ok(serde_json::json!({ "content": [{
+        "type": "text",
+        "text": "This browser saves downloads without asking; nothing waited. Call list_downloads for the outcome."
+      }] }));
+    }
+    let profile = self.get_wayfern_profile(profile_id)?;
+    let text = match crate::standard_downloads::cancel(&profile, id)
+      .await
+      .map_err(standard_downloads_error)?
+    {
+      crate::standard_downloads::Cancel::Cancelled => "Cancelled.",
+      crate::standard_downloads::Cancel::AlreadyEnded => {
+        "The download already ended; it was not changed."
+      }
+      crate::standard_downloads::Cancel::Unknown => {
+        return Err(invalid_download_argument(
+          "No download with this id; call list_downloads for the ids",
+        ))
+      }
+    };
+    Ok(serde_json::json!({ "content": [{ "type": "text", "text": text }] }))
   }
 
   /// The index the caller named, directly or as a stable element id (`e12`)

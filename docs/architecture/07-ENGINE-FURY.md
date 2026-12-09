@@ -99,7 +99,7 @@ Konsekuensinya:
 | Ketik | `Vellum.inscribe` | Key event dari model ketik Deiden (`human_typing`), `typed_with: key_events` | 6.5a |
 | Persepsi halaman, locator | `Wayfern.capturePagePerception`, `resolveLocator` | Skrip persepsi dan resolver di halaman (`Runtime.evaluate`), `engine: fallback` | 6.5b |
 | Ekstraksi terstruktur | `Wayfern.extractStructured` | Belum ada; ditolak dengan `ENGINE_FEATURE_UNSUPPORTED` (bukan lagi "browser terlalu tua") | 6.5b menolak, padanan menyusul |
-| Download | `Wayfern.getDownloads`, `confirmDownload` | `Browser.setDownloadBehavior` + event `Browser.download*` | 6.5c |
+| Download | `Wayfern.getDownloads`, `confirmDownload` (download ditahan sampai diputuskan) | `standard_downloads.rs`: `Browser.setDownloadBehavior` + event `Browser.download*` sejak launch. Fury menyimpan sendiri; agent bisa melihat dan membatalkan, tidak bisa memilih nama file | 6.5c |
 | Recorder, element picker, synchronizer | `Wayfern.enableInputCapture`, `startElementPicker` | Skrip di halaman + `Runtime.addBinding` | 6.5d |
 | Agent tasks | `Wayfern.agent*` | Tidak ada; dikunci untuk Fury (K3) | 6.5d |
 
