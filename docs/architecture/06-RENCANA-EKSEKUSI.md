@@ -1,10 +1,28 @@
 # Rencana Eksekusi Bertahap (v2): Tahap 1 Script Builder + MCP & Engine Fury
 
-**Status:** DRAFT v2, menunggu persetujuan user. Belum ada kode yang diubah.
+**Status:** v2 disetujui 2026-12-08; sedang dikerjakan. Lihat **Progres** di bawah.
 **Tanggal:** 2026-12-07 · **Menggantikan:** v1 (langkah 1.1–1.16 / 2.0–2.8, isinya diserap ke fase di bawah)
 **Acuan:** [00-OVERVIEW](00-OVERVIEW.md) · [Engine Fury](07-ENGINE-FURY.md) · [Tahap 1](01-TAHAP-1-SCRIPT-BUILDER-MCP.md) · [Tahap 2](02-TAHAP-2-CROSS-OS-FINGERPRINT-POOL.md) · [PHASE2_CAMOUFOX](../PHASE2_CAMOUFOX.md) (usang)
 
 > **Perubahan engine (2026-12-08, keputusan user):** Wayfern dan Camoufox diganti oleh **Fury** (Chromium 155, patch BSD-3/AGPL) sebagai satu-satunya engine, dengan `fingerprintjs` sebagai alat QA fingerprint. Fase 6 lama (Camoufox) diganti Fase 6 Fury. Rincian di [07-ENGINE-FURY](07-ENGINE-FURY.md).
+
+## Progres (per 2026-12-09)
+
+| Fase | Status | Catatan |
+|---|---|---|
+| 0 Fondasi | Selesai | Test lama diperbaiki, CI hijau, paket Linux memakai nama Deiden |
+| 1 MCP lokal | Selesai | Endpoint `/mcp`, biner `deiden-mcp`, installer klien |
+| 2 Inti script engine | Selesai | |
+| 3 Driver CDP + secret | Selesai | `McpToolDriver`, `profile_secrets`, template/redactor |
+| 4 Toolset MCP `scripts` | Selesai | Skenario "selesai jika" belum diuji di profil nyata |
+| 5 Perluasan | Selesai | 5.1 kontrol alur + sub-flow, 5.2 batch, 5.3 rekaman → skrip, 5.4 recipe lokal |
+| 6 Fury | Sebagian | 6.0–6.7 selesai; 6.6 harness ada, test e2e Fury belum pernah jalan di Windows/macOS; 6.8 ditahan (lihat bawah); 6.9 Linux ditunda (K1) |
+| 7 Editor XYFlow | Selesai (PR) | 7.1 kanvas, 7.2 editor, 7.3 debug console + Record + secrets |
+
+**Belum siap rilis:**
+- E2E native (`e2e:ui`, `e2e:integrations`, `e2e:browser`) belum dijalankan untuk Fase 5–7; kontainer pengembangan tidak punya desktop/WebDriver.
+- Fury belum diuji end-to-end di Windows lewat app (baru spike 6.0 dengan CLI). Fury belum jadi engine default.
+- 6.8 (hapus Wayfern/Camoufox) menunggu paritas Fury: element picker, `extractStructured`, synchronizer dan agent tasks masih khusus Wayfern (K2).
 
 v2 ini lahir dari review ulang kode. Ternyata ada beberapa asumsi di blueprint Tahap 1–2 yang tidak cocok dengan kode sebenarnya. Asumsi-asumsi itu dicatat di **Register Bug & Risiko**. Fase-fasenya disusun ulang supaya pemblokir besar dikerjakan lebih dulu.
 

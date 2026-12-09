@@ -151,7 +151,7 @@
       "bash -c 'cd src-tauri && cargo test --lib'"
     ],
     "**/*.{rs,ts,tsx,js,jsx,md}": [
-      "typos"
+      "typos --force-exclude"
     ]
   }
 }
