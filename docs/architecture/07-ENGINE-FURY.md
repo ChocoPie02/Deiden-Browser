@@ -97,7 +97,8 @@ Konsekuensinya:
 | --- | --- | --- | --- |
 | Pointer: klik, drag, scroll, hover | `Vellum.*` | `Input.dispatchMouseEvent` dengan jalur di-ease dan dwell acak; terdeteksi otomatis saat `Vellum.acquire` tidak dikenal | 6.5a |
 | Ketik | `Vellum.inscribe` | Key event dari model ketik Deiden (`human_typing`), `typed_with: key_events` | 6.5a |
-| Persepsi halaman, locator, ekstraksi | `Wayfern.capturePagePerception`, `resolveLocator`, `extractStructured` | Resolver di halaman (`Runtime.evaluate`) | 6.5b |
+| Persepsi halaman, locator | `Wayfern.capturePagePerception`, `resolveLocator` | Skrip persepsi dan resolver di halaman (`Runtime.evaluate`), `engine: fallback` | 6.5b |
+| Ekstraksi terstruktur | `Wayfern.extractStructured` | Belum ada; ditolak dengan `ENGINE_FEATURE_UNSUPPORTED` (bukan lagi "browser terlalu tua") | 6.5b menolak, padanan menyusul |
 | Download | `Wayfern.getDownloads`, `confirmDownload` | `Browser.setDownloadBehavior` + event `Browser.download*` | 6.5c |
 | Recorder, element picker, synchronizer | `Wayfern.enableInputCapture`, `startElementPicker` | Skrip di halaman + `Runtime.addBinding` | 6.5d |
 | Agent tasks | `Wayfern.agent*` | Tidak ada; dikunci untuk Fury (K3) | 6.5d |

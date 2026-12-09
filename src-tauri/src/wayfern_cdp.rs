@@ -112,6 +112,14 @@ impl std::fmt::Display for WayfernError {
   }
 }
 
+impl WayfernError {
+  /// Whether the browser does not know the command: an engine without the
+  /// Wayfern domains (Fury), where the caller answers from the page instead.
+  pub fn is_unknown_method(&self) -> bool {
+    matches!(self, Self::Cdp(error) if error.is_unknown_method())
+  }
+}
+
 impl From<CdpError> for WayfernError {
   fn from(error: CdpError) -> Self {
     Self::Cdp(error)
@@ -1669,6 +1677,8 @@ pub(crate) mod test_support {
     /// A browser without the Vellum domain, as Fury is: every `Vellum.*`
     /// command is an unknown method.
     NoVellum,
+    /// Fury: neither `Vellum.*` nor `Wayfern.*` exists, only standard CDP.
+    Fury,
     /// The node has no box: the page aims at nothing and the DOM has no quads.
     HiddenControl,
     /// The node is in a frame: the page leaves its position to the DOM.
@@ -1775,10 +1785,15 @@ pub(crate) mod test_support {
 
             let mut follow_up: Option<Value> = None;
             let reply = match method {
-              m if behaviour == Fake::NoVellum && m.starts_with("Vellum.") => serde_json::json!({
+              m if (behaviour == Fake::NoVellum && m.starts_with("Vellum."))
+                || (behaviour == Fake::Fury
+                  && (m.starts_with("Vellum.") || m.starts_with("Wayfern."))) =>
+              {
+                serde_json::json!({
                 "id": id,
                 "error": { "code": -32601, "message": format!("'{m}' wasn't found") }
-              }),
+                })
+              }
               "Vellum.acquire" => ok(serde_json::json!({ "pointer": "0000000000000001" })),
               "Vellum.glide" => ok(serde_json::json!({ "samples": 23, "durationMs": 412.5 })),
               "Vellum.strike" if behaviour == Fake::StrikeFails => error("Surface went away"),
