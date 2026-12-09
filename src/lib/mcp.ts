@@ -29,6 +29,7 @@ export const OPTIONAL_TOOLSETS = [
   "extensions",
   "cookies",
   "sync",
+  "scripts",
   "remote",
   "recipes",
 ] as const;

@@ -80,6 +80,9 @@ export const commandCoverage = {
       "profile_totp::add_profile_totp",
       "profile_totp::delete_profile_totp",
       "profile_totp::get_profile_totp_codes",
+      "profile_secrets::list_profile_secrets",
+      "profile_secrets::set_profile_secret",
+      "profile_secrets::delete_profile_secret",
       "ephemeral_dirs::get_ephemeral_storage_status",
       "rename_profile",
       "detect_existing_profiles",
@@ -400,6 +403,18 @@ export const commandCoverage = {
       "recipes::update_agent_recipe",
       "recipes::delete_agent_recipe",
       "recipes::run_agent_recipe_now",
+    ],
+  },
+  scripts: {
+    suite: "integrations",
+    level: "integration",
+    commands: [
+      "script_builder::commands::list_scripts",
+      "script_builder::commands::get_script",
+      "script_builder::commands::save_script",
+      "script_builder::commands::delete_script",
+      "script_builder::commands::validate_script",
+      "script_builder::commands::debug_run_script",
     ],
   },
   schedules: {

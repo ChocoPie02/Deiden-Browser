@@ -1,7 +1,7 @@
 # Flatpak manifest for Deiden Browser.
 #
 # This repackages the .deb that `pnpm tauri build --bundles deb` produces. It
-# takes only Deiden's own files from it (the app, the deiden-proxy and xray
+# takes only Deiden's own files from it (the app, the donut-proxy and xray
 # sidecars, the desktop entry and the icons) and links against the WebKitGTK,
 # GTK and OpenSSL of the GNOME runtime. Nothing from the build host's /usr/lib
 # is copied: those libraries would shadow the runtime's and break it.
@@ -153,7 +153,7 @@ modules:
     build-commands:
       - ar x deiden.deb
       - mkdir deb && tar -xf data.tar.* -C deb
-      - install -Dm755 -t /app/bin deb/usr/bin/donutbrowser deb/usr/bin/deiden-proxy deb/usr/bin/xray
+      - install -Dm755 -t /app/bin deb/usr/bin/donutbrowser deb/usr/bin/donut-proxy deb/usr/bin/xray
       # Tauri resolves its resource directory to <prefix>/lib/<productName>.
       - mkdir -p /app/lib && cp -r deb/usr/lib/Deiden /app/lib/Deiden
       - install -Dm644 -t /app/share/applications deb/usr/share/applications/Deiden.desktop

@@ -46,6 +46,16 @@ export type BackendErrorCode =
   | "TOTP_LABEL_TOO_LONG"
   | "TOTP_LIMIT_REACHED"
   | "TOTP_ENTRY_NOT_FOUND"
+  | "SECRET_NAME_INVALID"
+  | "SECRET_VALUE_EMPTY"
+  | "SECRET_VALUE_TOO_LONG"
+  | "SECRET_LIMIT_REACHED"
+  | "SECRET_NOT_FOUND"
+  | "SCRIPT_NOT_FOUND"
+  | "INVALID_SCRIPT_ID"
+  | "SCRIPT_NEWER_SCHEMA"
+  | "SCRIPT_UNREADABLE"
+  | "SCRIPT_INVALID_JSON"
   | "DNS_BLOCKLIST_INVALID"
   | "WEBRTC_MODE_INVALID"
   | "TEMPLATE_NOT_FOUND"
@@ -617,6 +627,34 @@ export function translateBackendError(t: TFunction, err: unknown): string {
       return t("backendErrors.totpLimitReached");
     case "TOTP_ENTRY_NOT_FOUND":
       return t("backendErrors.totpEntryNotFound");
+    case "SECRET_NAME_INVALID":
+      return t("backendErrors.secretNameInvalid", {
+        max: parsed.params?.max ?? "",
+      });
+    case "SECRET_VALUE_EMPTY":
+      return t("backendErrors.secretValueEmpty");
+    case "SECRET_VALUE_TOO_LONG":
+      return t("backendErrors.secretValueTooLong", {
+        max: parsed.params?.max ?? "",
+      });
+    case "SECRET_LIMIT_REACHED":
+      return t("backendErrors.secretLimitReached", {
+        max: parsed.params?.max ?? "",
+      });
+    case "SECRET_NOT_FOUND":
+      return t("backendErrors.secretNotFound");
+    case "SCRIPT_NOT_FOUND":
+      return t("backendErrors.scriptNotFound");
+    case "INVALID_SCRIPT_ID":
+      return t("backendErrors.invalidScriptId");
+    case "SCRIPT_NEWER_SCHEMA":
+      return t("backendErrors.scriptNewerSchema", {
+        schema: parsed.params?.schema ?? "",
+      });
+    case "SCRIPT_UNREADABLE":
+      return t("backendErrors.scriptUnreadable");
+    case "SCRIPT_INVALID_JSON":
+      return t("backendErrors.scriptInvalidJson");
     case "DNS_BLOCKLIST_INVALID":
       return t("backendErrors.dnsBlocklistInvalid");
     case "WEBRTC_MODE_INVALID":

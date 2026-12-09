@@ -231,6 +231,11 @@ const STOPS: ToolHints = hints(false, false, true, false);
 /// test forbids.
 fn tool_hints(name: &str) -> Option<ToolHints> {
   Some(match name {
+    "list_scripts" | "get_script" | "get_script_schema" | "validate_script" => READS,
+    "create_script" => ADDS,
+    "update_script" | "delete_script" => CHANGES,
+    "debug_run_script" => ACTS_ON_PAGE,
+    "inspect_page_locators" => READS_PAGE,
     "list_profiles"
     | "get_profile"
     | "list_tags"
@@ -718,6 +723,16 @@ pub struct McpServer {
 /// page state a caller is looking at. Every caller reached this machine over
 /// the cloud bridge with an account credential, so tools that read the local
 /// filesystem or export stored secrets are refused to all of them.
+/// What `McpServer::call_tool_internal` returns: the tool's answer, or its
+/// stable code (when it has one) and its text.
+pub(crate) type InternalToolCall<'a> = std::pin::Pin<
+  Box<
+    dyn std::future::Future<Output = Result<serde_json::Value, (Option<String>, String)>>
+      + Send
+      + 'a,
+  >,
+>;
+
 #[derive(Clone, Copy)]
 pub(crate) struct McpCaller<'a> {
   /// The session id echoed back by the caller, when it opened one at all.
@@ -4963,6 +4978,10 @@ impl McpServer {
         // REST equivalents already are.
         | "run_profile_remote"
         | "stop_remote_session"
+        // A debug run drives the browser node by node; reading the page's
+        // targets is a page read like get_interactive_elements.
+        | "debug_run_script"
+        | "inspect_page_locators"
     )
   }
 
@@ -7327,6 +7346,7 @@ impl McpServer {
       },
     ];
     tools.extend(profile_tools::tools());
+    tools.extend(script_tools::tools());
     tools
   }
 
@@ -7514,6 +7534,34 @@ impl McpServer {
     Ok(serde_json::json!({ "tools": tools }))
   }
 
+  /// A tool call from inside the app (the script executor), through the same
+  /// checks, console and limits as an agent's call, with no MCP session. The
+  /// error comes back as its stable code, when it has one, and its text.
+  pub(crate) fn call_tool_internal<'a>(
+    &'a self,
+    tool: &'a str,
+    arguments: serde_json::Value,
+  ) -> InternalToolCall<'a> {
+    // Boxed: a script tool runs other tools through here, so the call can
+    // reach itself.
+    Box::pin(async move {
+      let caller = McpCaller {
+        session: None,
+        toolsets: None,
+      };
+      self
+        .handle_tool_call(
+          caller,
+          Some(serde_json::json!({ "name": tool, "arguments": arguments })),
+        )
+        .await
+        .map_err(|error| {
+          let code = Self::error_code_of(&error);
+          ((code != "TOOL_ERROR").then_some(code), error.message)
+        })
+    })
+  }
+
   async fn handle_tool_call(
     &self,
     caller: McpCaller<'_>,
@@ -7623,10 +7671,17 @@ impl McpServer {
         );
       }
       Err(e) => {
+        // A typing failure quotes what the field holds, which can be the
+        // text just typed: a password in a plain field, a script's secret.
+        let error_code = Self::error_code_of(e);
+        let message = if error_code == "TYPE_NOT_APPLIED" {
+          "<withheld>"
+        } else {
+          e.message.as_str()
+        };
         log::warn!(
-          "MCP tool call failed tool={tool_name} profile={profile_id} code={} elapsed_ms={elapsed_ms} err={:?}",
+          "MCP tool call failed tool={tool_name} profile={profile_id} code={} error_code={error_code} elapsed_ms={elapsed_ms} err={message:?}",
           e.code,
-          e.message
         );
       }
     }
@@ -8160,11 +8215,14 @@ impl McpServer {
       "get_cookie_bot_usage" => Self::handle_get_cookie_bot_usage(arguments).await,
       _ => match self.dispatch_profile_tool(tool_name, arguments).await {
         Some(result) => result,
-        None => Err(McpError {
-          code: -32602,
-          message: format!("Unknown tool: {tool_name}"),
-          data: None,
-        }),
+        None => match Box::pin(self.dispatch_script_tool(tool_name, arguments)).await {
+          Some(result) => result,
+          None => Err(McpError {
+            code: -32602,
+            message: format!("Unknown tool: {tool_name}"),
+            data: None,
+          }),
+        },
       },
     }
   }
@@ -14007,6 +14065,9 @@ fn cloud_failure_sentence(code: &str) -> Option<&'static str> {
 #[path = "mcp_server_profile_tools.rs"]
 mod profile_tools;
 
+#[path = "mcp_server_script_tools.rs"]
+mod script_tools;
+
 #[cfg(test)]
 #[path = "mcp_server_browser_tests.rs"]
 mod browser_tests;
@@ -14262,7 +14323,7 @@ mod tests {
     // tool was added or removed on purpose.
     assert_eq!(
       tools.len(),
-      129,
+      138,
       "the tool list is a published contract; update this number deliberately"
     );
 
