@@ -2988,6 +2988,7 @@
     "agentPlanRequired": "Credits für den Agenten gibt es mit einem kostenpflichtigen Tarif.",
     "taskBudget": "Die Aufgabe hat ihr Credit-Limit erreicht.",
     "agentUnsupported": "Diese Browserversion kann den Agenten nicht ausführen. Aktualisiere Wayfern.",
+    "agentFuryNeedsModel": "Der Agent arbeitet in Fury-Profilen mit deinem eigenen Modell. Lege eines unter Einstellungen > KI-Agent fest.",
     "agentBusy": "Dieses Profil führt bereits eine Aufgabe aus.",
     "agentTokenRequired": "Der Agent konnte sich nicht anmelden. Versuche es erneut.",
     "agentEngineFailed": "Der Agent konnte das nicht tun.",

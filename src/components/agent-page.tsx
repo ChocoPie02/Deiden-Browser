@@ -122,7 +122,7 @@ export function AgentPage({
           agentConsole={agentConsole}
           consoleState={consoleState}
           canSchedule={canUseScheduledAutomation(cloudUser)}
-          integrations={hasAgentIntegrations(cloudUser)}
+          integrations={hasAgentIntegrations(cloudUser) && !agent.local}
           seed={chatSeed}
           onConnectAgent={onConnectAgent}
           onOpenAccount={onOpenAccount}

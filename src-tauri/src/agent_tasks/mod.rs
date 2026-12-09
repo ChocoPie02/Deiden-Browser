@@ -15,6 +15,7 @@ mod briefing;
 pub mod chat;
 pub mod chat_sync;
 mod cloud;
+mod cron;
 mod engine;
 mod history;
 pub mod host;
@@ -22,6 +23,7 @@ pub mod inbox;
 pub mod integrations;
 pub mod llm;
 mod local_engine;
+mod local_store;
 mod logins;
 pub mod memory;
 #[cfg(feature = "e2e")]
@@ -220,6 +222,17 @@ fn publish(batch: &Batch) {
 
 // ---- Entitlement and engine support ----
 
+/// Whether the agent can work in this profile. Wayfern carries the cloud
+/// engine; Fury has none of its own and works only with the local engine.
+pub(crate) fn ensure_drivable(profile: &crate::profile::BrowserProfile) -> Result<(), String> {
+  match profile.browser.as_str() {
+    "wayfern" => Ok(()),
+    "fury" if local_engine::wanted() => Ok(()),
+    "fury" => Err(crate::backend_error("AGENT_FURY_NEEDS_MODEL")),
+    _ => Err(crate::backend_error("AGENT_UNSUPPORTED")),
+  }
+}
+
 async fn ensure_entitled() -> Result<(), String> {
   #[cfg(feature = "e2e")]
   if mock::active() {
@@ -241,6 +254,9 @@ async fn ensure_entitled() -> Result<(), String> {
 async fn can_schedule() -> bool {
   #[cfg(feature = "e2e")]
   if mock::active() {
+    return true;
+  }
+  if local_store::active() {
     return true;
   }
   crate::cloud_auth::CLOUD_AUTH
@@ -673,9 +689,7 @@ async fn start_task(batch_id: String, index: usize, profile_id: String, order: O
   // The engine's task, or none when the task ended before the engine had it.
   let outcome: Result<Option<String>, String> = async {
     let profile = load_profile(&profile_id)?;
-    if profile.browser != "wayfern" {
-      return Err(crate::backend_error("AGENT_UNSUPPORTED"));
-    }
+    ensure_drivable(&profile)?;
     let in_a_run = store().busy(&profile_id, Some((&batch_id, index)));
     if in_a_run || chat::busy(&profile_id, None) {
       return Err(crate::backend_error("AGENT_BUSY"));

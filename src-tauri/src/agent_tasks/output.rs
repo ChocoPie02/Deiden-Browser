@@ -254,6 +254,10 @@ pub async fn table(routine_id: &str, batch_id: Option<&str>) -> Result<Table, St
     let _ = url;
     return super::mock::table(routine_id, batch_id);
   }
+  if super::local_store::active() {
+    let _ = url;
+    return super::local_store::table(routine_id, batch_id);
+  }
   super::cloud::call("table", reqwest::Method::GET, url, None).await
 }
 

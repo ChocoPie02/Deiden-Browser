@@ -2988,6 +2988,7 @@
     "agentPlanRequired": "Agent credits come with a paid plan.",
     "taskBudget": "The task reached its credit cap.",
     "agentUnsupported": "This browser version cannot run the agent. Update Wayfern.",
+    "agentFuryNeedsModel": "The agent works in Fury profiles with your own model. Set one in Settings > AI agent.",
     "agentBusy": "This profile is already running a task.",
     "agentTokenRequired": "The agent could not sign in. Try again.",
     "agentEngineFailed": "The agent could not do that.",

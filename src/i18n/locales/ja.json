@@ -2988,6 +2988,7 @@
     "agentPlanRequired": "エージェントのクレジットは有料プランに含まれます。",
     "taskBudget": "タスクがクレジット上限に達しました。",
     "agentUnsupported": "このブラウザのバージョンではエージェントを実行できません。Wayfern を更新してください。",
+    "agentFuryNeedsModel": "Fury プロファイルでは、ご自身のモデルでエージェントが動作します。設定 > AIエージェントで設定してください。",
     "agentBusy": "このプロファイルはすでにタスクを実行中です。",
     "agentTokenRequired": "エージェントがサインインできませんでした。もう一度お試しください。",
     "agentEngineFailed": "エージェントはその操作を実行できませんでした。",

@@ -2988,6 +2988,7 @@
     "agentPlanRequired": "Ajan kredileri ücretli planlarla gelir.",
     "taskBudget": "Görev kredi sınırına ulaştı.",
     "agentUnsupported": "Bu tarayıcı sürümü ajanı çalıştıramaz. Wayfern'i güncelle.",
+    "agentFuryNeedsModel": "Ajan, Fury profillerinde kendi modelinle çalışır. Ayarlar > Yapay zekâ ajanı bölümünden bir model ayarla.",
     "agentBusy": "Bu profil zaten bir görev çalıştırıyor.",
     "agentTokenRequired": "Ajan oturum açamadı. Yeniden dene.",
     "agentEngineFailed": "Ajan bunu yapamadı.",

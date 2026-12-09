@@ -114,7 +114,7 @@ import {
   parseBackendError,
   translateBackendError,
 } from "@/lib/backend-errors";
-import { isCrossOsProfile } from "@/lib/browser-utils";
+import { isAgentProfile, isCrossOsProfile } from "@/lib/browser-utils";
 import { fireSprinkleConfetti } from "@/lib/confetti";
 import {
   canUseCookieBot,
@@ -485,7 +485,7 @@ export default function Home() {
   const agentIntroProfile = useMemo(() => {
     let best: BrowserProfile | null = null;
     for (const profile of profiles) {
-      if (profile.browser !== "wayfern" || isCrossOsProfile(profile)) continue;
+      if (!isAgentProfile(profile) || isCrossOsProfile(profile)) continue;
       const at = profile.last_launch ?? 0;
       if (!best || at > (best.last_launch ?? 0)) best = profile;
     }

@@ -157,6 +157,9 @@ async fn fetch() -> Result<Vec<Playbook>, String> {
   if super::mock::active() {
     return Ok(super::mock::playbooks());
   }
+  if super::local_store::active() {
+    return Ok(super::local_store::playbooks());
+  }
   let url = format!("{}/playbooks", super::cloud::base());
   let listed: Listed =
     super::cloud::call_with("playbooks", reqwest::Method::GET, url, None, PLAYBOOK_CODES).await?;
@@ -217,6 +220,11 @@ pub async fn create_agent_playbook(playbook: PlaybookDraft) -> Result<Playbook, 
     changed();
     return Ok(saved);
   }
+  if super::local_store::active() {
+    let saved = super::local_store::save_playbook(None, draft)?;
+    changed();
+    return Ok(saved);
+  }
   let url = format!("{}/playbooks", super::cloud::base());
   let body = serde_json::to_value(draft).unwrap_or(Value::Null);
   let saved = super::cloud::call_with(
@@ -245,6 +253,11 @@ pub async fn update_agent_playbook(
     changed();
     return Ok(saved);
   }
+  if super::local_store::active() {
+    let saved = super::local_store::save_playbook(Some(id), draft)?;
+    changed();
+    return Ok(saved);
+  }
   let url = format!("{}/playbooks/{id}", super::cloud::base());
   let body = serde_json::to_value(draft).unwrap_or(Value::Null);
   let saved = super::cloud::call_with(
@@ -266,6 +279,11 @@ pub async fn delete_agent_playbook(id: String) -> Result<(), String> {
   #[cfg(feature = "e2e")]
   if super::mock::active() {
     super::mock::delete_playbook(&id)?;
+    changed();
+    return Ok(());
+  }
+  if super::local_store::active() {
+    super::local_store::delete_playbook(&id)?;
     changed();
     return Ok(());
   }
