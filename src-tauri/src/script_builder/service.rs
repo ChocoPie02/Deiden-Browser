@@ -249,6 +249,15 @@ impl BatchHost for LocalHost {
 /// Start a batch of a stored script on this computer's profiles.
 pub fn start_batch(root: &std::path::Path, request: BatchRequest) -> Result<BatchStatus, String> {
   let graph = get(root, &request.script_id)?;
+  start_batch_of(root, graph, request)
+}
+
+/// Start a batch of `graph`, stored or not; sub-flows load from `root`.
+pub fn start_batch_of(
+  root: &std::path::Path,
+  graph: ScriptGraph,
+  request: BatchRequest,
+) -> Result<BatchStatus, String> {
   if !validator::validate(&graph).valid {
     return Err(crate::backend_error("SCRIPT_NOT_VALID"));
   }

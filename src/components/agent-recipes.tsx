@@ -10,7 +10,6 @@ import {
   RecipeStepsEditor,
   tidyStep,
 } from "@/components/agent-recipe-steps";
-import { resolvedOs } from "@/components/cookie-bot-shared";
 import { DeleteConfirmationDialog } from "@/components/delete-confirmation-dialog";
 import { LoadingButton } from "@/components/loading-button";
 import { Button } from "@/components/ui/button";
@@ -22,7 +21,6 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { ProBadge } from "@/components/ui/pro-badge";
 import { RippleButton } from "@/components/ui/ripple";
 import {
   Select,
@@ -34,8 +32,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { useMotionAllowed } from "@/hooks/use-motion-allowed";
 import { translateBackendError } from "@/lib/backend-errors";
-import { isCookieBotPlatform } from "@/lib/cookie-bot";
-import { MOTION_DURATION, MOTION_EASE_OUT, MOTION_SPRING } from "@/lib/motion";
+import { MOTION_DURATION, MOTION_SPRING } from "@/lib/motion";
 import {
   type AgentRecipe,
   createAgentRecipe,
@@ -44,24 +41,15 @@ import {
   type RecipeStep,
   updateAgentRecipe,
 } from "@/lib/recipes";
-import type { ScheduleTarget } from "@/lib/schedules";
 import { showErrorToast, showSuccessToast } from "@/lib/toast-utils";
 import type { BrowserProfile } from "@/types";
 
 interface AgentRecipesProps {
   /** Running profiles are the ones a recording can be made from. */
   profiles: BrowserProfile[];
-  /** On-demand runs on this computer need browser automation. */
-  canRunOnDesktop: boolean;
-  /** Whether this computer is connected to Donut cloud for remote control. */
-  desktopConnected: boolean;
 }
 
-export function AgentRecipes({
-  profiles,
-  canRunOnDesktop,
-  desktopConnected,
-}: AgentRecipesProps) {
+export function AgentRecipes({ profiles }: AgentRecipesProps) {
   const { t } = useTranslation();
   const animate = useMotionAllowed();
   const [recipes, setRecipes] = useState<AgentRecipe[]>([]);
@@ -214,12 +202,7 @@ export function AgentRecipes({
                       })}
                     </span>
                   </div>
-                  <RecipeRunButton
-                    recipe={recipe}
-                    profiles={profiles}
-                    canRunOnDesktop={canRunOnDesktop}
-                    desktopConnected={desktopConnected}
-                  />
+                  <RecipeRunButton recipe={recipe} profiles={profiles} />
                   <Button
                     variant="soft"
                     size="sm"
@@ -401,53 +384,33 @@ function RecipeEditor({
 }
 
 /**
- * Replays a saved recipe once on a profile the person picks. Donut cloud runs
- * it, on this computer through remote control or on the remote fleet.
+ * Replays a saved recipe once on a profile the person picks, on this
+ * computer. The profile is launched when it is not running.
  */
 function RecipeRunButton({
   recipe,
   profiles,
-  canRunOnDesktop,
-  desktopConnected,
 }: {
   recipe: AgentRecipe;
   profiles: BrowserProfile[];
-  canRunOnDesktop: boolean;
-  desktopConnected: boolean;
 }) {
   const { t } = useTranslation();
-  const animate = useMotionAllowed();
+  const _animate = useMotionAllowed();
   const formId = useId();
   const [open, setOpen] = useState(false);
   const [profileId, setProfileId] = useState("");
-  const [target, setTarget] = useState<ScheduleTarget>(
-    canRunOnDesktop && desktopConnected ? "desktop" : "fleet",
-  );
   const [isRunning, setIsRunning] = useState(false);
-  const shownTarget: ScheduleTarget = canRunOnDesktop ? target : "fleet";
   const profile = profiles.find((item) => item.id === profileId) ?? null;
-  const os = profile ? resolvedOs(profile) : null;
-  const platform = os !== null && isCookieBotPlatform(os) ? os : null;
-  const blocker =
-    profile === null
-      ? null
-      : shownTarget === "fleet"
-        ? platform
-          ? null
-          : t("agent.recipes.runPlatformUnsupported")
-        : desktopConnected
-          ? null
-          : t("agent.recipes.runDesktopOffline");
 
   const run = async () => {
-    if (!profile || blocker !== null) return;
+    if (!profile) return;
     setIsRunning(true);
     try {
       await invoke("run_agent_recipe_now", {
         recipeId: recipe.id,
         profileId: profile.id,
-        target: shownTarget,
-        platform: shownTarget === "fleet" ? platform : null,
+        target: "desktop",
+        platform: null,
         name: t("agent.recipes.oneOffName", { name: recipe.name }),
       });
       showSuccessToast(t("agent.schedules.runStarted"), {
@@ -528,57 +491,6 @@ function RecipeRunButton({
               </SelectContent>
             </Select>
           </div>
-          <div className="flex flex-col gap-1.5">
-            <Label
-              htmlFor={`${formId}-target`}
-              className="text-xs font-medium text-muted-foreground"
-            >
-              {t("agent.schedules.target")}
-            </Label>
-            <Select
-              value={shownTarget}
-              onValueChange={(value) => setTarget(value as ScheduleTarget)}
-            >
-              <SelectTrigger
-                id={`${formId}-target`}
-                data-slot="agent-recipe-run-target"
-                className="w-full"
-              >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="desktop" disabled={!canRunOnDesktop}>
-                  <span className="flex items-center gap-2">
-                    {t("agent.schedules.targetDesktop")}
-                    {!canRunOnDesktop && <ProBadge />}
-                  </span>
-                </SelectItem>
-                <SelectItem value="fleet">
-                  {t("agent.schedules.targetFleet")}
-                </SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-          <AnimatePresence initial={false} mode="popLayout">
-            {blocker !== null && (
-              <motion.p
-                key={blocker}
-                role="status"
-                data-slot="agent-recipe-run-blocker"
-                initial={animate ? { opacity: 0.6, y: -2 } : false}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, transition: { duration: 0 } }}
-                transition={
-                  animate
-                    ? { duration: MOTION_DURATION.base, ease: MOTION_EASE_OUT }
-                    : { duration: 0 }
-                }
-                className="text-xs leading-relaxed text-warning-text"
-              >
-                {blocker}
-              </motion.p>
-            )}
-          </AnimatePresence>
           <div className="flex justify-end gap-2">
             <Button
               type="button"
@@ -597,7 +509,7 @@ function RecipeRunButton({
               data-slot="agent-recipe-run-start"
               className="h-8 rounded-lg text-xs"
               isLoading={isRunning}
-              disabled={profile === null || blocker !== null}
+              disabled={profile === null}
             >
               {t("agent.schedules.runNow")}
             </LoadingButton>

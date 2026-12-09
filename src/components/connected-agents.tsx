@@ -584,11 +584,7 @@ export function ConnectedAgentsPane({
         );
       case "recipes":
         return state.automation || state.scheduled ? (
-          <AgentRecipes
-            profiles={profiles}
-            canRunOnDesktop={state.automation}
-            desktopConnected={remote?.connected ?? false}
-          />
+          <AgentRecipes profiles={profiles} />
         ) : (
           <PlanPanel
             testId="agent-recipes-plan"

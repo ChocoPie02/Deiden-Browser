@@ -2902,57 +2902,48 @@ test("offline cloud, update, team-lock, trial, and synchronizer contracts are de
         notSignedIn,
       );
 
-      // Recipes live in the cloud; signed out, every call refuses with a code.
-      assert.match(await app.invokeError("get_agent_recipes"), notSignedIn);
-      assert.match(
-        await app.invokeError("create_agent_recipe", {
-          name: "E2E recipe",
-          steps: [{ type: "navigate", url: "https://example.com" }],
-        }),
-        notSignedIn,
-      );
-      assert.match(
-        await app.invokeError("update_agent_recipe", {
-          id: "00000000-0000-0000-0000-000000000000",
-          name: "E2E recipe",
-          steps: [{ type: "navigate", url: "https://example.com" }],
-        }),
-        notSignedIn,
-      );
-      assert.match(
-        await app.invokeError("delete_agent_recipe", {
-          id: "00000000-0000-0000-0000-000000000000",
-        }),
-        notSignedIn,
-      );
+      // Recipes are kept on this computer: they work signed out.
+      assert.deepEqual(await app.invoke("get_agent_recipes"), []);
+      const recipe = await app.invoke("create_agent_recipe", {
+        name: "E2E recipe",
+        steps: [{ type: "navigate", url: "https://example.com" }],
+      });
+      const changed = await app.invoke("update_agent_recipe", {
+        id: recipe.id,
+        name: "E2E recipe",
+        steps: [
+          { type: "navigate", url: "https://example.com" },
+          { type: "type", selector: "#pass", text: "{{secrets.password}}" },
+        ],
+      });
+      assert.equal(changed.steps.length, 2);
+      assert.equal((await app.invoke("get_agent_recipes")).length, 1);
+      const converted = await app.invoke("convert_agent_recipe_to_script", {
+        recipeId: recipe.id,
+      });
+      assert.ok(converted.validation.valid);
+      await app.invoke("delete_script", { scriptId: converted.script.id });
       const run = {
-        recipeId: "00000000-0000-0000-0000-000000000000",
+        recipeId: recipe.id,
         profileId: "00000000-0000-0000-0000-000000000001",
         name: "E2E run",
       };
-      assert.match(
-        await app.invokeError("run_agent_recipe_now", {
-          ...run,
-          target: "desktop",
-        }),
-        notSignedIn,
-      );
-      // A run that names no place to run, or a fleet run with no OS the fleet
-      // leases, is refused before any network call.
-      assert.match(
-        await app.invokeError("run_agent_recipe_now", {
-          ...run,
-          target: "moon",
-        }),
-        /"code":"AGENT_TARGET_INVALID"/,
-      );
-      assert.match(
-        await app.invokeError("run_agent_recipe_now", {
-          ...run,
-          target: "fleet",
-          platform: "android",
-        }),
-        /"code":"AGENT_PLATFORM_INVALID"/,
+      const started = await app.invoke("run_agent_recipe_now", {
+        ...run,
+        target: "desktop",
+      });
+      assert.equal(started.items.length, 1, "a run is a batch of one profile");
+      await app.invoke("abort_script_batch", { batchId: started.batch_id });
+      // Only this computer runs a recipe.
+      for (const target of ["moon", "fleet"]) {
+        assert.match(
+          await app.invokeError("run_agent_recipe_now", { ...run, target }),
+          /"code":"AGENT_TARGET_INVALID"/,
+        );
+      }
+      assert.equal(
+        await app.invoke("delete_agent_recipe", { id: recipe.id }),
+        true,
       );
       assert.match(
         await app.invokeError("create_agent_recipe", {
