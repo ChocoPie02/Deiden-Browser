@@ -1,0 +1,99 @@
+name: Windows Test Build
+
+# An unsigned portable Windows build of any branch, for hands-on testing
+# before a release. It replaces the assets of the `windows-test` prerelease.
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Branch, tag or commit to build"
+        required: true
+        default: "main"
+
+concurrency:
+  group: windows-test-build
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build portable ZIP
+    runs-on: windows-latest
+    timeout-minutes: 120
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 #v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 #v6.1.1
+        with:
+          run_install: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce #v7.2.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
+        with:
+          toolchain: stable
+          targets: x86_64-pc-windows-msvc
+
+      - name: Install frontend dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build sidecar
+        shell: bash
+        working-directory: ./src-tauri
+        run: cargo build --bin donut-proxy --target x86_64-pc-windows-msvc --release
+
+      - name: Copy sidecar to Tauri binaries
+        shell: bash
+        run: |
+          mkdir -p src-tauri/binaries
+          cp src-tauri/target/x86_64-pc-windows-msvc/release/donut-proxy.exe src-tauri/binaries/donut-proxy-x86_64-pc-windows-msvc.exe
+
+      - name: Download verified Xray-core sidecar
+        run: node src-tauri/download-xray.mjs --target x86_64-pc-windows-msvc
+
+      - name: Build app
+        run: pnpm tauri build --target x86_64-pc-windows-msvc --no-bundle
+
+      - name: Create portable ZIP
+        shell: bash
+        run: |
+          REL="src-tauri/target/x86_64-pc-windows-msvc/release"
+          DIR="Deiden-Portable"
+          mkdir -p "$DIR/licenses"
+          cp "$REL/donutbrowser.exe" "$DIR/Deiden.exe"
+          cp "$REL/donut-proxy.exe" "$DIR/"
+          cp "$REL/deiden-mcp.exe" "$DIR/" 2>/dev/null || true
+          cp "src-tauri/binaries/xray-x86_64-pc-windows-msvc.exe" "$DIR/xray.exe"
+          cp "src-tauri/binaries/xray-LICENSE.txt" "$DIR/licenses/Xray-core-LICENSE.txt"
+          if [ -f "$REL/WebView2Loader.dll" ]; then cp "$REL/WebView2Loader.dll" "$DIR/"; fi
+          touch "$DIR/.portable"
+          git rev-parse HEAD > "$DIR/COMMIT.txt"
+          7z a "Deiden_test_x64-portable.zip" "$DIR"
+
+      - name: Publish to the windows-test prerelease
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REF: ${{ inputs.ref }}
+        run: |
+          COMMIT=$(git rev-parse HEAD)
+          gh release delete windows-test --yes --cleanup-tag --repo "$GITHUB_REPOSITORY" || true
+          gh release create windows-test "Deiden_test_x64-portable.zip" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$COMMIT" \
+            --prerelease \
+            --title "Windows test build" \
+            --notes "Unsigned portable test build of ${REF} at ${COMMIT}. Not a release."
