@@ -73,6 +73,7 @@ import {
 } from "@/lib/agent-tasks";
 import type { AgentTemplate } from "@/lib/agent-templates";
 import { translateBackendError } from "@/lib/backend-errors";
+import { isAgentProfile } from "@/lib/browser-utils";
 import { showErrorToast, showSuccessToast } from "@/lib/toast-utils";
 import type { BrowserProfile } from "@/types";
 
@@ -270,10 +271,7 @@ export function AgentWorkspace({
   const chatId = selection.kind === "chat" ? selection.id : null;
   const { chat, adopt } = useAgentChat(chatId);
 
-  const usable = useMemo(
-    () => profiles.filter((profile) => profile.browser === "wayfern"),
-    [profiles],
-  );
+  const usable = useMemo(() => profiles.filter(isAgentProfile), [profiles]);
   // A chat from another device names a profile this one may not have.
   const profileNames = useMemo(
     () =>

@@ -83,7 +83,7 @@ donutbrowser/
 │   │   ├── mcp_integrations.rs      # 20-client MCP installer: local /mcp (API token) or remote endpoint, format-preserving JSONC/TOML edits
 │   │   ├── automation_rate_limiter.rs # Shared REST/MCP automation quota
 │   │   ├── agent_console.rs         # The person's side of connected MCP agents: activity, questions, notes, take-over, pause
-│   │   ├── agent_tasks/             # Agent tasks and routines (hidden unless the `agent` entitlement): Wayfern engine over CDP, multi-profile batches, agent token, cloud runs (reports.rs: in order, retried), schedule.rs: claims due routine fires while the app is open
+│   │   ├── agent_tasks/             # Agent tasks and routines (hidden unless the `agent` entitlement): Wayfern engine over CDP or the local engine on the person's own model (llm.rs, local_engine.rs; local_store.rs keeps routines, runs and playbooks on the device, cron.rs fires them), multi-profile batches, agent token, cloud runs (reports.rs: in order, retried), schedule.rs: claims due routine fires while the app is open
 │   │   ├── recipes.rs               # Thin client for cloud recipes; storage and replay stay in the cloud
 │   │   ├── agent_schedules.rs       # Thin client for scheduled recipes (paid plans; the cloud checks the plan)
 │   │   ├── cloud_api.rs             # Signed-in JSON calls to Deiden cloud, with token refresh and error codes

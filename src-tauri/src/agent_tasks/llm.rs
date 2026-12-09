@@ -163,6 +163,8 @@ pub fn save_agent_model_settings(
     "Agent model settings saved has_key={}",
     !settings.api_key.is_empty()
   );
+  let _ = crate::events::emit_empty("agent-model-changed");
+  super::schedule::changed();
   Ok(view(Some(&settings)))
 }
 

@@ -636,9 +636,7 @@ async fn link_for(
   chat_id: &str,
 ) -> Result<(crate::profile::BrowserProfile, EngineLink), String> {
   let profile = load_profile(profile_id)?;
-  if profile.browser != "wayfern" {
-    return Err(crate::backend_error("AGENT_UNSUPPORTED"));
-  }
+  super::ensure_drivable(&profile)?;
   let in_a_run = super::store().busy(profile_id, None);
   if in_a_run || busy(profile_id, Some(chat_id)) {
     return Err(crate::backend_error("AGENT_BUSY"));

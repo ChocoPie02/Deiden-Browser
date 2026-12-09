@@ -3008,6 +3008,7 @@
     "agentPlanRequired": "Los créditos del agente vienen con un plan de pago.",
     "taskBudget": "La tarea alcanzó su límite de créditos.",
     "agentUnsupported": "Esta versión del navegador no puede ejecutar el agente. Actualiza Wayfern.",
+    "agentFuryNeedsModel": "El agente funciona en perfiles de Fury con tu propio modelo. Configura uno en Configuración > Agente de IA.",
     "agentBusy": "Este perfil ya está ejecutando una tarea.",
     "agentTokenRequired": "El agente no pudo iniciar sesión. Inténtalo de nuevo.",
     "agentEngineFailed": "El agente no pudo hacer eso.",

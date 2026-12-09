@@ -1,6 +1,7 @@
 //! Client for the cloud agent routes: credits, the agent token, routines and
 //! their runs. Storage, schedules and the plan checks live in the cloud; this
-//! side checks the shape before sending and turns failures into codes.
+//! side checks the shape before sending and turns failures into codes. With a
+//! local model configured, the same calls go to `local_store` instead.
 
 use super::options::{Caps, Effort, Pace, RunOptions};
 use super::output::Output;
@@ -394,6 +395,9 @@ pub async fn credits() -> Result<Credits, String> {
   if super::mock::active() {
     return Ok(super::mock::credits());
   }
+  if super::local_store::active() {
+    return Ok(super::local_store::credits());
+  }
   call(
     "credits",
     reqwest::Method::GET,
@@ -423,6 +427,9 @@ pub async fn list_routines() -> Result<Vec<Routine>, String> {
   if super::mock::active() {
     return Ok(super::mock::routines());
   }
+  if super::local_store::active() {
+    return Ok(super::local_store::routines());
+  }
   let listed: Listed<Routine> = call(
     "list",
     reqwest::Method::GET,
@@ -439,6 +446,9 @@ pub async fn get_routine(id: &str) -> Result<Routine, String> {
   if super::mock::active() {
     return super::mock::routine(&id);
   }
+  if super::local_store::active() {
+    return super::local_store::routine(&id);
+  }
   call(
     "get",
     reqwest::Method::GET,
@@ -453,6 +463,9 @@ pub async fn create_routine(draft: RoutineDraft) -> Result<Routine, String> {
   #[cfg(feature = "e2e")]
   if super::mock::active() {
     return Ok(super::mock::save_routine(None, draft));
+  }
+  if super::local_store::active() {
+    return super::local_store::save_routine(None, draft);
   }
   call(
     "create",
@@ -471,6 +484,9 @@ pub async fn update_routine(id: &str, draft: RoutineDraft) -> Result<Routine, St
     super::mock::routine(&id)?;
     return Ok(super::mock::save_routine(Some(id), draft));
   }
+  if super::local_store::active() {
+    return super::local_store::save_routine(Some(id), draft);
+  }
   call(
     "update",
     reqwest::Method::PATCH,
@@ -485,6 +501,9 @@ pub async fn delete_routine(id: &str) -> Result<(), String> {
   #[cfg(feature = "e2e")]
   if super::mock::active() {
     return super::mock::delete_routine(&id);
+  }
+  if super::local_store::active() {
+    return super::local_store::delete_routine(&id);
   }
   call::<Option<Value>>(
     "delete",
@@ -502,6 +521,9 @@ pub async fn claim_fires() -> Result<Vec<Fire>, String> {
   if super::mock::active() {
     return Ok(super::mock::claim_fires());
   }
+  if super::local_store::active() {
+    return Ok(super::local_store::claim_fires());
+  }
   let claimed: Fires = call(
     "claim_fires",
     reqwest::Method::POST,
@@ -517,6 +539,9 @@ pub async fn list_runs(routine_id: &str) -> Result<Vec<RoutineRun>, String> {
   #[cfg(feature = "e2e")]
   if super::mock::active() {
     return Ok(super::mock::runs(&id));
+  }
+  if super::local_store::active() {
+    return Ok(super::local_store::runs(&id));
   }
   let listed: Listed<RoutineRun> = call(
     "runs",
@@ -539,6 +564,9 @@ pub async fn start_runs(
   #[cfg(feature = "e2e")]
   if super::mock::active() {
     return Ok(super::mock::start_runs(&id, profile_ids, batch_id));
+  }
+  if super::local_store::active() {
+    return Ok(super::local_store::start_runs(&id, profile_ids, batch_id));
   }
   let mut body = json!({ "profileIds": profile_ids });
   if let Some(batch_id) = batch_id {
@@ -585,6 +613,10 @@ pub async fn report_run(run_id: &str, patch: Value) -> Result<(), BackendFailure
   #[cfg(feature = "e2e")]
   if super::mock::active() {
     super::mock::report_run(&id, patch);
+    return Ok(());
+  }
+  if super::local_store::active() {
+    super::local_store::report_run(&id, &patch);
     return Ok(());
   }
   crate::cloud_api::call::<Option<Value>>(

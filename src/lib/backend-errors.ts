@@ -321,6 +321,7 @@ export type BackendErrorCode =
   | "AGENT_PLAN_REQUIRED"
   | "TASK_BUDGET"
   | "AGENT_UNSUPPORTED"
+  | "AGENT_FURY_NEEDS_MODEL"
   | "AGENT_BUSY"
   | "AGENT_TOKEN_REQUIRED"
   | "AGENT_ENGINE_FAILED"
@@ -1271,6 +1272,8 @@ export function translateBackendError(t: TFunction, err: unknown): string {
       return t("backendErrors.agentPlanRequired");
     case "TASK_BUDGET":
       return t("backendErrors.taskBudget");
+    case "AGENT_FURY_NEEDS_MODEL":
+      return t("backendErrors.agentFuryNeedsModel");
     case "AGENT_UNSUPPORTED":
       return t("backendErrors.agentUnsupported");
     case "AGENT_BUSY":
