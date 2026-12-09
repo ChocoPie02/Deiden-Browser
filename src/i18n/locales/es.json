@@ -1165,6 +1165,10 @@
       "credentialForgetDescription": "Deiden revoca la credencial y la elimina de este ordenador. Los clientes que la usan dejan de funcionar hasta que crees una nueva.",
       "credentialForgotten": "Credencial olvidada",
       "credentialForgetFailed": "No se pudo olvidar la credencial"
+    },
+    "localMcp": {
+      "commandLabel": "Añadir a Claude Code",
+      "commandDescription": "Ejecuta esto en una terminal o añade Deiden a un cliente de abajo. Los clientes de este equipo usan las herramientas de Deiden en el endpoint local /mcp con tu token de API."
     }
   },
   "import": {
@@ -2782,6 +2786,7 @@
     "mcpRemoteNotEntitled": "Tu plan no incluye el MCP remoto.",
     "mcpRemoteUnreachable": "No se puede conectar con Deiden cloud ahora mismo. Reconectando automáticamente.",
     "mcpRemoteKeyMissing": "Este dispositivo aún no tiene una credencial MCP remota. Crea una primero y vuelve a añadir el cliente.",
+    "mcpLocalApiOff": "Primero activa la API local en Ajustes. Los clientes de IA de este equipo se conectan a Deiden a través de ella.",
     "mcpRemoteKeyLimit": "Esta cuenta ya tiene el máximo de credenciales MCP que puede tener. Revoca una en la página de la cuenta e inténtalo de nuevo.",
     "mcpRemoteKeyUnavailable": "Deiden cloud no pudo emitir una credencial MCP en este momento. Inténtalo de nuevo en un momento.",
     "urlSchemeNotAllowed": "Solo se pueden abrir direcciones http y https.",

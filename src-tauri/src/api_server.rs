@@ -2170,7 +2170,7 @@ async fn update_profile(
       .map_err(manager_error_response)?;
   }
   if let Some(launch_args) = &request.launch_args {
-    crate::wayfern_manager::checked_launch_args(launch_args)
+    crate::chromium_common::checked_launch_args(launch_args)
       .await
       .map_err(manager_error_response)?;
   }
