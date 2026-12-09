@@ -3658,6 +3658,7 @@ pub fn run_with_builder(
       script_builder::commands::get_script_batch_status,
       script_builder::commands::list_script_batches,
       script_builder::commands::abort_script_batch,
+      script_builder::commands::save_recording_as_script,
       profile_secrets::list_profile_secrets,
       profile_secrets::set_profile_secret,
       profile_secrets::delete_profile_secret,
@@ -4264,6 +4265,7 @@ mod tests {
       "get_script_batch_status",
       "list_script_batches",
       "abort_script_batch",
+      "save_recording_as_script",
     ];
 
     // Extract command names from the generate_handler! macro in this file

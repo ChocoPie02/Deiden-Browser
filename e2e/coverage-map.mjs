@@ -420,6 +420,7 @@ export const commandCoverage = {
       "script_builder::commands::get_script_batch_status",
       "script_builder::commands::list_script_batches",
       "script_builder::commands::abort_script_batch",
+      "script_builder::commands::save_recording_as_script",
     ],
   },
   schedules: {
