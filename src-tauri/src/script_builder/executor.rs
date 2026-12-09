@@ -16,7 +16,9 @@
 //! lands in a trace.
 
 use super::driver::{AutomationDriver, DriverError};
-use super::model::{handle, NodeKind, ScriptGraph, ScriptNode};
+use super::model::{
+  handle, CompareOp, Condition, ConditionTest, LoopOver, NodeKind, ScriptGraph, ScriptNode,
+};
 use super::validator;
 use serde::Serialize;
 use std::time::{Duration, Instant};
@@ -90,6 +92,57 @@ pub struct StepTrace {
   /// The handle the run left this node by, if it went on.
   #[serde(skip_serializing_if = "Option::is_none")]
   pub followed: Option<String>,
+  /// For a `loop` node: the iteration it decided on, from 0.
+  #[serde(skip_serializing_if = "Option::is_none")]
+  pub iteration: Option<u32>,
+  /// The `try_catch` node whose `catch` path took this node's failure.
+  #[serde(skip_serializing_if = "Option::is_none")]
+  pub caught_by: Option<String>,
+}
+
+fn step_trace(node: &ScriptNode, status: StepStatus, duration_ms: u64) -> StepTrace {
+  StepTrace {
+    node_id: node.id.clone(),
+    kind: node.kind.name(),
+    status,
+    duration_ms,
+    error: None,
+    followed: None,
+    iteration: None,
+    caught_by: None,
+  }
+}
+
+/// A branch the run is inside, and where the end of its path leads.
+enum Frame<'g> {
+  /// Back to the loop node, which decides on its next iteration.
+  Loop {
+    node: &'g ScriptNode,
+    index: u32,
+    /// The `for_each` item, resolved.
+    item: Option<String>,
+  },
+  /// On by the try_catch node's `next`. `catching` once the `catch` path
+  /// runs, so a failure there goes to an outer try.
+  Try {
+    node: &'g ScriptNode,
+    catching: bool,
+  },
+}
+
+fn innermost_loop(frames: &[Frame]) -> Option<(u32, Option<String>)> {
+  frames.iter().rev().find_map(|frame| match frame {
+    Frame::Loop { index, item, .. } => Some((*index, item.clone())),
+    Frame::Try { .. } => None,
+  })
+}
+
+/// What a node's work decided.
+enum Act {
+  Follow(&'static str),
+  /// Run the loop body once more, with this `for_each` item.
+  Iterate(Option<String>),
+  EnterTry,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -149,16 +202,33 @@ pub async fn run(
     .expect("validated: exactly one start");
 
   let mut current = graph.target_of(&start.id, handle::NEXT).map(str::to_string);
+  let mut frames: Vec<Frame> = Vec::new();
   let mut executed: u32 = 0;
 
-  while let Some(node_id) = current.take() {
-    let node = graph.node(&node_id).expect("validated: edges join nodes");
+  loop {
+    // When a path ends, the innermost branch decides where the run goes on.
+    let (node, repeat) = match current.take() {
+      Some(node_id) => (
+        graph.node(&node_id).expect("validated: edges join nodes"),
+        false,
+      ),
+      None => match frames.last() {
+        None => break,
+        Some(Frame::Try { node, .. }) => {
+          let node: &ScriptNode = node;
+          frames.pop();
+          current = graph.target_of(&node.id, handle::NEXT).map(str::to_string);
+          continue;
+        }
+        Some(Frame::Loop { node, .. }) => (*node, true),
+      },
+    };
     if cancel.is_cancelled() {
-      return end(trace, started, RunStatus::Cancelled, &node_id, cancelled());
+      return end(trace, started, RunStatus::Cancelled, &node.id, cancelled());
     }
-    if options.stop_before.as_deref() == Some(node_id.as_str()) {
+    if !repeat && options.stop_before.as_deref() == Some(node.id.as_str()) {
       trace.status = RunStatus::Breakpoint;
-      trace.ended_at = Some(node_id);
+      trace.ended_at = Some(node.id.clone());
       return finish(trace, started);
     }
     if executed >= step_cap {
@@ -166,30 +236,43 @@ pub async fn run(
         code: "STEP_LIMIT".to_string(),
         message: format!("stopped after {step_cap} steps"),
       };
-      return end(trace, started, RunStatus::StepLimit, &node_id, error);
+      return end(trace, started, RunStatus::StepLimit, &node.id, error);
     }
     executed += 1;
 
     if node.disabled {
-      let next = graph.target_of(&node.id, handle::NEXT).map(str::to_string);
-      trace.steps.push(StepTrace {
-        node_id: node.id.clone(),
-        kind: node.kind.name(),
-        status: StepStatus::Skipped,
-        duration_ms: 0,
-        error: None,
-        followed: next.as_ref().map(|_| handle::NEXT.to_string()),
-      });
+      let skip = node.kind.skip_handle();
+      let next = graph.target_of(&node.id, skip).map(str::to_string);
+      let mut step = step_trace(node, StepStatus::Skipped, 0);
+      step.followed = next.as_ref().map(|_| skip.to_string());
+      trace.steps.push(step);
       trace.ended_at = Some(node.id.clone());
       current = next;
       continue;
     }
 
+    let iteration = match (repeat, frames.last_mut()) {
+      (true, Some(Frame::Loop { index, .. })) => {
+        *index += 1;
+        *index
+      }
+      _ => 0,
+    };
+    let is_loop = matches!(node.kind, NodeKind::Loop { .. });
+    let texts = Texts {
+      resolver,
+      loop_vars: if is_loop {
+        Some((iteration, None))
+      } else {
+        innermost_loop(&frames)
+      },
+    };
+
     let node_started = Instant::now();
     let timeout = Duration::from_millis(node.timeout_ms.unwrap_or(graph.defaults.node_timeout_ms));
     let outcome = tokio::select! {
       _ = cancel.cancelled() => None,
-      result = tokio::time::timeout(timeout, execute(graph, node, driver, resolver)) => Some(
+      result = tokio::time::timeout(timeout, act(graph, node, iteration, driver, &texts)) => Some(
         result.unwrap_or_else(|_| Err(DriverError::Timeout(format!(
           "node took longer than {} ms",
           timeout.as_millis()
@@ -197,61 +280,107 @@ pub async fn run(
       ),
     };
     let duration_ms = node_started.elapsed().as_millis() as u64;
-
     let Some(result) = outcome else {
-      trace.steps.push(StepTrace {
-        node_id: node.id.clone(),
-        kind: node.kind.name(),
-        status: StepStatus::Failed,
-        duration_ms,
-        error: Some(cancelled()),
-        followed: None,
-      });
+      let mut step = step_trace(node, StepStatus::Failed, duration_ms);
+      step.error = Some(cancelled());
+      trace.steps.push(step);
       return end(trace, started, RunStatus::Cancelled, &node.id, cancelled());
     };
 
     trace.ended_at = Some(node.id.clone());
+    let mut step = step_trace(node, StepStatus::Ok, duration_ms);
+    if is_loop {
+      step.iteration = Some(iteration);
+    }
     match result {
-      Ok(()) => {
-        let next = graph.target_of(&node.id, handle::NEXT).map(str::to_string);
-        trace.steps.push(StepTrace {
-          node_id: node.id.clone(),
-          kind: node.kind.name(),
-          status: StepStatus::Ok,
-          duration_ms,
-          error: None,
-          followed: next.as_ref().map(|_| handle::NEXT.to_string()),
-        });
+      Ok(act) => {
+        let taken = match act {
+          Act::Follow(taken) => {
+            if repeat {
+              frames.pop();
+            }
+            taken
+          }
+          Act::Iterate(item) => {
+            match frames.last_mut() {
+              Some(Frame::Loop { item: current, .. }) if repeat => *current = item,
+              _ => frames.push(Frame::Loop {
+                node,
+                index: 0,
+                item,
+              }),
+            }
+            handle::LOOP_BODY
+          }
+          Act::EnterTry => {
+            frames.push(Frame::Try {
+              node,
+              catching: false,
+            });
+            handle::TRY
+          }
+        };
+        let next = graph.target_of(&node.id, taken).map(str::to_string);
+        step.followed = next.as_ref().map(|_| taken.to_string());
+        trace.steps.push(step);
         current = next;
       }
       Err(error) => {
+        if repeat {
+          frames.pop();
+        }
         let step_error = StepError {
           code: error.code().to_string(),
           message: resolver.redact(&error.to_string()),
         };
         let (next, followed) = match graph.target_of(&node.id, handle::ERROR) {
           Some(target) => (Some(target.to_string()), Some(handle::ERROR)),
-          None if node.continue_on_error => (
-            graph.target_of(&node.id, handle::NEXT).map(str::to_string),
-            Some(handle::NEXT),
-          ),
+          None if node.continue_on_error => {
+            let skip = node.kind.skip_handle();
+            (
+              graph.target_of(&node.id, skip).map(str::to_string),
+              Some(skip),
+            )
+          }
           None => (None, None),
         };
-        let handled = followed.is_some();
-        trace.steps.push(StepTrace {
-          node_id: node.id.clone(),
-          kind: node.kind.name(),
-          status: StepStatus::Failed,
-          duration_ms,
-          error: Some(step_error.clone()),
-          followed: next.as_ref().and(followed).map(str::to_string),
+        step.status = StepStatus::Failed;
+        step.error = Some(step_error.clone());
+        step.followed = next.as_ref().and(followed).map(str::to_string);
+        if followed.is_some() {
+          trace.steps.push(step);
+          current = next;
+          continue;
+        }
+        let catcher = frames.iter().rposition(|frame| {
+          matches!(
+            frame,
+            Frame::Try {
+              catching: false,
+              ..
+            }
+          )
         });
-        if !handled {
+        let Some(position) = catcher else {
+          trace.steps.push(step);
           trace.status = RunStatus::Failed;
           trace.error = Some(step_error);
           return finish(trace, started);
-        }
-        current = next;
+        };
+        frames.truncate(position + 1);
+        let Some(Frame::Try {
+          node: try_node,
+          catching,
+        }) = frames.last_mut()
+        else {
+          unreachable!("the catcher is a try frame");
+        };
+        *catching = true;
+        step.caught_by = Some(try_node.id.clone());
+        trace.steps.push(step);
+        current = graph
+          .target_of(&try_node.id, handle::CATCH)
+          .map(str::to_string);
       }
     }
   }
@@ -284,34 +413,78 @@ fn finish(mut trace: RunTrace, started: Instant) -> RunTrace {
   trace
 }
 
-async fn execute(
+/// Node text with its tokens resolved in one pass: `{{loop.*}}` from the
+/// innermost loop, every other token by the run's resolver. A value put in
+/// is never read for tokens again, so text a page supplied cannot name a
+/// secret.
+struct Texts<'a> {
+  resolver: &'a dyn TemplateResolver,
+  /// The innermost loop's iteration and its resolved `for_each` item.
+  loop_vars: Option<(u32, Option<String>)>,
+}
+
+impl Texts<'_> {
+  fn resolve(&self, text: &str) -> Result<String, DriverError> {
+    let fail = |reason: String| DriverError::Engine(format!("template: {reason}"));
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(start) = rest.find("{{") {
+      out.push_str(&rest[..start]);
+      let after = &rest[start + 2..];
+      let end = after
+        .find("}}")
+        .ok_or_else(|| fail("a {{ is never closed".to_string()))?;
+      let token = &rest[start..start + end + 4];
+      let value = match after[..end].trim().strip_prefix("loop.") {
+        Some(key) => self.loop_value(key).map_err(fail)?,
+        None => self.resolver.resolve(token).map_err(fail)?,
+      };
+      out.push_str(&value);
+      rest = &after[end + 2..];
+    }
+    out.push_str(rest);
+    Ok(out)
+  }
+
+  fn loop_value(&self, key: &str) -> Result<String, String> {
+    match (key, &self.loop_vars) {
+      ("index", Some((index, _))) => Ok(index.to_string()),
+      ("item", Some((_, Some(item)))) => Ok(item.clone()),
+      ("index" | "item", None) => Err(format!("{{{{loop.{key}}}}} is only set inside a loop")),
+      ("item", Some(_)) => Err("{{loop.item}} is only set inside a for_each loop".to_string()),
+      (other, _) => Err(format!(
+        "{{{{loop.{other}}}}} is not a loop value (index, item)"
+      )),
+    }
+  }
+}
+
+async fn act(
   graph: &ScriptGraph,
   node: &ScriptNode,
+  iteration: u32,
   driver: &mut dyn AutomationDriver,
-  resolver: &dyn TemplateResolver,
-) -> Result<(), DriverError> {
-  let resolve = |text: &str| {
-    resolver
-      .resolve(text)
-      .map_err(|reason| DriverError::Engine(format!("template: {reason}")))
-  };
+  texts: &Texts<'_>,
+) -> Result<Act, DriverError> {
   match &node.kind {
-    NodeKind::Start => Ok(()),
-    NodeKind::Navigate { url, wait_until } => driver.navigate(&resolve(url)?, *wait_until).await,
-    NodeKind::Click { target } => driver.click(target).await,
+    NodeKind::Start => {}
+    NodeKind::Navigate { url, wait_until } => {
+      driver.navigate(&texts.resolve(url)?, *wait_until).await?
+    }
+    NodeKind::Click { target } => driver.click(target).await?,
     NodeKind::Type {
       target,
       text,
       clear_first,
     } => {
-      let text = resolve(text)?;
+      let text = texts.resolve(text)?;
       driver
         .type_text(target, &text, *clear_first, graph.defaults.humanize_typing)
-        .await
+        .await?
     }
     NodeKind::WaitFor { condition } => {
       let timeout = node.timeout_ms.unwrap_or(graph.defaults.node_timeout_ms);
-      driver.wait_for(condition, timeout).await
+      driver.wait_for(condition, timeout).await?
     }
     NodeKind::Sleep { min_ms, max_ms } => {
       let ms = if min_ms == max_ms {
@@ -320,9 +493,68 @@ async fn execute(
         rand::random_range(*min_ms..=*max_ms)
       };
       tokio::time::sleep(Duration::from_millis(ms)).await;
-      Ok(())
     }
+    NodeKind::IfElse { condition } => {
+      let holds = holds(condition, driver, texts).await?;
+      return Ok(Act::Follow(if holds {
+        handle::TRUE
+      } else {
+        handle::FALSE
+      }));
+    }
+    NodeKind::Loop { over } => {
+      let again = match over {
+        LoopOver::Count { times } => (iteration < *times).then_some(None),
+        LoopOver::ForEach { items } => match items.get(iteration as usize) {
+          Some(item) => Some(Some(texts.resolve(item)?)),
+          None => None,
+        },
+        LoopOver::While {
+          condition,
+          max_iterations,
+        } => {
+          (iteration < *max_iterations && holds(condition, driver, texts).await?).then_some(None)
+        }
+      };
+      return Ok(match again {
+        Some(item) => Act::Iterate(item),
+        None => Act::Follow(handle::LOOP_DONE),
+      });
+    }
+    NodeKind::TryCatch => return Ok(Act::EnterTry),
   }
+  Ok(Act::Follow(handle::NEXT))
+}
+
+async fn holds(
+  condition: &Condition,
+  driver: &mut dyn AutomationDriver,
+  texts: &Texts<'_>,
+) -> Result<bool, DriverError> {
+  let found = match &condition.test {
+    ConditionTest::Element { target } => driver.element_exists(target).await?,
+    ConditionTest::Text { text } => driver.text_present(&texts.resolve(text)?).await?,
+    ConditionTest::UrlContains { value } => {
+      let value = texts.resolve(value)?;
+      driver.current_url().await?.contains(&value)
+    }
+    ConditionTest::Compare { left, op, right } => {
+      let left = texts.resolve(left)?;
+      let right = texts.resolve(right)?;
+      match op {
+        CompareOp::Equals => left == right,
+        CompareOp::NotEquals => left != right,
+        CompareOp::Contains => left.contains(&right),
+        // The message never quotes the pattern: it may hold a secret.
+        CompareOp::Matches => regex_lite::Regex::new(&right)
+          .map_err(|_| {
+            DriverError::Engine("compare: right is not a valid regular expression".into())
+          })?
+          .is_match(&left),
+      }
+    }
+  };
+  Ok(found != condition.negate)
 }
 
 #[cfg(test)]
@@ -709,5 +941,546 @@ mod tests {
     let trace = run_plain(&graph, &mut driver).await;
     assert_eq!(trace.status, RunStatus::Succeeded);
     assert!(trace.steps.is_empty());
+  }
+
+  /// A graph from nodes and `(source, handle, target)` edges.
+  fn graph_of(nodes: Vec<(&str, NodeKind)>, edges: &[(&str, &str, &str)]) -> ScriptGraph {
+    let mut graph = ScriptGraph::new("flow");
+    for (id, kind) in nodes {
+      graph.nodes.push(ScriptNode::new(id, kind));
+    }
+    for (index, (source, handle, target)) in edges.iter().enumerate() {
+      graph.edges.push(ScriptEdge::new(
+        format!("e{index}"),
+        *source,
+        Some(handle),
+        *target,
+      ));
+    }
+    graph
+  }
+
+  fn element(css: &str) -> Condition {
+    Condition {
+      test: ConditionTest::Element {
+        target: TargetSpec::selector(css),
+      },
+      negate: false,
+    }
+  }
+
+  fn navigated(driver: &MockDriver) -> Vec<String> {
+    driver
+      .calls
+      .iter()
+      .filter_map(|call| match call {
+        Call::Navigate(url) => Some(url.clone()),
+        _ => None,
+      })
+      .collect()
+  }
+
+  #[tokio::test]
+  async fn if_else_follows_what_the_condition_finds() {
+    let graph = graph_of(
+      vec![
+        (
+          "popup",
+          NodeKind::IfElse {
+            condition: element("#popup"),
+          },
+        ),
+        ("close", click("#popup .close")),
+        ("go", navigate("https://example.com/go")),
+      ],
+      &[
+        ("start", "next", "popup"),
+        ("popup", "true", "close"),
+        ("popup", "false", "go"),
+        ("close", "next", "go"),
+      ],
+    );
+    let mut driver = MockDriver::default();
+    let trace = run_plain(&graph, &mut driver).await;
+    assert_eq!(trace.status, RunStatus::Succeeded, "{trace:?}");
+    assert_eq!(trace.steps[0].followed.as_deref(), Some("false"));
+    assert!(!driver
+      .calls
+      .contains(&Call::Click("css \"#popup .close\"".into())));
+
+    let mut driver = MockDriver::default();
+    driver.present.insert("css \"#popup\"".to_string());
+    let trace = run_plain(&graph, &mut driver).await;
+    assert_eq!(trace.steps[0].followed.as_deref(), Some("true"));
+    assert_eq!(
+      driver.calls,
+      vec![
+        Call::Probe("css \"#popup\"".into()),
+        Call::Click("css \"#popup .close\"".into()),
+        Call::Navigate("https://example.com/go".into()),
+      ]
+    );
+  }
+
+  #[tokio::test]
+  async fn compare_and_url_conditions_read_resolved_text() {
+    let compare = |left: &str, op, right: &str, negate| NodeKind::IfElse {
+      condition: Condition {
+        test: ConditionTest::Compare {
+          left: left.into(),
+          op,
+          right: right.into(),
+        },
+        negate,
+      },
+    };
+    let cases = [
+      (compare("abc", CompareOp::Equals, "abc", false), "true"),
+      (compare("abc", CompareOp::NotEquals, "abc", false), "false"),
+      (compare("abc", CompareOp::Contains, "b", true), "false"),
+      (
+        compare("order-42", CompareOp::Matches, r"^order-\d+$", false),
+        "true",
+      ),
+      (
+        NodeKind::IfElse {
+          condition: Condition {
+            test: ConditionTest::UrlContains {
+              value: "/inbox".into(),
+            },
+            negate: false,
+          },
+        },
+        "true",
+      ),
+    ];
+    for (kind, expected) in cases {
+      let graph = graph_of(vec![("if", kind)], &[("start", "next", "if")]);
+      let mut driver = MockDriver {
+        url: "https://mail.example/inbox".into(),
+        ..MockDriver::default()
+      };
+      let trace = run_plain(&graph, &mut driver).await;
+      assert_eq!(trace.status, RunStatus::Succeeded, "{trace:?}");
+      // No edge on either side: the trace still names the decision by status.
+      assert_eq!(trace.steps.len(), 1);
+      let graph = graph_of(
+        vec![
+          ("if", graph.nodes[1].kind.clone()),
+          ("mark", navigate("about:blank")),
+        ],
+        &[("start", "next", "if"), ("if", expected, "mark")],
+      );
+      let mut driver = MockDriver {
+        url: "https://mail.example/inbox".into(),
+        ..MockDriver::default()
+      };
+      run_plain(&graph, &mut driver).await;
+      assert_eq!(
+        navigated(&driver),
+        vec!["about:blank"],
+        "expected {expected}"
+      );
+    }
+  }
+
+  #[tokio::test]
+  async fn a_count_loop_runs_its_body_then_goes_on() {
+    let graph = graph_of(
+      vec![
+        (
+          "pages",
+          NodeKind::Loop {
+            over: LoopOver::Count { times: 3 },
+          },
+        ),
+        ("open", navigate("https://example.com/p/{{loop.index}}")),
+        (
+          "nap",
+          NodeKind::Sleep {
+            min_ms: 0,
+            max_ms: 0,
+          },
+        ),
+        ("done", navigate("https://example.com/done")),
+      ],
+      &[
+        ("start", "next", "pages"),
+        ("pages", "loop_body", "open"),
+        ("open", "next", "nap"),
+        ("pages", "loop_done", "done"),
+      ],
+    );
+    let mut driver = MockDriver::default();
+    let trace = run_plain(&graph, &mut driver).await;
+    assert_eq!(trace.status, RunStatus::Succeeded, "{trace:?}");
+    assert_eq!(
+      navigated(&driver),
+      vec![
+        "https://example.com/p/0",
+        "https://example.com/p/1",
+        "https://example.com/p/2",
+        "https://example.com/done",
+      ]
+    );
+    let loop_steps: Vec<_> = trace
+      .steps
+      .iter()
+      .filter(|step| step.node_id == "pages")
+      .map(|step| (step.iteration, step.followed.clone()))
+      .collect();
+    assert_eq!(loop_steps.len(), 4);
+    assert_eq!(loop_steps[3], (Some(3), Some("loop_done".to_string())));
+  }
+
+  #[tokio::test]
+  async fn for_each_and_nested_loops_name_their_own_item_and_index() {
+    let graph = graph_of(
+      vec![
+        (
+          "sites",
+          NodeKind::Loop {
+            over: LoopOver::ForEach {
+              items: vec!["a.example".into(), "b.example".into()],
+            },
+          },
+        ),
+        (
+          "twice",
+          NodeKind::Loop {
+            over: LoopOver::Count { times: 2 },
+          },
+        ),
+        ("open", navigate("https://{{loop.item}}/{{ loop.index }}")),
+      ],
+      &[
+        ("start", "next", "sites"),
+        ("sites", "loop_body", "twice"),
+        ("twice", "loop_body", "open"),
+      ],
+    );
+    let mut driver = MockDriver::default();
+    let trace = run_plain(&graph, &mut driver).await;
+    // The inner count loop has no item, so its body cannot use one.
+    assert_eq!(trace.status, RunStatus::Failed);
+    assert!(trace
+      .error
+      .unwrap()
+      .message
+      .contains("only set inside a for_each loop"));
+
+    let mut graph = graph;
+    graph.nodes[3].kind = navigate("https://x.example/{{loop.index}}");
+    graph.nodes[2].kind = NodeKind::Loop {
+      over: LoopOver::Count { times: 2 },
+    };
+    graph.edges[2].target = "open".into();
+    let mut driver = MockDriver::default();
+    let trace = run_plain(&graph, &mut driver).await;
+    assert_eq!(trace.status, RunStatus::Succeeded, "{trace:?}");
+    assert_eq!(
+      navigated(&driver),
+      vec![
+        "https://x.example/0",
+        "https://x.example/1",
+        "https://x.example/0",
+        "https://x.example/1",
+      ]
+    );
+
+    let graph = graph_of(
+      vec![
+        (
+          "sites",
+          NodeKind::Loop {
+            over: LoopOver::ForEach {
+              items: vec!["a.example".into(), "b.example".into()],
+            },
+          },
+        ),
+        ("open", navigate("https://{{loop.item}}/")),
+      ],
+      &[("start", "next", "sites"), ("sites", "loop_body", "open")],
+    );
+    let mut driver = MockDriver::default();
+    run_plain(&graph, &mut driver).await;
+    assert_eq!(
+      navigated(&driver),
+      vec!["https://a.example/", "https://b.example/"]
+    );
+  }
+
+  #[tokio::test]
+  async fn a_while_loop_stops_when_its_condition_fails_or_at_its_limit() {
+    let graph = graph_of(
+      vec![
+        (
+          "more",
+          NodeKind::Loop {
+            over: LoopOver::While {
+              condition: element("#load-more"),
+              max_iterations: 4,
+            },
+          },
+        ),
+        ("click", click("#load-more")),
+      ],
+      &[("start", "next", "more"), ("more", "loop_body", "click")],
+    );
+    let mut driver = MockDriver::default();
+    driver.present.insert("css \"#load-more\"".into());
+    let trace = run_plain(&graph, &mut driver).await;
+    assert_eq!(trace.status, RunStatus::Succeeded);
+    let clicks = driver
+      .calls
+      .iter()
+      .filter(|call| matches!(call, Call::Click(_)))
+      .count();
+    assert_eq!(clicks, 4);
+
+    let mut driver = MockDriver::default();
+    run_plain(&graph, &mut driver).await;
+    assert_eq!(driver.calls, vec![Call::Probe("css \"#load-more\"".into())]);
+  }
+
+  #[tokio::test]
+  async fn try_catch_runs_catch_on_an_unhandled_failure_and_goes_on() {
+    let graph = graph_of(
+      vec![
+        ("guard", NodeKind::TryCatch),
+        (
+          "rows",
+          NodeKind::Loop {
+            over: LoopOver::Count { times: 5 },
+          },
+        ),
+        ("row", click("#row")),
+        ("recover", navigate("https://example.com/recover")),
+        ("after", navigate("https://example.com/after")),
+      ],
+      &[
+        ("start", "next", "guard"),
+        ("guard", "try", "rows"),
+        ("rows", "loop_body", "row"),
+        ("guard", "catch", "recover"),
+        ("guard", "next", "after"),
+      ],
+    );
+    let mut driver = MockDriver::default();
+    driver
+      .fail_at
+      .insert(1, DriverError::NotFound("no row".into()));
+    let trace = run_plain(&graph, &mut driver).await;
+    assert_eq!(trace.status, RunStatus::Succeeded, "{trace:?}");
+    assert!(trace.error.is_none());
+    assert_eq!(
+      driver.calls,
+      vec![
+        Call::Click("css \"#row\"".into()),
+        Call::Click("css \"#row\"".into()),
+        Call::Navigate("https://example.com/recover".into()),
+        Call::Navigate("https://example.com/after".into()),
+      ]
+    );
+    let failed = trace
+      .steps
+      .iter()
+      .find(|step| step.status == StepStatus::Failed)
+      .unwrap();
+    assert_eq!(failed.caught_by.as_deref(), Some("guard"));
+
+    // Without a failure the catch path never runs.
+    let mut driver = MockDriver::default();
+    run_plain(&graph, &mut driver).await;
+    assert_eq!(navigated(&driver), vec!["https://example.com/after"]);
+  }
+
+  #[tokio::test]
+  async fn a_failure_on_the_catch_path_goes_to_an_outer_try_or_ends_the_run() {
+    let graph = graph_of(
+      vec![
+        ("guard", NodeKind::TryCatch),
+        ("work", click("#work")),
+        ("recover", click("#recover")),
+      ],
+      &[
+        ("start", "next", "guard"),
+        ("guard", "try", "work"),
+        ("guard", "catch", "recover"),
+      ],
+    );
+    let mut driver = MockDriver::default();
+    driver.fail_at.insert(0, DriverError::NotFound("a".into()));
+    driver.fail_at.insert(1, DriverError::NotFound("b".into()));
+    let trace = run_plain(&graph, &mut driver).await;
+    assert_eq!(trace.status, RunStatus::Failed);
+    assert_eq!(trace.ended_at.as_deref(), Some("recover"));
+
+    let mut outer = graph_of(
+      vec![
+        ("outer", NodeKind::TryCatch),
+        ("guard", NodeKind::TryCatch),
+        ("work", click("#work")),
+        ("recover", click("#recover")),
+        ("last", navigate("https://example.com/last")),
+      ],
+      &[
+        ("start", "next", "outer"),
+        ("outer", "try", "guard"),
+        ("guard", "try", "work"),
+        ("guard", "catch", "recover"),
+        ("outer", "catch", "last"),
+      ],
+    );
+    outer.name = "outer".into();
+    let mut driver = MockDriver::default();
+    driver.fail_at.insert(0, DriverError::NotFound("a".into()));
+    driver.fail_at.insert(1, DriverError::NotFound("b".into()));
+    let trace = run_plain(&outer, &mut driver).await;
+    assert_eq!(trace.status, RunStatus::Succeeded, "{trace:?}");
+    assert_eq!(navigated(&driver), vec!["https://example.com/last"]);
+  }
+
+  #[tokio::test]
+  async fn disabled_control_nodes_skip_their_work() {
+    let mut graph = graph_of(
+      vec![
+        (
+          "if",
+          NodeKind::IfElse {
+            condition: element("#x"),
+          },
+        ),
+        ("yes", navigate("https://example.com/yes")),
+        ("no", navigate("https://example.com/no")),
+        (
+          "rows",
+          NodeKind::Loop {
+            over: LoopOver::Count { times: 3 },
+          },
+        ),
+        ("row", click("#row")),
+      ],
+      &[
+        ("start", "next", "if"),
+        ("if", "true", "yes"),
+        ("if", "false", "no"),
+        ("no", "next", "rows"),
+        ("rows", "loop_body", "row"),
+      ],
+    );
+    graph.nodes[1].disabled = true;
+    graph.nodes[4].disabled = true;
+    let mut driver = MockDriver::default();
+    driver.present.insert("css \"#x\"".into());
+    let trace = run_plain(&graph, &mut driver).await;
+    assert_eq!(trace.status, RunStatus::Succeeded);
+    assert_eq!(
+      driver.calls,
+      vec![Call::Navigate("https://example.com/no".into())]
+    );
+  }
+
+  #[tokio::test]
+  async fn loop_repeats_count_against_the_step_limit() {
+    let mut graph = graph_of(
+      vec![
+        (
+          "rows",
+          NodeKind::Loop {
+            over: LoopOver::Count { times: 100 },
+          },
+        ),
+        ("row", click("#row")),
+      ],
+      &[("start", "next", "rows"), ("rows", "loop_body", "row")],
+    );
+    graph.defaults.max_steps = 9;
+    let mut driver = MockDriver::default();
+    let trace = run_plain(&graph, &mut driver).await;
+    assert_eq!(trace.status, RunStatus::StepLimit);
+    assert_eq!(trace.steps.len(), 9);
+  }
+
+  #[tokio::test]
+  async fn a_bad_pattern_never_quotes_itself() {
+    let graph = graph_of(
+      vec![(
+        "if",
+        NodeKind::IfElse {
+          condition: Condition {
+            test: ConditionTest::Compare {
+              left: "x".into(),
+              op: CompareOp::Matches,
+              right: "{{vars.pattern}}".into(),
+            },
+            negate: false,
+          },
+        },
+      )],
+      &[("start", "next", "if")],
+    );
+    struct Pattern;
+    impl TemplateResolver for Pattern {
+      fn resolve(&self, text: &str) -> Result<String, String> {
+        Ok(text.replace("{{vars.pattern}}", "(hunter2"))
+      }
+    }
+    let mut driver = MockDriver::default();
+    let trace = run(
+      &graph,
+      &mut driver,
+      &Pattern,
+      &RunOptions::default(),
+      &CancellationToken::new(),
+    )
+    .await;
+    assert_eq!(trace.status, RunStatus::Failed);
+    assert!(!serde_json::to_string(&trace).unwrap().contains("hunter2"));
+  }
+
+  #[tokio::test]
+  async fn a_resolved_value_is_never_read_for_tokens_again() {
+    let graph = graph_of(
+      vec![
+        (
+          "each",
+          NodeKind::Loop {
+            over: LoopOver::ForEach {
+              items: vec!["{{vars.site}}".into()],
+            },
+          },
+        ),
+        (
+          "open",
+          navigate("https://{{loop.item}}/{{secrets.password}}"),
+        ),
+      ],
+      &[("start", "next", "each"), ("each", "loop_body", "open")],
+    );
+    struct Values;
+    impl TemplateResolver for Values {
+      fn resolve(&self, text: &str) -> Result<String, String> {
+        match text {
+          "{{vars.site}}" => Ok("{{secrets.password}}.example".into()),
+          "{{secrets.password}}" => Ok("pw".into()),
+          other => Err(format!("unexpected {other}")),
+        }
+      }
+    }
+    let mut driver = MockDriver::default();
+    let trace = run(
+      &graph,
+      &mut driver,
+      &Values,
+      &RunOptions::default(),
+      &CancellationToken::new(),
+    )
+    .await;
+    assert_eq!(trace.status, RunStatus::Succeeded, "{trace:?}");
+    assert_eq!(
+      navigated(&driver),
+      vec!["https://{{secrets.password}}.example/pw"]
+    );
   }
 }

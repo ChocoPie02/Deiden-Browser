@@ -215,6 +215,41 @@ impl<C: ToolCaller> AutomationDriver for McpToolDriver<C> {
       .map(str::to_string)
       .ok_or_else(|| DriverError::Engine("no URL in the answer".into()))
   }
+
+  async fn element_exists(&mut self, target: &TargetSpec) -> Result<bool, DriverError> {
+    match (&target.locator, &target.selector) {
+      (Some(locator), _) => match self
+        .call("resolve_locator", json!({ "locator": locator }))
+        .await
+      {
+        Ok(_) => Ok(true),
+        Err(failure) => match failure.code.as_deref() {
+          Some("LOCATOR_NO_MATCH") => Ok(false),
+          Some("LOCATOR_AMBIGUOUS") => Ok(true),
+          _ => Err(classify(failure, true, DriverError::Engine)),
+        },
+      },
+      (None, Some(selector)) => self.seen_now(json!({ "selector": selector })).await,
+      (None, None) => Err(DriverError::NotFound("empty target".into())),
+    }
+  }
+
+  async fn text_present(&mut self, text: &str) -> Result<bool, DriverError> {
+    self.seen_now(json!({ "text": text })).await
+  }
+}
+
+impl<C: ToolCaller> McpToolDriver<C> {
+  /// One short `wait_for`: whether the text or selector is on the page now.
+  async fn seen_now(&self, mut arguments: Value) -> Result<bool, DriverError> {
+    arguments["gone"] = json!(false);
+    arguments["timeout_ms"] = json!(TOOL_WAIT_FLOOR_MS);
+    match self.call("wait_for", arguments).await {
+      Ok(answer) => Ok(payload(&answer).get("met").and_then(Value::as_bool) == Some(true)),
+      Err(failure) if failure.code.as_deref() == Some("TIMEOUT") => Ok(false),
+      Err(failure) => Err(classify(failure, true, DriverError::Engine)),
+    }
+  }
 }
 
 #[cfg(test)]
@@ -383,5 +418,34 @@ mod tests {
     })));
     let mut driver = McpToolDriver::new(&tools, "p1");
     assert_eq!(driver.current_url().await.unwrap(), "https://example.com/a");
+  }
+
+  #[tokio::test]
+  async fn probes_answer_at_once_from_the_locator_and_wait_tools() {
+    let tools = FakeTools::default();
+    *tools.answers.lock().unwrap() = vec![
+      Err(failure("LOCATOR_NO_MATCH", "nothing")),
+      Err(failure("LOCATOR_AMBIGUOUS", "two")),
+      Ok(json!({ "structuredContent": { "met": true } })),
+      Ok(json!({ "structuredContent": { "met": false } })),
+      Err(failure("PROFILE_HELD_BY_HUMAN", "held")),
+    ];
+    let mut driver = McpToolDriver::new(&tools, "p1");
+    assert!(!driver.element_exists(&locator()).await.unwrap());
+    assert!(driver.element_exists(&locator()).await.unwrap());
+    assert!(driver
+      .element_exists(&TargetSpec::selector("#menu"))
+      .await
+      .unwrap());
+    assert!(!driver.text_present("Welcome").await.unwrap());
+    assert!(matches!(
+      driver.text_present("Welcome").await,
+      Err(DriverError::Interrupted(_))
+    ));
+    let calls = tools.calls.lock().unwrap().clone();
+    assert_eq!(calls[2].0, "wait_for");
+    assert_eq!(calls[2].1["selector"], "#menu");
+    assert_eq!(calls[2].1["timeout_ms"], TOOL_WAIT_FLOOR_MS);
+    assert_eq!(calls[3].1["text"], "Welcome");
   }
 }

@@ -120,8 +120,8 @@ pub(super) fn script_schema() -> Value {
       "tags": "array of strings",
       "inputs": "array of {key, kind: variable|secret|dataset_column, required, description}",
       "nodes": "array of nodes; exactly one start node",
-      "edges": "array of {id, source, source_handle: next|error (default next), target}",
-      "defaults": "{node_timeout_ms (default 30000), max_steps (default 500), humanize_typing (default true)}"
+      "edges": "array of {id, source, source_handle: one of the source node type's handles (default next), target}",
+      "defaults": "{node_timeout_ms (default 30000), max_steps (default 2000), humanize_typing (default true)}"
     },
     "node": {
       "id": "string, unique in the script",
@@ -137,14 +137,20 @@ pub(super) fn script_schema() -> Value {
       "click": { "fields": { "target": "target" }, "handles": ["next", "error"] },
       "type": { "fields": { "target": "target", "text": "string, may hold tokens", "clear_first": "boolean, default true" }, "handles": ["next", "error"] },
       "wait_for": { "fields": { "condition": "{text | selector, gone: boolean}" }, "handles": ["next", "error"] },
-      "sleep": { "fields": { "min_ms": "integer", "max_ms": "integer" }, "handles": ["next"] }
+      "sleep": { "fields": { "min_ms": "integer", "max_ms": "integer" }, "handles": ["next"] },
+      "if_else": { "fields": { "condition": "condition" }, "handles": ["true", "false", "error"] },
+      "loop": { "fields": { "over": "{mode: count, times} | {mode: for_each, items: [string, may hold tokens]} | {mode: while, condition, max_iterations}; 1 to 10000 iterations" }, "handles": ["loop_body", "loop_done", "error"] },
+      "try_catch": { "fields": {}, "handles": ["try", "catch", "next"] }
     },
+    "branches": "A path ends at a node with no edge to follow. The end of a loop_body path runs the loop again; the end of a try or catch path goes on by the try_catch's next. A node that fails on the try path with no error edge sends the run to catch. A branch path must not join what follows its loop or try_catch, and the graph has no cycles.",
+    "condition": "{kind: element, target} | {kind: text, text} | {kind: url_contains, value} | {kind: compare, left, op: equals|not_equals|contains|matches, right}, plus negate: boolean. Texts may hold tokens; matches takes a regular expression. A page test answers at once, it never waits.",
     "target": "{locator: {role, name, nameContains, text, textContains, attributes: [{name, value}]}} (preferred) or {selector: CSS}; exactly one. inspect_page_locators suggests them.",
     "tokens": {
       "{{profile.id}} {{profile.name}}": "the profile the run is on",
       "{{vars.<key>}}": "a value given to the run",
       "{{secrets.<name>}}": "a secret stored for the profile in Deiden; never shown to you",
-      "{{totp.<label>}}": "the current code of the profile's 2FA key with that label"
+      "{{totp.<label>}}": "the current code of the profile's 2FA key with that label",
+      "{{loop.index}} {{loop.item}}": "the innermost loop's iteration (from 0) and, in a for_each loop, its item"
     },
     "example": {
       "id": "",
