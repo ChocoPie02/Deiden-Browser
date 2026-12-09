@@ -15,7 +15,7 @@ on:
       - ".github/workflows/linux-packages.yml"
       - "src-tauri/tauri.conf.json"
       - "src-tauri/Cargo.toml"
-      - "src-tauri/donutbrowser.desktop"
+      - "src-tauri/deidenbrowser.desktop"
   push:
     branches:
       - main
@@ -25,7 +25,7 @@ on:
       - ".github/workflows/linux-packages.yml"
       - "src-tauri/tauri.conf.json"
       - "src-tauri/Cargo.toml"
-      - "src-tauri/donutbrowser.desktop"
+      - "src-tauri/deidenbrowser.desktop"
   workflow_call:
     inputs:
       release-tag:
@@ -47,10 +47,10 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  APP_ID: com.donutbrowser.DonutBrowser
-  FLATPAK_MANIFEST: packaging/flatpak/com.donutbrowser.DonutBrowser.yml
+  APP_ID: com.deiden.browser.DeidenBrowser
+  FLATPAK_MANIFEST: packaging/flatpak/com.deiden.browser.DeidenBrowser.yml
   FLATPAK_LINT_EXCEPTIONS: packaging/flatpak/flatpak-builder-lint-exceptions.json
-  METAINFO: packaging/linux/com.donutbrowser.DonutBrowser.metainfo.xml
+  METAINFO: packaging/linux/com.deiden.browser.DeidenBrowser.metainfo.xml
 
 jobs:
   deb:
@@ -98,7 +98,7 @@ jobs:
       - name: Install frontend dependencies
         run: pnpm install --frozen-lockfile
 
-      # beforeBuildCommand builds the donut-proxy sidecar, downloads the
+      # beforeBuildCommand builds the deiden-proxy sidecar, downloads the
       # verified Xray-core sidecar and builds the frontend.
       - name: Build the .deb
         run: |
@@ -132,7 +132,7 @@ jobs:
           TAG: ${{ inputs.release-tag }}
         run: |
           mkdir -p linux-deb
-          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern 'Donut_*_amd64.deb' --dir linux-deb
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern 'Deiden_*_amd64.deb' --dir linux-deb
           ls -l linux-deb
           test "$(find linux-deb -name '*.deb' | wc -l)" -eq 1
 
@@ -166,7 +166,7 @@ jobs:
           path: linux-deb
 
       - name: Put the .deb where the manifest expects it
-        run: mv linux-deb/*.deb packaging/donut.deb
+        run: mv linux-deb/*.deb packaging/deiden.deb
 
       - name: Name the packaged version in the AppStream metadata
         run: sh packaging/linux/stamp-release.sh "$METAINFO" src-tauri/tauri.conf.json
@@ -198,13 +198,13 @@ jobs:
       - name: Create the bundle
         run: |
           flatpak build-bundle --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo \
-            repo Donut.flatpak "$APP_ID" master
-          ls -l Donut.flatpak
+            repo Deiden.flatpak "$APP_ID" master
+          ls -l Deiden.flatpak
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 #v7.0.2
         with:
           name: donut-flatpak-x86_64
-          path: Donut.flatpak
+          path: Deiden.flatpak
           if-no-files-found: error
 
   flatpak-smoke:
@@ -245,14 +245,14 @@ jobs:
 
       - name: Install the bundle
         run: |
-          flatpak install --user -y --noninteractive flatpak-bundle/Donut.flatpak
+          flatpak install --user -y --noninteractive flatpak-bundle/Deiden.flatpak
           flatpak info --user "$APP_ID"
 
       - name: Check that every library resolves inside the sandbox
         run: |
           # shellcheck disable=SC2016 # expanded by the shell inside the sandbox
           dbus-run-session -- flatpak run --command=sh "$APP_ID" -c '
-            for f in /app/bin/donutbrowser /app/bin/donut-proxy /app/lib/libayatana-appindicator3.so.1; do
+            for f in /app/bin/donutbrowser /app/bin/deiden-proxy /app/lib/libayatana-appindicator3.so.1; do
               echo "== $f"
               /lib64/ld-linux-x86-64.so.2 --list "$f"
             done' 2>&1 | tee libraries.txt
@@ -269,7 +269,7 @@ jobs:
         run: |
           flatpak kill "$APP_ID" 2>/dev/null || true
           mkdir -p smoke
-          cp -r "$HOME/.var/app/$APP_ID/data/com.donutbrowser/logs" smoke/app-logs 2>/dev/null || true
+          cp -r "$HOME/.var/app/$APP_ID/data/com.deiden.browser/logs" smoke/app-logs 2>/dev/null || true
           cp libraries.txt smoke/ 2>/dev/null || true
 
       - name: Download Wayfern
@@ -307,7 +307,7 @@ jobs:
           path: linux-deb
 
       - name: Put the .deb where snapcraft.yaml expects it
-        run: mv linux-deb/*.deb packaging/donut.deb
+        run: mv linux-deb/*.deb packaging/deiden.deb
 
       # The Snap Store times out now and then; one such timeout failed a
       # whole nightly run.
@@ -371,7 +371,7 @@ jobs:
         run: |
           # shellcheck disable=SC2016 # expanded by the shell inside the sandbox
           snap run --shell donutbrowser -c '
-            for f in "$SNAP/usr/bin/donutbrowser" "$SNAP/usr/bin/donut-proxy"; do
+            for f in "$SNAP/usr/bin/donutbrowser" "$SNAP/usr/bin/deiden-proxy"; do
               echo "== $f"
               /lib64/ld-linux-x86-64.so.2 --list "$f"
             done' 2>&1 | tee libraries.txt
@@ -388,7 +388,7 @@ jobs:
         run: |
           pkill -f /snap/donutbrowser/ 2>/dev/null || true
           mkdir -p smoke
-          cp -r "$HOME/snap/donutbrowser/current/.local/share/com.donutbrowser/logs" smoke/app-logs 2>/dev/null || true
+          cp -r "$HOME/snap/donutbrowser/current/.local/share/com.deiden.browser/logs" smoke/app-logs 2>/dev/null || true
           cp libraries.txt smoke/ 2>/dev/null || true
           sudo journalctl --no-pager -k --grep 'apparmor="DENIED"' 2>/dev/null | grep donutbrowser > smoke/apparmor-denials.txt || true
           echo "AppArmor denials: $(wc -l < smoke/apparmor-denials.txt)"
@@ -439,25 +439,25 @@ jobs:
           name: donut-snap-amd64
           path: snap-package
 
-      # Named like the other assets (Donut_<version>_<arch>.<ext>), so the
+      # Named like the other assets (Deiden_<version>_<arch>.<ext>), so the
       # nightly job renames them the same way it renames the rest.
       - name: Upload to the release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.release-tag }}
         run: |
-          deb="$(find linux-deb -name 'Donut_*_amd64.deb' | head -n 1)"
-          version="$(basename "$deb" | sed -E 's/^Donut_(.+)_amd64\.deb$/\1/')"
+          deb="$(find linux-deb -name 'Deiden_*_amd64.deb' | head -n 1)"
+          version="$(basename "$deb" | sed -E 's/^Deiden_(.+)_amd64\.deb$/\1/')"
           test -n "$version"
           files=()
-          if [ -f flatpak-bundle/Donut.flatpak ]; then
-            cp flatpak-bundle/Donut.flatpak "Donut_${version}_x86_64.flatpak"
-            files+=("Donut_${version}_x86_64.flatpak")
+          if [ -f flatpak-bundle/Deiden.flatpak ]; then
+            cp flatpak-bundle/Deiden.flatpak "Deiden_${version}_x86_64.flatpak"
+            files+=("Deiden_${version}_x86_64.flatpak")
           fi
           snap="$(find snap-package -name '*.snap' 2>/dev/null | head -n 1)"
           if [ -n "$snap" ]; then
-            cp "$snap" "Donut_${version}_amd64.snap"
-            files+=("Donut_${version}_amd64.snap")
+            cp "$snap" "Deiden_${version}_amd64.snap"
+            files+=("Deiden_${version}_amd64.snap")
           fi
           ls -l "${files[@]}"
           gh release upload "$TAG" "${files[@]}" --clobber --repo "$GITHUB_REPOSITORY"
