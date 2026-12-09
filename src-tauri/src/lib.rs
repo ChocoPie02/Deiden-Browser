@@ -1363,11 +1363,11 @@ fn claude_desktop_bridge_url() -> Option<String> {
   serde_json::from_str(literal).ok()
 }
 
-/// Installed and talking to the endpoint: a bundle left over from the old
+/// Installed and talking to an endpoint: a bundle left over from the old
 /// local server reads as not connected, and adding replaces it.
 fn claude_desktop_connected() -> bool {
   is_mcp_in_claude_desktop_internal()
-    && claude_desktop_bridge_url().is_some_and(|url| mcp_integrations::is_remote_url(&url))
+    && claude_desktop_bridge_url().is_some_and(|url| mcp_integrations::is_endpoint_url(&url))
 }
 
 /// Whether the installed bridge presents `key`, quoted the way the install
@@ -1511,23 +1511,39 @@ fn update_claude_extensions_registry(
   Ok(())
 }
 
-/// What gets written into a client: the endpoint and the stored credential.
-/// Minting one is the credential commands' job, so a missing key is reported
-/// rather than created here.
+/// What gets written into a client: the local endpoint while the REST API
+/// server is on and has a token, otherwise the remote endpoint with the stored
+/// key. Minting either credential is another command's job, so a missing one
+/// is reported rather than created here.
 fn mcp_target() -> Result<mcp_integrations::McpTarget, String> {
   let manager = settings_manager::SettingsManager::instance();
+  let settings = manager
+    .load_settings()
+    .map_err(|e| backend_error_with_detail("INTERNAL_ERROR", e))?;
+  if settings.api_enabled {
+    if let Some(token) = manager
+      .api_token_now()
+      .map_err(|e| backend_error_with_detail("INTERNAL_ERROR", e))?
+      .filter(|token| !token.is_empty())
+    {
+      return Ok(mcp_integrations::McpTarget::local_with(
+        settings.api_port,
+        token,
+        &settings.mcp_toolsets,
+      ));
+    }
+  }
   let stored = manager
     .get_mcp_remote_key()
     .map_err(|e| backend_error_with_detail("INTERNAL_ERROR", e))?;
   let key = stored
     .map(|stored| stored.key)
     .filter(|key| !key.is_empty())
-    .ok_or_else(|| backend_error("MCP_REMOTE_KEY_MISSING"))?;
-  let toolsets = manager
-    .load_settings()
-    .map(|settings| settings.mcp_toolsets)
-    .unwrap_or_default();
-  Ok(mcp_integrations::McpTarget::remote_with(key, &toolsets))
+    .ok_or_else(|| backend_error("MCP_LOCAL_API_OFF"))?;
+  Ok(mcp_integrations::McpTarget::remote_with(
+    key,
+    &settings.mcp_toolsets,
+  ))
 }
 
 /// Choose the toolsets connected clients list, and rewrite every connected
@@ -1569,12 +1585,8 @@ fn install_mcp_agent(agent_id: &str, target: &mcp_integrations::McpTarget) -> Re
 
 #[tauri::command]
 async fn list_mcp_agents() -> Result<Vec<mcp_integrations::McpAgentInfo>, String> {
-  // An unreadable key file reads as no key: every client shows as not current.
-  let key = settings_manager::SettingsManager::instance()
-    .get_mcp_remote_key()
-    .ok()
-    .flatten()
-    .map(|stored| stored.key);
+  // No resolvable credential reads as no key: every client shows as not current.
+  let key = mcp_target().ok().map(|target| target.bearer);
   let desktop_connected = claude_desktop_connected();
   let desktop_current = desktop_connected && key.as_deref().is_some_and(claude_desktop_presents);
   Ok(mcp_integrations::list_agents_with_status(
