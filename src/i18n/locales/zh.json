@@ -616,6 +616,14 @@
       "size": "{{width}} × {{height}}",
       "search": "搜索屏幕尺寸...",
       "notFound": "未找到屏幕尺寸。"
+    },
+    "fury": {
+      "engine": "引擎",
+      "furyBeta": "Fury（测试版）",
+      "persona": "人设",
+      "personaLabel": "{{os}} · {{width}}×{{height}}",
+      "description": "Fury {{version}} 从人设获取指纹，并使用该配置文件自己的种子。创建配置文件后，核心会在后台下载。",
+      "oneAtATime": "目前 Fury 每次只能创建一个配置文件，且不支持模板。"
     }
   },
   "deleteDialog": {

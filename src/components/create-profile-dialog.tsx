@@ -105,6 +105,7 @@ import { cn } from "@/lib/utils";
 import type {
   BrowserReleaseTypes,
   BulkCreateResult,
+  FuryPersona,
   ProfileTemplate,
   ScreenSize,
   TemplateSettings,
@@ -138,12 +139,23 @@ const defaultWayfernConfig = (): WayfernConfig => ({
     typeof window === "undefined" ? undefined : window.screen.height,
 });
 
+/** What `list_fury_personas` answers. */
+interface FuryCatalog {
+  version: string;
+  personas: Array<
+    FuryPersona & {
+      os: { name: string; version: string };
+      screen: { width: number; height: number };
+    }
+  >;
+}
+
 interface CreateProfileDialogProps {
   isOpen: boolean;
   onClose: () => void;
   onCreateProfile: (profileData: {
     name: string;
-    browserStr: "wayfern";
+    browserStr: "wayfern" | "fury";
     version: string;
     releaseType: string;
     proxyId?: string;
@@ -158,6 +170,7 @@ interface CreateProfileDialogProps {
     startUrls?: string[];
     launchHook?: string;
     password?: string;
+    furyPersona?: string;
   }) => Promise<void>;
   selectedGroupId?: string;
   crossOsUnlocked?: boolean;
@@ -315,6 +328,11 @@ export function CreateProfileDialog({
     downloadedVersionsMap,
   } = useBrowserDownload();
 
+  const [engine, setEngine] = useState<"wayfern" | "fury">("wayfern");
+  const [furyCatalog, setFuryCatalog] = useState<FuryCatalog | null>(null);
+  const [furyPersona, setFuryPersona] = useState("");
+  const isFury = engine === "fury";
+
   const loadReleaseTypes = useCallback(async () => {
     const request = ++versionRequestRef.current;
     setIsLoadingReleaseTypes(true);
@@ -354,6 +372,19 @@ export function CreateProfileDialog({
 
   useEffect(() => {
     if (!isOpen) return;
+    void invoke<FuryCatalog>("list_fury_personas")
+      .then((catalog) => {
+        setFuryCatalog(catalog);
+        setFuryPersona((current) => current || catalog.personas[0]?.id || "");
+        void loadDownloadedVersions("fury");
+      })
+      .catch((error: unknown) =>
+        console.error("Failed to load Fury personas:", error),
+      );
+  }, [isOpen, loadDownloadedVersions]);
+
+  useEffect(() => {
+    if (!isOpen) return;
     void loadReleaseTypes();
     void invoke<{ id: string; name: string; extension_ids: string[] }[]>(
       "list_extension_groups",
@@ -386,9 +417,15 @@ export function CreateProfileDialog({
     (many || appliedTemplate !== null) &&
     count > allowance.remaining;
   const browserReady = Boolean(creatableVersion) && !downloading;
+  // Fury creates one profile at a time for now: batches and templates are
+  // Wayfern's until the engine switch (6.8).
+  const furyBlocked =
+    isFury &&
+    (!furyCatalog || !furyPersona || many || appliedTemplate !== null);
   const isCreateDisabled =
     !profileName.trim() ||
-    (!creatableVersion && !latestVersion && !downloading) ||
+    furyBlocked ||
+    (!isFury && !creatableVersion && !latestVersion && !downloading) ||
     isCreating ||
     hourlyCapReached ||
     batchRefused ||
@@ -622,6 +659,10 @@ export function CreateProfileDialog({
       }
     }
     setPasswordError(null);
+    if (isFury && furyCatalog) {
+      await createFury(furyCatalog);
+      return;
+    }
     if (!browserReady || !creatableVersion) {
       browserWait.request();
       return;
@@ -654,6 +695,43 @@ export function CreateProfileDialog({
     } catch (error) {
       console.error("Failed to create profile:", error);
       void loadAllowance();
+    } finally {
+      setIsCreating(false);
+    }
+  };
+
+  const createFury = async (catalog: FuryCatalog) => {
+    setIsCreating(true);
+    const isVpnSelection = selectedProxyId?.startsWith("vpn-") ?? false;
+    try {
+      await onCreateProfile({
+        name: profileName.trim(),
+        browserStr: "fury",
+        version: catalog.version,
+        releaseType: "stable",
+        proxyId: isVpnSelection ? undefined : selectedProxyId,
+        vpnId: isVpnSelection ? selectedProxyId?.slice(4) : undefined,
+        groupId: groupIdForCreate,
+        extensionGroupId: selectedExtensionGroupId,
+        ephemeral,
+        dnsBlocklist: dnsBlocklist || undefined,
+        dnsServer: dnsServer.trim() || undefined,
+        startUrls: linesFromText(startPages),
+        launchHook: launchHook.trim() || undefined,
+        password: enablePassword && !ephemeral ? password : undefined,
+        furyPersona,
+      });
+      // The core is fetched once, in the background, so the first launch
+      // finds it on disk.
+      const fetched = downloadedVersionsMap.fury ?? [];
+      if (!fetched.includes(catalog.version) && !isBrowserDownloading("fury")) {
+        void downloadBrowser("fury", catalog.version).catch((error: unknown) =>
+          console.error("Failed to download the Fury core:", error),
+        );
+      }
+      handleClose();
+    } catch (error) {
+      console.error("Failed to create profile:", error);
     } finally {
       setIsCreating(false);
     }
@@ -1508,7 +1586,81 @@ export function CreateProfileDialog({
                     </p>
                   </div>
                   <div className="space-y-4 pt-1">
-                    {creatableVersion && (
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      <div className="min-w-0 space-y-1.5">
+                        <Label
+                          htmlFor="profile-engine"
+                          className={FIELD_LABEL_CLASS}
+                        >
+                          {t("createProfile.fury.engine")}
+                        </Label>
+                        <Select
+                          value={engine}
+                          onValueChange={(value) =>
+                            setEngine(value === "fury" ? "fury" : "wayfern")
+                          }
+                          disabled={isCreating}
+                        >
+                          <SelectTrigger
+                            id="profile-engine"
+                            variant="soft"
+                            className="w-full"
+                          >
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="wayfern">Wayfern</SelectItem>
+                            <SelectItem value="fury" disabled={!furyCatalog}>
+                              {t("createProfile.fury.furyBeta")}
+                            </SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      {isFury && furyCatalog && (
+                        <div className="min-w-0 space-y-1.5">
+                          <Label
+                            htmlFor="profile-fury-persona"
+                            className={FIELD_LABEL_CLASS}
+                          >
+                            {t("createProfile.fury.persona")}
+                          </Label>
+                          <Select
+                            value={furyPersona}
+                            onValueChange={setFuryPersona}
+                            disabled={isCreating}
+                          >
+                            <SelectTrigger
+                              id="profile-fury-persona"
+                              variant="soft"
+                              className="w-full"
+                            >
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {furyCatalog.personas.map((persona) => (
+                                <SelectItem key={persona.id} value={persona.id}>
+                                  {t("createProfile.fury.personaLabel", {
+                                    os: `${persona.os.name} ${persona.os.version}`,
+                                    width: persona.screen.width,
+                                    height: persona.screen.height,
+                                  })}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+                      )}
+                    </div>
+                    {isFury && (
+                      <p className="text-xs text-muted-foreground">
+                        {many || appliedTemplate !== null
+                          ? t("createProfile.fury.oneAtATime")
+                          : t("createProfile.fury.description", {
+                              version: furyCatalog?.version ?? "",
+                            })}
+                      </p>
+                    )}
+                    {!isFury && creatableVersion && (
                       <p className="text-xs text-muted-foreground">
                         {t("createProfile.version.available", {
                           browser: "Wayfern",
@@ -1516,7 +1668,8 @@ export function CreateProfileDialog({
                         })}
                       </p>
                     )}
-                    {creatableVersion &&
+                    {!isFury &&
+                      creatableVersion &&
                       latestVersion &&
                       !downloadedVersions.includes(latestVersion) &&
                       !downloading && (
@@ -1538,19 +1691,21 @@ export function CreateProfileDialog({
                           </Button>
                         </div>
                       )}
-                    <WayfernConfigForm
-                      className="[&_[data-slot=select-trigger]]:w-full"
-                      config={wayfernConfig}
-                      onConfigChange={updateWayfernConfig}
-                      isCreating
-                      forceAdvanced
-                      readOnly={isCreating}
-                      crossOsUnlocked={crossOsUnlocked}
-                      limitedMode={!crossOsUnlocked}
-                      osPicker={false}
-                      profileVersion={creatableVersion}
-                      profileBrowser="wayfern"
-                    />
+                    {!isFury && (
+                      <WayfernConfigForm
+                        className="[&_[data-slot=select-trigger]]:w-full"
+                        config={wayfernConfig}
+                        onConfigChange={updateWayfernConfig}
+                        isCreating
+                        forceAdvanced
+                        readOnly={isCreating}
+                        crossOsUnlocked={crossOsUnlocked}
+                        limitedMode={!crossOsUnlocked}
+                        osPicker={false}
+                        profileVersion={creatableVersion}
+                        profileBrowser="wayfern"
+                      />
+                    )}
                   </div>
                 </div>
               </SoftFields>

@@ -2379,6 +2379,24 @@ mod tests {
 
   use tempfile::TempDir;
 
+  #[test]
+  fn a_new_fury_profile_gets_the_named_persona_and_a_seed_of_its_own() {
+    let first = fury_config_for(None).unwrap();
+    assert_eq!(
+      first.persona.id,
+      crate::fury::persona::builtin_personas()[0].id
+    );
+    let mac = fury_config_for(Some("macos-15-m-series-1728x1117")).unwrap();
+    assert_eq!(mac.persona.os.name, "macOS");
+    let again = fury_config_for(Some("macos-15-m-series-1728x1117")).unwrap();
+    assert_ne!(mac.seed, again.seed, "every profile draws its own seed");
+    let refused = fury_config_for(Some("nope")).unwrap_err();
+    assert!(refused.contains("FURY_PERSONA_INVALID"), "{refused}");
+    let catalog = serde_json::to_value(list_fury_personas()).unwrap();
+    assert_eq!(catalog["version"], crate::fury::release::FURY_VERSION);
+    assert_eq!(catalog["personas"].as_array().unwrap().len(), 2);
+  }
+
   const VIEW: &str = r#"{"platform":"Win32","hardwareConcurrency":8,"timezone":"Europe/Berlin"}"#;
   const EDITED_VIEW: &str =
     r#"{"platform":"Win32","hardwareConcurrency":16,"timezone":"Europe/Berlin"}"#;
@@ -3193,9 +3211,23 @@ pub async fn create_browser_profile_new(
   dns_server: Option<String>,
   launch_hook: Option<String>,
   start_urls: Option<Vec<String>>,
+  fury_persona: Option<String>,
 ) -> Result<BrowserProfile, String> {
   // Checked before anything is created, so a bad page leaves nothing behind.
   let start_urls = start_urls.map(checked_start_urls).transpose()?;
+  let is_fury = browser_str == "fury";
+  let fury_config = if is_fury {
+    Some(fury_config_for(fury_persona.as_deref())?)
+  } else {
+    None
+  };
+  // A Fury profile takes its fingerprint from the persona, and always runs
+  // the pinned core.
+  let (version, wayfern_config) = if is_fury {
+    (crate::fury::release::FURY_VERSION.to_string(), None)
+  } else {
+    (version, wayfern_config)
+  };
   let fingerprint_os = wayfern_config.as_ref().and_then(|c| c.os.as_deref());
 
   if !crate::cloud_auth::CLOUD_AUTH
@@ -3227,11 +3259,52 @@ pub async fn create_browser_profile_new(
     launch_hook,
   )
   .await?;
+  let profile = match fury_config {
+    Some(config) => ProfileManager::instance()
+      .update_stored(&profile.id, |stored| {
+        stored.fury_config = Some(config);
+        true
+      })
+      .map_err(|e| crate::wrap_backend_error(e, "Failed to save the persona"))?,
+    None => profile,
+  };
   match start_urls.filter(|urls| !urls.is_empty()) {
     Some(urls) => ProfileManager::instance()
       .update_profile_start_urls(&profile.id.to_string(), urls)
       .map_err(|e| crate::wrap_backend_error(e, "Failed to save start pages")),
     None => Ok(profile),
+  }
+}
+
+/// The persona a new Fury profile presents, with a seed of its own: the one
+/// named, or the first built-in one.
+fn fury_config_for(persona_id: Option<&str>) -> Result<crate::fury::persona::FuryConfig, String> {
+  use crate::fury::persona;
+  let chosen = match persona_id {
+    Some(id) => persona::builtin_persona(id),
+    None => persona::builtin_personas().into_iter().next(),
+  };
+  chosen.map(persona::FuryConfig::new).ok_or_else(|| {
+    serde_json::json!({
+      "code": "FURY_PERSONA_INVALID",
+      "params": { "problems": format!("unknown persona {}", persona_id.unwrap_or_default()) }
+    })
+    .to_string()
+  })
+}
+
+/// The Fury core a new profile runs, and the built-in personas it can present.
+#[derive(serde::Serialize)]
+pub struct FuryCatalog {
+  version: &'static str,
+  personas: Vec<crate::fury::persona::FuryPersona>,
+}
+
+#[tauri::command]
+pub fn list_fury_personas() -> FuryCatalog {
+  FuryCatalog {
+    version: crate::fury::release::FURY_VERSION,
+    personas: crate::fury::persona::builtin_personas(),
   }
 }
 

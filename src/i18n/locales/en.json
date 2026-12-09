@@ -616,6 +616,14 @@
       "size": "{{width}} × {{height}}",
       "search": "Search screen sizes...",
       "notFound": "No screen size found."
+    },
+    "fury": {
+      "engine": "Engine",
+      "furyBeta": "Fury (beta)",
+      "persona": "Persona",
+      "personaLabel": "{{os}} · {{width}}×{{height}}",
+      "description": "Fury {{version}} takes its fingerprint from the persona, with a seed of this profile's own. The core downloads in the background after the profile is created.",
+      "oneAtATime": "Fury creates one profile at a time for now, without a template."
     }
   },
   "deleteDialog": {

@@ -617,6 +617,14 @@
       "size": "{{width}} × {{height}}",
       "search": "Rechercher une taille d'écran...",
       "notFound": "Aucune taille d'écran trouvée."
+    },
+    "fury": {
+      "engine": "Moteur",
+      "furyBeta": "Fury (bêta)",
+      "persona": "Persona",
+      "personaLabel": "{{os}} · {{width}}×{{height}}",
+      "description": "Fury {{version}} tire son empreinte de la persona, avec une graine propre à ce profil. Le cœur se télécharge en arrière-plan après la création du profil.",
+      "oneAtATime": "Pour l'instant, Fury crée un profil à la fois, sans modèle."
     }
   },
   "deleteDialog": {

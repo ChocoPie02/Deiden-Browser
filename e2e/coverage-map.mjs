@@ -48,6 +48,7 @@ export const commandCoverage = {
       "delete_profile",
       "clone_profile",
       "create_browser_profile_new",
+      "list_fury_personas",
       "wayfern_manager::get_profile_creation_allowance",
       "list_browser_profiles",
       "get_all_tags",

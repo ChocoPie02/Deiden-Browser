@@ -302,11 +302,11 @@ use browser_runner::{
 
 use profile::manager::{
   bulk_update_profiles, check_browser_status, clone_profile, create_browser_profile_new,
-  delete_profile, list_browser_profiles, rename_profile, update_profile_clear_on_close,
-  update_profile_dns_blocklist, update_profile_dns_server, update_profile_launch_hook,
-  update_profile_note, update_profile_proxy, update_profile_proxy_bypass_rules,
-  update_profile_start_urls, update_profile_tags, update_profile_vpn, update_profile_window_color,
-  update_wayfern_config,
+  delete_profile, list_browser_profiles, list_fury_personas, rename_profile,
+  update_profile_clear_on_close, update_profile_dns_blocklist, update_profile_dns_server,
+  update_profile_launch_hook, update_profile_note, update_profile_proxy,
+  update_profile_proxy_bypass_rules, update_profile_start_urls, update_profile_tags,
+  update_profile_vpn, update_profile_window_color, update_wayfern_config,
 };
 
 use profile::trash::{
@@ -3611,6 +3611,7 @@ pub fn run_with_builder(
       clone_profile,
       check_browser_exists,
       create_browser_profile_new,
+      list_fury_personas,
       list_browser_profiles,
       launch_browser_profile,
       browser_runner::cancel_profile_launch,

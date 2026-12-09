@@ -197,7 +197,7 @@ function consistencyFromErrorParams(
   };
 }
 
-type BrowserTypeString = "wayfern";
+type BrowserTypeString = "wayfern" | "fury";
 
 interface PendingUrl {
   id: string;
@@ -1462,6 +1462,7 @@ export default function Home() {
       startUrls?: string[];
       launchHook?: string;
       password?: string;
+      furyPersona?: string;
     }) => {
       try {
         const profile = await invoke<BrowserProfile>(
@@ -1486,6 +1487,7 @@ export default function Home() {
             dnsServer: profileData.dnsServer,
             launchHook: profileData.launchHook,
             startUrls: profileData.startUrls,
+            furyPersona: profileData.furyPersona,
           },
         );
 
