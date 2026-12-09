@@ -3034,7 +3034,8 @@
     "furyPersonaMissing": "Este perfil não tem uma persona do Fury.",
     "furyPersonaInvalid": "A persona do Fury deste perfil é inconsistente: {{problems}}",
     "furyCoreConfigInvalid": "O Fury não conseguiu criar uma configuração de impressão digital válida: {{problems}}",
-    "furyLaunchFailed": "O Fury não pôde iniciar: {{detail}}"
+    "furyLaunchFailed": "O Fury não pôde iniciar: {{detail}}",
+    "furyVersionNotPinned": "O núcleo Fury {{requested}} não está disponível. Esta versão do Deiden instala o Fury {{pinned}}."
   },
   "rail": {
     "profiles": "Perfis",

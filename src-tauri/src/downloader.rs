@@ -283,9 +283,9 @@ impl Downloader {
 
         Ok(download_url)
       }
-      // The pinned core is installed with its checksum checked (6.4c); until
-      // then it is placed in binaries/fury/<version>/ by hand.
-      BrowserType::Fury => Err(crate::fury::install::not_installed().into()),
+      BrowserType::Fury => Ok(crate::fury::release::download_url(
+        &crate::fury::release::pinned_core_for_version(version)?,
+      )),
       BrowserType::Camoufox => {
         // Camoufox releases live on GitHub; the API returns a flat list of
         // assets per tag. Fetch the latest, pick the asset matching host
@@ -352,9 +352,16 @@ impl Downloader {
     // Every browser asset is published with a `<asset>.sha256` sidecar. Fetch
     // it before the transfer starts: an asset nobody can verify costs one small
     // request to reject here, or a wasted gigabyte to reject later.
-    let expected_sha256 = self
-      .fetch_expected_archive_checksum(&download_url, browser_type.display_name(), version)
-      .await?;
+    // The Fury core is pinned: its hash ships in the app, not beside the asset.
+    let expected_sha256 = if browser_type == BrowserType::Fury {
+      crate::fury::release::pinned_core_for_version(version)?
+        .sha256
+        .to_string()
+    } else {
+      self
+        .fetch_expected_archive_checksum(&download_url, browser_type.display_name(), version)
+        .await?
+    };
 
     let file_path = self
       .stream_download(
@@ -763,9 +770,13 @@ impl Downloader {
     browser_str: String,
     version: String,
   ) -> Result<String, Box<dyn std::error::Error + Send + Sync>> {
-    // Only check Wayfern terms if Wayfern is already downloaded
+    // Wayfern's terms gate Wayfern downloads only once Wayfern is on disk; the
+    // Fury core has no terms of its own.
     let terms_manager = crate::wayfern_terms::WayfernTermsManager::instance();
-    if terms_manager.is_wayfern_downloaded() && !terms_manager.is_terms_accepted() {
+    if browser_str != "fury"
+      && terms_manager.is_wayfern_downloaded()
+      && !terms_manager.is_terms_accepted()
+    {
       return Err("Please accept Wayfern Terms and Conditions before downloading browsers".into());
     }
 

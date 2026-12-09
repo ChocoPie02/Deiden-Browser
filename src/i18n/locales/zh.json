@@ -3014,7 +3014,8 @@
     "furyPersonaMissing": "此配置文件没有 Fury 人设。",
     "furyPersonaInvalid": "此配置文件的 Fury 人设不一致：{{problems}}",
     "furyCoreConfigInvalid": "Fury 无法生成有效的指纹配置：{{problems}}",
-    "furyLaunchFailed": "Fury 无法启动：{{detail}}"
+    "furyLaunchFailed": "Fury 无法启动：{{detail}}",
+    "furyVersionNotPinned": "Fury 内核 {{requested}} 不可用。此版本的 Deiden 安装 Fury {{pinned}}。"
   },
   "rail": {
     "profiles": "配置文件",

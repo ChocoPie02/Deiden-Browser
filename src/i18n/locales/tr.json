@@ -3014,7 +3014,8 @@
     "furyPersonaMissing": "Bu profilin bir Fury personası yok.",
     "furyPersonaInvalid": "Bu profilin Fury personası tutarsız: {{problems}}",
     "furyCoreConfigInvalid": "Fury geçerli bir parmak izi yapılandırması oluşturamadı: {{problems}}",
-    "furyLaunchFailed": "Fury başlatılamadı: {{detail}}"
+    "furyLaunchFailed": "Fury başlatılamadı: {{detail}}",
+    "furyVersionNotPinned": "Fury çekirdeği {{requested}} kullanılamıyor. Bu Deiden sürümü Fury {{pinned}} kurar."
   },
   "rail": {
     "profiles": "Profiller",

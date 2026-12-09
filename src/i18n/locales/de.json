@@ -3014,7 +3014,8 @@
     "furyPersonaMissing": "Dieses Profil hat keine Fury-Persona.",
     "furyPersonaInvalid": "Die Fury-Persona dieses Profils ist widersprüchlich: {{problems}}",
     "furyCoreConfigInvalid": "Fury konnte keine gültige Fingerprint-Konfiguration erstellen: {{problems}}",
-    "furyLaunchFailed": "Fury konnte nicht starten: {{detail}}"
+    "furyLaunchFailed": "Fury konnte nicht starten: {{detail}}",
+    "furyVersionNotPinned": "Fury-Core {{requested}} ist nicht verfügbar. Diese Deiden-Version installiert Fury {{pinned}}."
   },
   "rail": {
     "profiles": "Profile",
