@@ -98,7 +98,7 @@ jobs:
       - name: Install frontend dependencies
         run: pnpm install --frozen-lockfile
 
-      # beforeBuildCommand builds the deiden-proxy sidecar, downloads the
+      # beforeBuildCommand builds the donut-proxy sidecar, downloads the
       # verified Xray-core sidecar and builds the frontend.
       - name: Build the .deb
         run: |
@@ -252,7 +252,7 @@ jobs:
         run: |
           # shellcheck disable=SC2016 # expanded by the shell inside the sandbox
           dbus-run-session -- flatpak run --command=sh "$APP_ID" -c '
-            for f in /app/bin/donutbrowser /app/bin/deiden-proxy /app/lib/libayatana-appindicator3.so.1; do
+            for f in /app/bin/donutbrowser /app/bin/donut-proxy /app/lib/libayatana-appindicator3.so.1; do
               echo "== $f"
               /lib64/ld-linux-x86-64.so.2 --list "$f"
             done' 2>&1 | tee libraries.txt
@@ -371,7 +371,7 @@ jobs:
         run: |
           # shellcheck disable=SC2016 # expanded by the shell inside the sandbox
           snap run --shell donutbrowser -c '
-            for f in "$SNAP/usr/bin/donutbrowser" "$SNAP/usr/bin/deiden-proxy"; do
+            for f in "$SNAP/usr/bin/donutbrowser" "$SNAP/usr/bin/donut-proxy"; do
               echo "== $f"
               /lib64/ld-linux-x86-64.so.2 --list "$f"
             done' 2>&1 | tee libraries.txt
