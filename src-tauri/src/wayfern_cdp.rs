@@ -1116,12 +1116,37 @@ pub fn glide_origin(target: &ViewportTarget, viewport: (f64, f64)) -> (f64, f64)
 /// done, on every path. A pointer left behind is not a leak in the browser,
 /// which destroys it with the session, but a gesture still running against it
 /// when the next one starts fails with "Pointer is already moving".
+///
+/// A browser without the domain (Fury) answers `Vellum.acquire` as an unknown
+/// method. The pointer is then a standard one: the same gestures sent as
+/// `Input.dispatchMouseEvent`, with an eased path and a short random dwell,
+/// and typing left to the caller's key events ([`KEYS_LOST`]).
 pub mod vellum {
   use super::{WayfernError, WayfernSession};
+  use crate::cdp_target::CdpError;
   use futures_util::future::BoxFuture;
   use serde::{Deserialize, Serialize};
   use serde_json::Value;
-  use std::time::Duration;
+  use std::sync::Mutex;
+  use std::time::{Duration, Instant};
+
+  /// The start of the error an inscription answers when no key reached the
+  /// page. A caller that sees it types the text as key events instead.
+  pub const KEYS_LOST: &str = "Keys did not reach the page";
+
+  /// The id a standard pointer carries; the browser never sees it.
+  const STANDARD_POINTER: &str = "standard";
+
+  /// Pause between two moves of a standard glide.
+  const STANDARD_MOVE_GAP: Duration = Duration::from_millis(8);
+
+  /// Where a standard pointer is, and the button it holds down.
+  #[derive(Debug, Clone)]
+  struct Standard {
+    x: f64,
+    y: f64,
+    held: Option<String>,
+  }
 
   /// An acquired pointer. Release it with [`release`] (or [`with_pointer`],
   /// which does so on every path); dropping one that was never released is
@@ -1131,6 +1156,74 @@ pub mod vellum {
   pub struct VellumPointer {
     id: String,
     released: bool,
+    /// Set when the browser has no Vellum and this side sends the events.
+    standard: Option<Mutex<Standard>>,
+  }
+
+  impl VellumPointer {
+    /// Whether this pointer is driven with standard input events.
+    pub fn is_standard(&self) -> bool {
+      self.standard.is_some()
+    }
+
+    fn standard_state(&self) -> Option<Standard> {
+      self
+        .standard
+        .as_ref()
+        .map(|state| state.lock().unwrap_or_else(|e| e.into_inner()).clone())
+    }
+
+    fn update_standard(&self, change: impl FnOnce(&mut Standard)) {
+      if let Some(state) = &self.standard {
+        change(&mut state.lock().unwrap_or_else(|e| e.into_inner()));
+      }
+    }
+  }
+
+  /// The `buttons` bit mask CDP expects while `button` is down.
+  fn buttons_mask(button: &str) -> u64 {
+    match button {
+      "right" => 2,
+      "middle" => 4,
+      "back" => 8,
+      "forward" => 16,
+      _ => 1,
+    }
+  }
+
+  fn mouse_event(kind: &str, state: &Standard, button: Option<&str>, click_count: u32) -> Value {
+    let mut params = serde_json::json!({ "type": kind, "x": state.x, "y": state.y });
+    if let Some(button) = button {
+      params["button"] = Value::from(button);
+      params["buttons"] = Value::from(buttons_mask(button));
+      params["clickCount"] = Value::from(click_count);
+    }
+    params
+  }
+
+  /// Ease in and out, so a standard glide starts and stops gently.
+  fn ease(t: f64) -> f64 {
+    t * t * (3.0 - 2.0 * t)
+  }
+
+  /// How many moves a standard glide of `distance` CSS pixels makes.
+  fn glide_samples(distance: f64) -> u64 {
+    ((distance / 18.0).ceil() as u64).clamp(4, 40)
+  }
+
+  /// How long a standard press is held, in milliseconds.
+  fn standard_dwell_ms() -> f64 {
+    55.0 + rand::random::<f64>() * 55.0
+  }
+
+  fn keys_lost() -> WayfernError {
+    WayfernError::Cdp(CdpError::Protocol(
+      serde_json::json!({
+        "code": -32000,
+        "message": format!("{KEYS_LOST}: the browser has no humanized keyboard"),
+      })
+      .to_string(),
+    ))
   }
 
   impl Drop for VellumPointer {
@@ -1178,9 +1271,27 @@ pub mod vellum {
     x: f64,
     y: f64,
   ) -> Result<VellumPointer, WayfernError> {
-    let reply = session
+    let reply = match session
       .call("Vellum.acquire", serde_json::json!({ "x": x, "y": y }))
-      .await?;
+      .await
+    {
+      Ok(reply) => reply,
+      Err(WayfernError::Cdp(error)) if error.is_unknown_method() => {
+        let state = Standard { x, y, held: None };
+        session
+          .call(
+            "Input.dispatchMouseEvent",
+            mouse_event("mouseMoved", &state, None, 0),
+          )
+          .await?;
+        return Ok(VellumPointer {
+          id: STANDARD_POINTER.to_string(),
+          released: false,
+          standard: Some(Mutex::new(state)),
+        });
+      }
+      Err(error) => return Err(error),
+    };
     let id = reply
       .get("pointer")
       .and_then(Value::as_str)
@@ -1189,6 +1300,7 @@ pub mod vellum {
     Ok(VellumPointer {
       id: id.to_string(),
       released: false,
+      standard: None,
     })
   }
 
@@ -1201,12 +1313,82 @@ pub mod vellum {
     y: f64,
     width: Option<f64>,
   ) -> Result<Glide, WayfernError> {
+    if let Some(from) = pointer.standard_state() {
+      return standard_glide(session, pointer, from, x, y).await;
+    }
     let mut params = serde_json::json!({ "pointer": pointer.id, "x": x, "y": y });
     if let Some(width) = width.filter(|w| w.is_finite() && *w > 0.0) {
       params["width"] = Value::from(width);
     }
     let reply = session.call("Vellum.glide", params).await?;
     serde_json::from_value(reply).map_err(|e| WayfernError::Malformed(format!("Vellum.glide: {e}")))
+  }
+
+  async fn standard_glide(
+    session: &mut WayfernSession,
+    pointer: &VellumPointer,
+    from: Standard,
+    x: f64,
+    y: f64,
+  ) -> Result<Glide, WayfernError> {
+    let started = Instant::now();
+    let samples = glide_samples((x - from.x).hypot(y - from.y));
+    let mut at = from.clone();
+    for step in 1..=samples {
+      let t = ease(step as f64 / samples as f64);
+      at.x = from.x + (x - from.x) * t;
+      at.y = from.y + (y - from.y) * t;
+      session
+        .call(
+          "Input.dispatchMouseEvent",
+          mouse_event("mouseMoved", &at, at.held.as_deref(), 0),
+        )
+        .await?;
+      pointer.update_standard(|state| {
+        state.x = at.x;
+        state.y = at.y;
+      });
+      if step < samples {
+        tokio::time::sleep(STANDARD_MOVE_GAP).await;
+      }
+    }
+    Ok(Glide {
+      samples,
+      duration_ms: started.elapsed().as_secs_f64() * 1000.0,
+    })
+  }
+
+  /// Press where a standard pointer is and hold it for a human dwell, then
+  /// return the release, for the caller to send.
+  async fn standard_press(
+    session: &mut WayfernSession,
+    state: &Standard,
+    button: Option<&str>,
+    click_count: Option<u32>,
+  ) -> Result<(Value, f64), WayfernError> {
+    let button = button.unwrap_or("left");
+    let count = click_count.unwrap_or(1).max(1);
+    let dwell_ms = standard_dwell_ms();
+    for n in 1..count {
+      for kind in ["mousePressed", "mouseReleased"] {
+        session
+          .call(
+            "Input.dispatchMouseEvent",
+            mouse_event(kind, state, Some(button), n),
+          )
+          .await?;
+      }
+    }
+    session
+      .call(
+        "Input.dispatchMouseEvent",
+        mouse_event("mousePressed", state, Some(button), count),
+      )
+      .await?;
+    tokio::time::sleep(Duration::from_secs_f64(dwell_ms / 1000.0)).await;
+    let mut release = mouse_event("mouseReleased", state, Some(button), count);
+    release["buttons"] = Value::from(0);
+    Ok((release, dwell_ms))
   }
 
   /// The parameters of `Vellum.strike`.
@@ -1232,6 +1414,11 @@ pub mod vellum {
     button: Option<&str>,
     click_count: Option<u32>,
   ) -> Result<Strike, WayfernError> {
+    if let Some(state) = pointer.standard_state() {
+      let (release, dwell_ms) = standard_press(session, &state, button, click_count).await?;
+      session.call("Input.dispatchMouseEvent", release).await?;
+      return Ok(Strike { dwell_ms });
+    }
     let reply = session
       .call("Vellum.strike", strike_params(pointer, button, click_count))
       .await?;
@@ -1250,6 +1437,13 @@ pub mod vellum {
     click_count: Option<u32>,
     load_timeout: Duration,
   ) -> Result<(Strike, bool), WayfernError> {
+    if let Some(state) = pointer.standard_state() {
+      let (release, dwell_ms) = standard_press(session, &state, button, click_count).await?;
+      let (_, navigated) = session
+        .call_then_await_navigation("Input.dispatchMouseEvent", release, load_timeout)
+        .await?;
+      return Ok((Strike { dwell_ms }, navigated));
+    }
     let (reply, navigated) = session
       .call_then_await_navigation(
         "Vellum.strike",
@@ -1273,6 +1467,9 @@ pub mod vellum {
     typos: bool,
     timeout: Duration,
   ) -> Result<Inscription, WayfernError> {
+    if pointer.is_standard() {
+      return Err(keys_lost());
+    }
     let reply = session
       .call_with_timeout(
         "Vellum.inscribe",
@@ -1291,6 +1488,18 @@ pub mod vellum {
     pointer: &VellumPointer,
     button: Option<&str>,
   ) -> Result<(), WayfernError> {
+    if let Some(mut state) = pointer.standard_state() {
+      let button = button.unwrap_or("left").to_string();
+      session
+        .call(
+          "Input.dispatchMouseEvent",
+          mouse_event("mousePressed", &state, Some(&button), 1),
+        )
+        .await?;
+      state.held = Some(button.clone());
+      pointer.update_standard(|s| s.held = Some(button));
+      return Ok(());
+    }
     let mut params = serde_json::json!({ "pointer": pointer.id });
     if let Some(button) = button {
       params["button"] = Value::from(button);
@@ -1305,6 +1514,16 @@ pub mod vellum {
     pointer: &VellumPointer,
     load_timeout: Duration,
   ) -> Result<bool, WayfernError> {
+    if let Some(state) = pointer.standard_state() {
+      let button = state.held.clone().unwrap_or_else(|| "left".to_string());
+      let mut release = mouse_event("mouseReleased", &state, Some(&button), 1);
+      release["buttons"] = Value::from(0);
+      pointer.update_standard(|s| s.held = None);
+      let (_, navigated) = session
+        .call_then_await_navigation("Input.dispatchMouseEvent", release, load_timeout)
+        .await?;
+      return Ok(navigated);
+    }
     let (_, navigated) = session
       .call_then_await_navigation(
         "Vellum.unclasp",
@@ -1320,6 +1539,16 @@ pub mod vellum {
     session: &mut WayfernSession,
     mut pointer: VellumPointer,
   ) -> Result<(), WayfernError> {
+    if let Some(state) = pointer.standard_state() {
+      pointer.released = true;
+      // A button still down is let go, so the page is not left mid-drag.
+      if let Some(button) = state.held.as_deref() {
+        let mut release = mouse_event("mouseReleased", &state, Some(button), 1);
+        release["buttons"] = Value::from(0);
+        session.call("Input.dispatchMouseEvent", release).await?;
+      }
+      return Ok(());
+    }
     let result = session
       .call(
         "Vellum.release",
@@ -1437,6 +1666,9 @@ pub(crate) mod test_support {
     KeysRefused,
     /// The field never takes the focus.
     FieldUnfocusable,
+    /// A browser without the Vellum domain, as Fury is: every `Vellum.*`
+    /// command is an unknown method.
+    NoVellum,
     /// The node has no box: the page aims at nothing and the DOM has no quads.
     HiddenControl,
     /// The node is in a frame: the page leaves its position to the DOM.
@@ -1543,6 +1775,10 @@ pub(crate) mod test_support {
 
             let mut follow_up: Option<Value> = None;
             let reply = match method {
+              m if behaviour == Fake::NoVellum && m.starts_with("Vellum.") => serde_json::json!({
+                "id": id,
+                "error": { "code": -32601, "message": format!("'{m}' wasn't found") }
+              }),
               "Vellum.acquire" => ok(serde_json::json!({ "pointer": "0000000000000001" })),
               "Vellum.glide" => ok(serde_json::json!({ "samples": 23, "durationMs": 412.5 })),
               "Vellum.strike" if behaviour == Fake::StrikeFails => error("Surface went away"),
@@ -2075,6 +2311,132 @@ mod tests {
     assert_eq!(frames[3]["params"]["pointer"], "0000000000000001");
     // Local page sockets carry no session id.
     assert!(frames.iter().all(|f| f.get("sessionId").is_none()));
+  }
+
+  /// The mouse events a fake browser received, as (type, x, y, button, buttons).
+  fn mouse_events(frames: &super::test_support::Frames) -> Vec<(String, f64, f64, String, u64)> {
+    frames
+      .lock()
+      .unwrap()
+      .iter()
+      .filter(|f| f["method"] == "Input.dispatchMouseEvent")
+      .map(|f| {
+        let p = &f["params"];
+        (
+          p["type"].as_str().unwrap_or("").to_string(),
+          p["x"].as_f64().unwrap_or(f64::NAN),
+          p["y"].as_f64().unwrap_or(f64::NAN),
+          p["button"].as_str().unwrap_or("").to_string(),
+          p["buttons"].as_u64().unwrap_or(0),
+        )
+      })
+      .collect()
+  }
+
+  #[tokio::test]
+  async fn without_vellum_a_gesture_is_sent_as_standard_mouse_events() {
+    let (target, frames) = fake_browser(Fake::NoVellum).await;
+    let mut session = WayfernSession::open(&target).await.unwrap();
+
+    let (glide, strike) = vellum::with_pointer(&mut session, 5.0, 6.0, |s, p| {
+      Box::pin(async move {
+        assert!(p.is_standard());
+        let glide = vellum::glide(s, p, 140.0, 215.0, Some(30.0)).await?;
+        let strike = vellum::strike(s, p, None, Some(2)).await?;
+        Ok::<_, WayfernError>((glide, strike))
+      })
+    })
+    .await
+    .expect("a browser without Vellum still completes the gesture");
+    session.close().await;
+
+    assert!(glide.samples >= 4);
+    assert!(
+      (55.0..=110.0).contains(&strike.dwell_ms),
+      "{}",
+      strike.dwell_ms
+    );
+    let sent = methods(&frames);
+    assert_eq!(
+      sent.iter().filter(|m| m.starts_with("Vellum.")).count(),
+      1,
+      "only the probe goes to Vellum: {sent:?}"
+    );
+    let events = mouse_events(&frames);
+    assert_eq!(events[0], ("mouseMoved".into(), 5.0, 6.0, String::new(), 0));
+    let moves: Vec<_> = events.iter().filter(|e| e.0 == "mouseMoved").collect();
+    assert_eq!(moves.len() as u64, glide.samples + 1);
+    let last = moves.last().unwrap();
+    assert_eq!(
+      (last.1, last.2),
+      (140.0, 215.0),
+      "the glide ends on the target"
+    );
+    let presses: Vec<_> = events.iter().filter(|e| e.0 != "mouseMoved").collect();
+    assert_eq!(
+      presses
+        .iter()
+        .map(|e| (e.0.as_str(), e.1, e.2, e.3.as_str()))
+        .collect::<Vec<_>>(),
+      vec![
+        ("mousePressed", 140.0, 215.0, "left"),
+        ("mouseReleased", 140.0, 215.0, "left"),
+        ("mousePressed", 140.0, 215.0, "left"),
+        ("mouseReleased", 140.0, 215.0, "left"),
+      ],
+      "a double click is two presses where the pointer is"
+    );
+    let counts: Vec<u64> = frames
+      .lock()
+      .unwrap()
+      .iter()
+      .filter(|f| f["method"] == "Input.dispatchMouseEvent" && f["params"]["type"] != "mouseMoved")
+      .map(|f| f["params"]["clickCount"].as_u64().unwrap())
+      .collect();
+    assert_eq!(counts, vec![1, 1, 2, 2]);
+  }
+
+  #[tokio::test]
+  async fn without_vellum_a_drag_holds_the_button_and_typing_is_left_to_key_events() {
+    let (target, frames) = fake_browser(Fake::NoVellum).await;
+    let mut session = WayfernSession::open(&target).await.unwrap();
+
+    let error = vellum::with_pointer(&mut session, 10.0, 10.0, |s, p| {
+      Box::pin(async move {
+        vellum::clasp(s, p, Some("right")).await?;
+        vellum::glide(s, p, 100.0, 10.0, None).await?;
+        vellum::unclasp_awaiting_load(s, p, Duration::from_millis(50)).await?;
+        vellum::clasp(s, p, None).await?;
+        vellum::inscribe(s, p, "hi", false, Duration::from_secs(1)).await
+      })
+    })
+    .await
+    .expect_err("a standard pointer has no keyboard");
+    assert!(error.to_string().contains(vellum::KEYS_LOST), "{error}");
+    session.close().await;
+
+    let events = mouse_events(&frames);
+    let dragged: Vec<_> = events
+      .iter()
+      .skip(2)
+      .take_while(|e| e.0 == "mouseMoved")
+      .collect();
+    assert!(!dragged.is_empty());
+    assert!(
+      dragged.iter().all(|e| e.3 == "right" && e.4 == 2),
+      "moves made while the button is down carry it: {dragged:?}"
+    );
+    let ups: Vec<_> = events.iter().filter(|e| e.0 == "mouseReleased").collect();
+    assert_eq!(
+      ups.len(),
+      2,
+      "the unclasp, then the release of the second clasp"
+    );
+    assert_eq!(
+      (ups[0].1, ups[0].2, ups[0].3.as_str()),
+      (100.0, 10.0, "right")
+    );
+    assert_eq!(ups[1].3, "left", "a pointer released mid-drag lets go");
   }
 
   #[tokio::test]

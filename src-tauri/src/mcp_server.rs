@@ -2822,10 +2822,6 @@ struct FieldTyping {
   fallback_ms: Option<f64>,
 }
 
-/// The start of the browser's error when the keys of an inscription did not
-/// reach the page.
-const KEYS_LOST: &str = "Keys did not reach the page";
-
 /// Whether nothing of a text reached a field in a background tab: it holds
 /// what it held before, and the focus stayed. In a tab whose page loaded while
 /// it was in the background, the browser's own keyboard can report every key
@@ -3006,7 +3002,7 @@ async fn type_into(
           Ok(inscription) => Some(inscription),
           // The browser says no key reached the page: typed below as key
           // events, never counted as typed.
-          Err(error) if error.to_string().contains(KEYS_LOST) => None,
+          Err(error) if error.to_string().contains(vellum::KEYS_LOST) => None,
           Err(error) => return Err(error.into()),
         };
         Ok::<_, AgentError>((before, inscription))
@@ -3034,7 +3030,7 @@ async fn type_into(
       // Nothing reached the page, so the text is typed once more, as key
       // events, and the answer says so.
       if let Ok(plan) = plan_typing(text, None, timeout.as_secs_f64()) {
-        log::debug!("Typing fell back to key events in a background tab");
+        log::debug!("Typing fell back to key events");
         focus_and_prepare(session, &field, clear).await?;
         dispatch_keystrokes(target, &plan).await?;
         tokio::time::sleep(TYPING_SETTLE).await;
@@ -16695,6 +16691,31 @@ mod tests {
     assert_eq!(
       serde_json::to_value(&typed).unwrap()["typed_with"],
       "browser_keyboard"
+    );
+  }
+
+  #[tokio::test]
+  async fn a_browser_without_vellum_types_with_key_events() {
+    use crate::wayfern_cdp::test_support::{fake_browser, methods, Fake};
+
+    let request: AgentTypeRequest = serde_json::from_value(serde_json::json!({
+      "locator": { "role": "textbox", "name": "Email" },
+      "text": "hi"
+    }))
+    .unwrap();
+    let (target, frames) = fake_browser(Fake::NoVellum).await;
+    let ctx = agent_context_for(target);
+    let typed = agent_type_locator(&ctx, &request, 300.0).await.unwrap();
+    assert!(typed.verified, "the key events put the text in the field");
+    assert_eq!(typed.typed_with, TypedWith::KeyEvents);
+    let sent = methods(&frames);
+    assert!(
+      sent.iter().any(|m| m == "Input.dispatchKeyEvent"),
+      "{sent:?}"
+    );
+    assert!(
+      !sent.iter().any(|m| m == "Vellum.inscribe"),
+      "a standard pointer never asks for the browser's keyboard: {sent:?}"
     );
   }
 
