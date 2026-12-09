@@ -5721,7 +5721,8 @@ fn agent_error_response(error: crate::mcp_server::AgentError) -> (StatusCode, St
     | AgentError::AmbiguousLocator { .. }
     | AgentError::NoMatch { .. }
     | AgentError::TypingTooLong { .. }
-    | AgentError::BadRequest(_) => StatusCode::BAD_REQUEST,
+    | AgentError::BadRequest(_)
+    | AgentError::Unsupported(_) => StatusCode::BAD_REQUEST,
     AgentError::PaymentRequired(_) => StatusCode::PAYMENT_REQUIRED,
     AgentError::RateLimited(_) => StatusCode::TOO_MANY_REQUESTS,
     AgentError::AuthorizationUnavailable(_) => StatusCode::SERVICE_UNAVAILABLE,

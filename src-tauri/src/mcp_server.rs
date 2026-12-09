@@ -1102,6 +1102,8 @@ pub(crate) enum AgentError {
   Cdp(CdpError),
   /// A reply without the documented shape.
   Malformed(String),
+  /// The profile's browser engine has no command for this tool.
+  Unsupported(String),
 }
 
 impl AgentError {
@@ -1125,6 +1127,7 @@ impl AgentError {
       Self::Cdp(CdpError::DialogOpen(_)) => "DIALOG_OPEN",
       Self::Cdp(_) => "CDP_ERROR",
       Self::Malformed(_) => "MALFORMED_REPLY",
+      Self::Unsupported(_) => "ENGINE_FEATURE_UNSUPPORTED",
     }
   }
 
@@ -1137,7 +1140,8 @@ impl AgentError {
       | Self::AuthorizationUnavailable(m)
       | Self::BadRequest(m)
       | Self::Browser(m)
-      | Self::Malformed(m) => m.clone(),
+      | Self::Malformed(m)
+      | Self::Unsupported(m) => m.clone(),
       Self::AmbiguousLocator { message, .. }
       | Self::NoMatch { message }
       | Self::TypeNotApplied { message, .. } => message.clone(),
@@ -1219,6 +1223,11 @@ impl AgentError {
 
 impl From<CdpError> for AgentError {
   fn from(error: CdpError) -> Self {
+    if error.is_unknown_method() {
+      return Self::Unsupported(
+        "This profile's browser engine does not offer this tool yet.".to_string(),
+      );
+    }
     if let Some(refusal) = wayfern_cdp::classify_refusal(&error) {
       let message = wayfern_cdp::protocol_message(&error).unwrap_or_else(|| error.to_string());
       return match refusal {
@@ -2295,6 +2304,8 @@ async fn wayfern_locate(
   let native = match wayfern_cdp::resolve_locator(session, locator, options).await {
     Ok(resolution) => Some(resolution.matched),
     Err(WayfernError::NoMatch { .. }) => None,
+    // An engine without the native resolver (Fury): the page applies it.
+    Err(error) if error.is_unknown_method() => None,
     Err(WayfernError::AmbiguousLocator {
       match_count,
       candidates,
@@ -3191,7 +3202,18 @@ pub(crate) async fn agent_perceive(
   let mut session = WayfernSession::open(&ctx.target).await?;
   let page = wayfern_cdp::capture_page_perception(&mut session, browser_request).await;
   session.close().await;
-  let page = page?;
+  let page = match page {
+    // An engine without native perception (Fury): the DOM answers. A cursor
+    // from an earlier native capture cannot be followed there.
+    Err(error) if error.is_unknown_method() && !continuation => {
+      log::debug!(
+        "Perception answered from the page profile={} reason=no_native",
+        ctx.profile.id
+      );
+      return fallback_perception(ctx, request).await;
+    }
+    other => other?,
+  };
   // A capture that used its whole budget is not trusted, nor one whose tree
   // was cut short with no ceiling from the caller; the DOM answers.
   let budget = request.budget_ms.unwrap_or(5_000).clamp(100, 60_000);
@@ -3223,6 +3245,15 @@ pub(crate) async fn agent_perceive(
     page.nodes.len(),
     page.stats.frames_truncated
   );
+  fallback_perception(ctx, request).await
+}
+
+/// The page read by the page's own script, for a capture the browser could
+/// not give in full or at all.
+async fn fallback_perception(
+  ctx: &AgentContext,
+  request: &PerceptionRequest,
+) -> Result<PerceptionPage, AgentError> {
   let opts = serde_json::json!({
     "mode": "perceive",
     "maxNodes": request.max_nodes.unwrap_or(100_000),
@@ -17405,6 +17436,64 @@ mod tests {
     assert_eq!(error.data.as_ref().unwrap()["code"], "LOCATOR_NO_MATCH");
     assert!(error.message.contains("name=Nowhere"), "{}", error.message);
     assert!(!methods(&frames).iter().any(|m| m == "DOM.describeNode"));
+  }
+
+  #[tokio::test]
+  async fn on_fury_the_page_perceives_and_resolves_and_the_rest_is_refused_plainly() {
+    use crate::wayfern_cdp::test_support::{fake_browser, methods, Fake};
+
+    let (target, frames) = fake_browser(Fake::Fury).await;
+    let ctx = agent_context_for(target);
+    let page = agent_perceive(&ctx, &PerceptionRequest::default())
+      .await
+      .unwrap();
+    assert_eq!(page.engine, Engine::Fallback);
+    assert_eq!(page.text, "Save");
+    assert_eq!(
+      methods(&frames),
+      vec!["Wayfern.capturePagePerception", "Runtime.evaluate"]
+    );
+
+    let resolve: AgentResolveRequest = serde_json::from_value(serde_json::json!({
+      "locator": { "role": "button", "name": "Save" }
+    }))
+    .unwrap();
+    let (target, _) = fake_browser(Fake::Fury).await;
+    let ctx = agent_context_for(target);
+    let resolved = agent_resolve_locator(&ctx, &resolve).await.unwrap();
+    assert_eq!(resolved.engine, Engine::Fallback);
+
+    let click: AgentClickRequest = serde_json::from_value(serde_json::json!({
+      "locator": { "role": "button", "name": "Save" }
+    }))
+    .unwrap();
+    let (target, frames) = fake_browser(Fake::Fury).await;
+    let ctx = agent_context_for(target);
+    agent_click_locator(&ctx, &click).await.unwrap();
+    let presses = frames
+      .lock()
+      .unwrap()
+      .iter()
+      .filter(|f| {
+        f["method"] == "Input.dispatchMouseEvent" && f["params"]["type"] == "mousePressed"
+      })
+      .count();
+    assert_eq!(
+      presses,
+      1,
+      "the click is a standard press: {:?}",
+      methods(&frames)
+    );
+
+    let (target, _) = fake_browser(Fake::Fury).await;
+    let ctx = agent_context_for(target);
+    let refused = agent_pick_element(&ctx, 50)
+      .await
+      .expect_err("Fury has no element picker yet");
+    assert_eq!(refused.code(), "ENGINE_FEATURE_UNSUPPORTED");
+    let error = refused.into_mcp();
+    assert_eq!(error.code, -32000);
+    assert!(!error.message.contains("too old"), "{}", error.message);
   }
 
   #[tokio::test]
