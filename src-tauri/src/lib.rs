@@ -212,6 +212,7 @@ mod legacy_autostart;
 mod log_redaction;
 pub mod log_streak;
 mod log_viewer;
+pub mod mcp_stdio;
 mod platform_browser;
 mod portable_update;
 mod process_report;
@@ -3645,6 +3646,12 @@ pub fn run_with_builder(
       profile_templates::bulk_create_profiles,
       profile_templates::cancel_bulk_create_profiles,
       totp::generate_totp_code,
+      script_builder::commands::list_scripts,
+      script_builder::commands::get_script,
+      script_builder::commands::save_script,
+      script_builder::commands::delete_script,
+      script_builder::commands::validate_script,
+      script_builder::commands::debug_run_script,
       profile_secrets::list_profile_secrets,
       profile_secrets::set_profile_secret,
       profile_secrets::delete_profile_secret,
@@ -4239,6 +4246,14 @@ mod tests {
       "list_profile_secrets",
       "set_profile_secret",
       "delete_profile_secret",
+      // Local scripts; the editor page is Fase 7. MCP and the integrations
+      // suite drive them meanwhile.
+      "list_scripts",
+      "get_script",
+      "save_script",
+      "delete_script",
+      "validate_script",
+      "debug_run_script",
     ];
 
     // Extract command names from the generate_handler! macro in this file

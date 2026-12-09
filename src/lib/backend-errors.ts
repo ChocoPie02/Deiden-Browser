@@ -51,6 +51,11 @@ export type BackendErrorCode =
   | "SECRET_VALUE_TOO_LONG"
   | "SECRET_LIMIT_REACHED"
   | "SECRET_NOT_FOUND"
+  | "SCRIPT_NOT_FOUND"
+  | "INVALID_SCRIPT_ID"
+  | "SCRIPT_NEWER_SCHEMA"
+  | "SCRIPT_UNREADABLE"
+  | "SCRIPT_INVALID_JSON"
   | "DNS_BLOCKLIST_INVALID"
   | "WEBRTC_MODE_INVALID"
   | "TEMPLATE_NOT_FOUND"
@@ -632,6 +637,18 @@ export function translateBackendError(t: TFunction, err: unknown): string {
       });
     case "SECRET_NOT_FOUND":
       return t("backendErrors.secretNotFound");
+    case "SCRIPT_NOT_FOUND":
+      return t("backendErrors.scriptNotFound");
+    case "INVALID_SCRIPT_ID":
+      return t("backendErrors.invalidScriptId");
+    case "SCRIPT_NEWER_SCHEMA":
+      return t("backendErrors.scriptNewerSchema", {
+        schema: parsed.params?.schema ?? "",
+      });
+    case "SCRIPT_UNREADABLE":
+      return t("backendErrors.scriptUnreadable");
+    case "SCRIPT_INVALID_JSON":
+      return t("backendErrors.scriptInvalidJson");
     case "DNS_BLOCKLIST_INVALID":
       return t("backendErrors.dnsBlocklistInvalid");
     case "WEBRTC_MODE_INVALID":

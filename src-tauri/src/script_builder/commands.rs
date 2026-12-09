@@ -1,0 +1,58 @@
+//! Tauri commands for local scripts. Same behavior as the MCP `scripts`
+//! toolset; both go through `service`.
+
+use super::executor::RunTrace;
+use super::model::ScriptGraph;
+use super::service::{self, DebugRun, Saved, ScriptSummary};
+use super::store::default_root;
+use super::validator::Report;
+use std::collections::BTreeMap;
+
+#[tauri::command]
+pub fn list_scripts() -> Result<Vec<ScriptSummary>, String> {
+  service::list(&default_root())
+}
+
+#[tauri::command]
+pub fn get_script(script_id: String) -> Result<ScriptGraph, String> {
+  service::get(&default_root(), &script_id)
+}
+
+/// Create (empty id) or replace a script.
+#[tauri::command]
+pub fn save_script(script: serde_json::Value) -> Result<Saved, String> {
+  let graph = service::parse_graph(script)?;
+  let must_exist = !graph.id.trim().is_empty();
+  service::save(&default_root(), graph, must_exist)
+}
+
+#[tauri::command]
+pub fn delete_script(script_id: String) -> Result<(), String> {
+  service::delete(&default_root(), &script_id)
+}
+
+#[tauri::command]
+pub fn validate_script(script: serde_json::Value) -> Result<Report, String> {
+  Ok(service::validate(&service::parse_graph(script)?))
+}
+
+#[tauri::command]
+pub async fn debug_run_script(
+  script_id: String,
+  profile_id: String,
+  vars: Option<BTreeMap<String, String>>,
+  breakpoint_node_id: Option<String>,
+  step_limit: Option<u32>,
+) -> Result<RunTrace, String> {
+  service::debug_run(
+    &default_root(),
+    &script_id,
+    &profile_id,
+    DebugRun {
+      vars: vars.unwrap_or_default(),
+      breakpoint_node_id,
+      step_limit,
+    },
+  )
+  .await
+}

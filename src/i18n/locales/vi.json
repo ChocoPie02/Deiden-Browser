@@ -1021,6 +1021,10 @@
             "label": "Đồng bộ",
             "description": "Khóa nhóm và bộ đồng bộ"
           },
+          "scripts": {
+            "label": "Script",
+            "description": "Viết, kiểm tra và gỡ lỗi script tự động hóa cục bộ"
+          },
           "remote": {
             "label": "Đội máy từ xa",
             "description": "Chạy profile trên đội máy từ xa"
@@ -2854,6 +2858,11 @@
     "secretValueTooLong": "Bí mật chứa tối đa {{max}} ký tự.",
     "secretLimitReached": "Mỗi hồ sơ lưu tối đa {{max}} bí mật.",
     "secretNotFound": "Bí mật này không còn tồn tại.",
+    "scriptNotFound": "Script này không còn tồn tại.",
+    "invalidScriptId": "Đó không phải mã script.",
+    "scriptNewerSchema": "Script này được lưu bằng phiên bản Deiden mới hơn (định dạng {{schema}}). Hãy cập nhật Deiden để mở.",
+    "scriptUnreadable": "Không đọc được tệp của script này.",
+    "scriptInvalidJson": "Đây không phải script hợp lệ.",
     "dnsBlocklistInvalid": "Mức danh sách chặn DNS này không tồn tại.",
     "webrtcModeInvalid": "WebRTC phải là Tự động, Chỉ lối ra proxy hoặc Bị chặn.",
     "templateNotFound": "Mẫu này không còn tồn tại.",
