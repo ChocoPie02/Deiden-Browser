@@ -12,6 +12,7 @@
 //! - `template`: `{{profile|vars|secrets|totp.*}}` tokens
 //! - `redactor`: masks the secrets and codes a run used (B13)
 //! - `batch`: one script over many profiles, a few at a time, abortable
+//! - `recipe_import`: a recording's or a recipe's step list as a script
 //!
 //! - `service`: what the Tauri commands (`commands`) and the MCP `scripts`
 //!   toolset (`mcp_server_script_tools.rs`) share
@@ -23,6 +24,7 @@ pub mod driver;
 pub mod executor;
 pub mod mcp_driver;
 pub mod model;
+pub mod recipe_import;
 pub mod redactor;
 pub mod service;
 pub mod store;

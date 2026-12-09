@@ -81,3 +81,24 @@ pub fn list_script_batches() -> Vec<BatchStatus> {
 pub fn abort_script_batch(batch_id: String) -> Result<BatchStatus, String> {
   service::abort_batch(&batch_id)
 }
+
+/// Save the steps of a recording (or a recipe) as a new script. A password
+/// the recording saw is typed as `{{secrets.password}}`, declared as an input.
+#[tauri::command]
+pub fn save_recording_as_script(
+  name: String,
+  steps: Vec<serde_json::Value>,
+) -> Result<Saved, String> {
+  if name.trim().is_empty() {
+    return Err(crate::backend_error("NAME_CANNOT_BE_EMPTY"));
+  }
+  if steps.is_empty() {
+    return Err(crate::backend_error_with_detail(
+      "SCRIPT_INVALID_JSON",
+      "the recording has no steps",
+    ));
+  }
+  let graph = super::recipe_import::steps_to_script(&name, &steps)
+    .map_err(|detail| crate::backend_error_with_detail("SCRIPT_INVALID_JSON", detail))?;
+  service::save(&default_root(), graph, false)
+}

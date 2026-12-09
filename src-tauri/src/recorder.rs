@@ -12,10 +12,10 @@
 //!   on the next window size; the element under the pointer is resolved to its
 //!   role and accessible name, and only falls back to a CSS selector when the
 //!   element has no name worth matching.
-//! * **A password is never recorded.** Typing into a password field produces no
-//!   step at all and no characters are kept, not even redacted ones: a recipe
-//!   is stored in the cloud, and a "redacted" field is still a place a secret
-//!   can end up.
+//! * **A password is never recorded.** No character typed into a password
+//!   field is kept, not even its count. The step types
+//!   `{{secrets.password}}` instead (B7): the person stores the password as the
+//!   profile's secret, and a script run resolves it on that device only.
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -55,6 +55,8 @@ struct RecorderState {
   pending_text: String,
   pending_target: Option<Value>,
   pending_is_password: bool,
+  /// Something was typed into the password field (never what).
+  pending_password_typed: bool,
 }
 
 static RECORDER: std::sync::LazyLock<Arc<AsyncMutex<RecorderState>>> =
@@ -119,12 +121,25 @@ pub fn navigation_is_user_intent(transition_type: Option<&str>) -> bool {
   )
 }
 
+/// What a recording typed into one field.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Typed<'a> {
+  Text(&'a str),
+  /// Something went into a password field; what is never known here.
+  Password,
+}
+
+/// The text a recorded password step types: the profile's secret `password`.
+pub const PASSWORD_TOKEN: &str = "{{secrets.password}}";
+
 /// The step a captured key sequence becomes, or `None` when nothing should be
-/// recorded (a password, or no text at all).
-pub fn typing_step(text: &str, target: Option<&Value>, is_password: bool) -> Option<Value> {
-  if is_password || text.is_empty() {
-    return None;
-  }
+/// recorded (no text, or no field to type into).
+pub fn typing_step(typed: Typed, target: Option<&Value>) -> Option<Value> {
+  let text = match typed {
+    Typed::Text("") => return None,
+    Typed::Text(text) => text,
+    Typed::Password => PASSWORD_TOKEN,
+  };
   let target = target?;
   let mut step = serde_json::Map::new();
   step.insert("type".to_string(), json!("type"));
@@ -297,6 +312,7 @@ pub async fn start_recipe_recording(
     state.pending_text.clear();
     state.pending_target = None;
     state.pending_is_password = false;
+    state.pending_password_typed = false;
     state.cancel = Some(cancel_tx);
   }
 
@@ -405,6 +421,7 @@ async fn handle_event(
           let mut state = RECORDER.lock().await;
           state.pending_target = target.clone();
           state.pending_is_password = described["isPassword"].as_bool().unwrap_or(false);
+          state.pending_password_typed = false;
         }
         if let Some(target) = target {
           push_step(click_step(&target)).await;
@@ -416,6 +433,7 @@ async fn handle_event(
         };
         let mut state = RECORDER.lock().await;
         if state.pending_is_password {
+          state.pending_password_typed = true;
           return;
         }
         if state.pending_text.chars().count() < 4000 {
@@ -532,12 +550,14 @@ async fn flush_typing() {
   let step = {
     let mut state = RECORDER.lock().await;
     let text = std::mem::take(&mut state.pending_text);
-    let step = typing_step(
-      &text,
-      state.pending_target.as_ref(),
-      state.pending_is_password,
-    );
+    let typed = match (state.pending_is_password, state.pending_password_typed) {
+      (true, true) => Typed::Password,
+      (true, false) => Typed::Text(""),
+      (false, _) => Typed::Text(&text),
+    };
+    let step = typing_step(typed, state.pending_target.as_ref());
     state.pending_is_password = false;
+    state.pending_password_typed = false;
     step
   };
   if let Some(step) = step {
@@ -653,19 +673,19 @@ mod tests {
   }
 
   #[test]
-  fn a_password_is_not_recorded_at_all() {
+  fn a_password_is_recorded_as_the_profiles_secret() {
     let target = json!({ "selector": "#pass" });
     assert_eq!(
-      typing_step("hunter2", Some(&target), true),
-      None,
-      "not even a redacted step: a recipe is stored in the cloud"
+      typing_step(Typed::Password, Some(&target)),
+      Some(json!({ "type": "type", "text": "{{secrets.password}}", "selector": "#pass" })),
+      "the step names the secret, never what was typed"
     );
     assert_eq!(
-      typing_step("hello", Some(&target), false),
+      typing_step(Typed::Text("hello"), Some(&target)),
       Some(json!({ "type": "type", "text": "hello", "selector": "#pass" }))
     );
-    assert_eq!(typing_step("", Some(&target), false), None);
-    assert_eq!(typing_step("hello", None, false), None);
+    assert_eq!(typing_step(Typed::Text(""), Some(&target)), None);
+    assert_eq!(typing_step(Typed::Text("hello"), None), None);
   }
 
   #[test]

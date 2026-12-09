@@ -3048,6 +3048,26 @@ test("local scripts save, validate, list and delete, a debug run needs a profile
       await app.invokeError("get_script_batch_status", { batchId: "nope" }),
       /SCRIPT_BATCH_NOT_FOUND/,
     );
+    const recorded = await app.invoke("save_recording_as_script", {
+      name: "Recorded login",
+      steps: [
+        { type: "navigate", url: "https://example.com/login" },
+        { type: "type", selector: "#pass", text: "{{secrets.password}}" },
+      ],
+    });
+    assert.ok(recorded.validation.valid);
+    assert.deepEqual(
+      recorded.script.inputs.map((input) => [input.key, input.kind]),
+      [["password", "secret"]],
+    );
+    assert.match(
+      await app.invokeError("save_recording_as_script", {
+        name: "Broken",
+        steps: [{ type: "click" }],
+      }),
+      /SCRIPT_INVALID_JSON/,
+    );
+    await app.invoke("delete_script", { scriptId: recorded.script.id });
     await app.invoke("delete_script", { scriptId: id });
     assert.match(
       await app.invokeError("get_script", { scriptId: id }),
