@@ -212,6 +212,7 @@ mod legacy_autostart;
 mod log_redaction;
 pub mod log_streak;
 mod log_viewer;
+pub mod mcp_stdio;
 mod platform_browser;
 mod portable_update;
 mod process_report;
