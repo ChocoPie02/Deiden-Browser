@@ -56,6 +56,9 @@ export type BackendErrorCode =
   | "SCRIPT_NEWER_SCHEMA"
   | "SCRIPT_UNREADABLE"
   | "SCRIPT_INVALID_JSON"
+  | "SCRIPT_NOT_VALID"
+  | "SCRIPT_BATCH_INVALID"
+  | "SCRIPT_BATCH_NOT_FOUND"
   | "DNS_BLOCKLIST_INVALID"
   | "WEBRTC_MODE_INVALID"
   | "TEMPLATE_NOT_FOUND"
@@ -655,6 +658,14 @@ export function translateBackendError(t: TFunction, err: unknown): string {
       return t("backendErrors.scriptUnreadable");
     case "SCRIPT_INVALID_JSON":
       return t("backendErrors.scriptInvalidJson");
+    case "SCRIPT_NOT_VALID":
+      return t("backendErrors.scriptNotValid");
+    case "SCRIPT_BATCH_INVALID":
+      return t("backendErrors.scriptBatchInvalid", {
+        detail: parsed.params?.detail ?? "",
+      });
+    case "SCRIPT_BATCH_NOT_FOUND":
+      return t("backendErrors.scriptBatchNotFound");
     case "DNS_BLOCKLIST_INVALID":
       return t("backendErrors.dnsBlocklistInvalid");
     case "WEBRTC_MODE_INVALID":

@@ -72,7 +72,7 @@ impl<C: ToolCaller> McpToolDriver<C> {
 
 /// The JSON a tool answered with: `structuredContent`, or the text of its
 /// first content block.
-fn payload(result: &Value) -> Value {
+pub(crate) fn payload(result: &Value) -> Value {
   if let Some(structured) = result.get("structuredContent") {
     return structured.clone();
   }

@@ -1,6 +1,7 @@
 //! Tauri commands for local scripts. Same behavior as the MCP `scripts`
 //! toolset; both go through `service`.
 
+use super::batch::{BatchRequest, BatchStatus};
 use super::executor::RunTrace;
 use super::model::ScriptGraph;
 use super::service::{self, DebugRun, Saved, ScriptSummary};
@@ -55,4 +56,28 @@ pub async fn debug_run_script(
     },
   )
   .await
+}
+
+/// Run a saved script on many profiles in the background.
+#[tauri::command]
+pub fn run_script_batch(request: BatchRequest) -> Result<BatchStatus, String> {
+  service::start_batch(&default_root(), request)
+}
+
+#[tauri::command]
+pub fn get_script_batch_status(
+  batch_id: String,
+  include_traces: Option<bool>,
+) -> Result<BatchStatus, String> {
+  service::batch_status(&batch_id, include_traces.unwrap_or(false))
+}
+
+#[tauri::command]
+pub fn list_script_batches() -> Vec<BatchStatus> {
+  super::batch::list()
+}
+
+#[tauri::command]
+pub fn abort_script_batch(batch_id: String) -> Result<BatchStatus, String> {
+  service::abort_batch(&batch_id)
 }

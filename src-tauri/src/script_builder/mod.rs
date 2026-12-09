@@ -11,11 +11,13 @@
 //! - `executor`: walks a graph against a driver and records a `RunTrace`
 //! - `template`: `{{profile|vars|secrets|totp.*}}` tokens
 //! - `redactor`: masks the secrets and codes a run used (B13)
+//! - `batch`: one script over many profiles, a few at a time, abortable
 //!
 //! - `service`: what the Tauri commands (`commands`) and the MCP `scripts`
 //!   toolset (`mcp_server_script_tools.rs`) share
 #![allow(dead_code)]
 
+pub mod batch;
 pub mod commands;
 pub mod driver;
 pub mod executor;

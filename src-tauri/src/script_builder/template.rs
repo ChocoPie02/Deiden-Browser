@@ -5,6 +5,7 @@
 //! - `{{secrets.<name>}}`: the profile's sealed secrets (`profile_secrets`)
 //! - `{{totp.<label>}}`: the current code of the profile's 2FA key with that
 //!   label (`profile_totp`)
+//! - `{{row.<column>}}`: the dataset row a batch bound to the profile
 //!
 //! Every secret and code handed out is registered with the run's
 //! `RunRedactor`. A token that cannot be resolved is an error that names the
@@ -44,13 +45,15 @@ pub fn tokens(text: &str) -> Result<Vec<Token>, String> {
   Ok(found)
 }
 
-pub const NAMESPACES: &[&str] = &["profile", "vars", "secrets", "totp"];
+pub const NAMESPACES: &[&str] = &["profile", "vars", "secrets", "totp", "row"];
 
 pub struct ProfileTemplate {
   profile: BTreeMap<String, String>,
   vars: BTreeMap<String, String>,
   secrets: BTreeMap<String, String>,
   totp: Vec<(String, crate::totp::TotpKey)>,
+  /// The dataset row a batch bound to this profile.
+  row: BTreeMap<String, String>,
   redactor: Arc<RunRedactor>,
 }
 
@@ -67,8 +70,20 @@ impl ProfileTemplate {
       vars,
       secrets,
       totp,
+      row: BTreeMap::new(),
       redactor,
     }
+  }
+
+  /// Bind a dataset row for `{{row.<column>}}`. A dataset often carries
+  /// logins and passwords, so every value of four characters or more is
+  /// masked like a secret.
+  pub fn with_row(mut self, row: BTreeMap<String, String>) -> Self {
+    for value in row.values().filter(|value| value.chars().count() >= 4) {
+      self.redactor.register(value);
+    }
+    self.row = row;
+    self
   }
 
   /// Everything a run of `profile` may use, read from this device.
@@ -101,6 +116,7 @@ impl ProfileTemplate {
     match token.namespace.as_str() {
       "profile" => self.profile.get(&token.key).cloned().ok_or_else(missing),
       "vars" => self.vars.get(&token.key).cloned().ok_or_else(missing),
+      "row" => self.row.get(&token.key).cloned().ok_or_else(missing),
       "secrets" => {
         let value = self.secrets.get(&token.key).cloned().ok_or_else(missing)?;
         self.redactor.register(&value);

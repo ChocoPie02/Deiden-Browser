@@ -1,6 +1,7 @@
 //! What the Tauri commands and the MCP `scripts` toolset share: the store
 //! with coded errors, validation, and a debug run on a running profile.
 
+use super::batch::{self, BatchHost, BatchRequest, BatchStatus};
 use super::executor::{self, RunOptions, RunTrace};
 use super::mcp_driver::McpToolDriver;
 use super::model::ScriptGraph;
@@ -133,31 +134,22 @@ pub async fn debug_run(
   run: DebugRun,
 ) -> Result<RunTrace, String> {
   let graph = get(root, script_id)?;
-  let profile = crate::profile::ProfileManager::instance()
-    .list_profiles()
-    .map_err(|e| crate::wrap_backend_error(e, "Failed to list profiles"))?
-    .into_iter()
-    .find(|profile| profile.id.to_string() == profile_id)
-    .ok_or_else(|| crate::backend_error("PROFILE_NOT_FOUND"))?;
-  let redactor = Arc::new(RunRedactor::new());
-  let template = ProfileTemplate::load(&profile, run.vars, redactor.clone())?;
-  let mut driver = McpToolDriver::new(crate::mcp_server::McpServer::instance(), profile_id);
   let options = RunOptions {
     stop_before: run.breakpoint_node_id,
     step_limit: run.step_limit,
-    artifact_dir: Some(root.join("runs").join(&graph.id)),
-    library: Some(root.to_path_buf()),
+    ..RunOptions::default()
   };
   log::info!("Script debug run started script={script_id} profile={profile_id}");
-  let mut trace = executor::run(
+  let trace = run_on_profile(
+    root,
     &graph,
-    &mut driver,
-    &template,
-    &options,
+    profile_id,
+    run.vars,
+    BTreeMap::new(),
+    options,
     &CancellationToken::new(),
   )
-  .await;
-  redactor.redact_trace(&mut trace);
+  .await?;
   log::info!(
     "Script debug run ended script={script_id} profile={profile_id} status={:?} steps={} elapsed_ms={}",
     trace.status,
@@ -165,6 +157,118 @@ pub async fn debug_run(
     trace.duration_ms
   );
   Ok(trace)
+}
+
+/// One run of `graph` on a profile open here, its trace redacted. Pictures
+/// go to `<root>/runs/<script>/` and sub-flows load from `root`.
+async fn run_on_profile(
+  root: &std::path::Path,
+  graph: &ScriptGraph,
+  profile_id: &str,
+  vars: BTreeMap<String, String>,
+  row: BTreeMap<String, String>,
+  mut options: RunOptions,
+  cancel: &CancellationToken,
+) -> Result<RunTrace, String> {
+  let profile = crate::profile::ProfileManager::instance()
+    .list_profiles()
+    .map_err(|e| crate::wrap_backend_error(e, "Failed to list profiles"))?
+    .into_iter()
+    .find(|profile| profile.id.to_string() == profile_id)
+    .ok_or_else(|| crate::backend_error("PROFILE_NOT_FOUND"))?;
+  let redactor = Arc::new(RunRedactor::new());
+  let template = ProfileTemplate::load(&profile, vars, redactor.clone())?.with_row(row);
+  let mut driver = McpToolDriver::new(crate::mcp_server::McpServer::instance(), profile_id);
+  options.artifact_dir = Some(root.join("runs").join(&graph.id));
+  options.library = Some(root.to_path_buf());
+  let mut trace = executor::run(graph, &mut driver, &template, &options, cancel).await;
+  redactor.redact_trace(&mut trace);
+  Ok(trace)
+}
+
+/// Batches on the profiles of this computer, through the MCP tool engine.
+pub struct LocalHost {
+  root: std::path::PathBuf,
+}
+
+impl LocalHost {
+  async fn tool(&self, tool: &str, profile_id: &str) -> Result<serde_json::Value, String> {
+    use super::mcp_driver::ToolCaller;
+    crate::mcp_server::McpServer::instance()
+      .call_tool(tool, serde_json::json!({ "profile_id": profile_id }))
+      .await
+      .map(|answer| super::mcp_driver::payload(&answer))
+      .map_err(|failure| match failure.code {
+        Some(code) => format!("{code}: {}", failure.message),
+        None => failure.message,
+      })
+  }
+}
+
+#[async_trait::async_trait]
+impl BatchHost for LocalHost {
+  async fn is_running(&self, profile_id: &str) -> Result<bool, String> {
+    let answer = self.tool("get_profile_status", profile_id).await?;
+    Ok(
+      answer
+        .get("is_running_locally")
+        .and_then(serde_json::Value::as_bool)
+        == Some(true),
+    )
+  }
+
+  async fn launch(&self, profile_id: &str) -> Result<(), String> {
+    self.tool("run_profile", profile_id).await.map(drop)
+  }
+
+  async fn stop(&self, profile_id: &str) -> Result<(), String> {
+    self.tool("kill_profile", profile_id).await.map(drop)
+  }
+
+  async fn run(
+    &self,
+    graph: &ScriptGraph,
+    profile_id: &str,
+    vars: BTreeMap<String, String>,
+    row: BTreeMap<String, String>,
+    cancel: &CancellationToken,
+  ) -> Result<RunTrace, String> {
+    run_on_profile(
+      &self.root,
+      graph,
+      profile_id,
+      vars,
+      row,
+      RunOptions::default(),
+      cancel,
+    )
+    .await
+  }
+}
+
+/// Start a batch of a stored script on this computer's profiles.
+pub fn start_batch(root: &std::path::Path, request: BatchRequest) -> Result<BatchStatus, String> {
+  let graph = get(root, &request.script_id)?;
+  if !validator::validate(&graph).valid {
+    return Err(crate::backend_error("SCRIPT_NOT_VALID"));
+  }
+  let host = Arc::new(LocalHost {
+    root: root.to_path_buf(),
+  });
+  batch::start(host, graph, request)
+    .map_err(|reason| crate::backend_error_with_detail("SCRIPT_BATCH_INVALID", reason))
+}
+
+pub fn batch_status(batch_id: &str, include_traces: bool) -> Result<BatchStatus, String> {
+  batch::status(batch_id, include_traces)
+    .ok_or_else(|| crate::backend_error("SCRIPT_BATCH_NOT_FOUND"))
+}
+
+pub fn abort_batch(batch_id: &str) -> Result<BatchStatus, String> {
+  if !batch::abort(batch_id) {
+    return Err(crate::backend_error("SCRIPT_BATCH_NOT_FOUND"));
+  }
+  batch_status(batch_id, false)
 }
 
 #[cfg(test)]

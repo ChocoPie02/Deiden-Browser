@@ -190,6 +190,10 @@ pub const TOOLSETS: &[(&str, &[&str])] = &[
       "validate_script",
       "debug_run_script",
       "inspect_page_locators",
+      "run_script_batch",
+      "get_script_batch_status",
+      "list_script_batches",
+      "abort_script_batch",
     ],
   ),
   (
