@@ -240,7 +240,7 @@ pub fn command(
 
 /// Spawns the core now. The launcher spawns through tokio instead, from
 /// [`command`], so it can watch the child while the CDP port comes up.
-#[cfg(test)]
+#[cfg(all(test, unix))]
 fn spawn(
   core_binary: &Path,
   args: &[String],
