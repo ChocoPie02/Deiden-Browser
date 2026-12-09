@@ -6,9 +6,6 @@
     Unlimited browser profiles, each with its own fingerprint, cookies and proxy.
   </p>
   <p>
-    <a href="https://github.com/donutbrowser/donutbrowser/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/donutbrowser/donutbrowser?label=release"></a>
-    <a href="https://github.com/donutbrowser/donutbrowser/releases"><img alt="Total downloads" src="https://img.shields.io/github/downloads/donutbrowser/donutbrowser/total?label=downloads"></a>
-    <a href="https://github.com/donutbrowser/donutbrowser/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/donutbrowser/donutbrowser?label=stars"></a>
     <a href="LICENSE"><img alt="License: AGPL-3.0" src="https://img.shields.io/badge/license-AGPL--3.0-blue"></a>
   </p>
   <p>
@@ -16,10 +13,12 @@
     <a href="#features">Features</a> ·
     <a href="#automation-and-ai-agents">Automation</a> ·
     <a href="#privacy">Privacy</a> ·
-    <a href="https://deiden.example/docs/quickstart">Docs</a> ·
-    <a href="https://deiden.example">Website</a>
+        <a href="#origin-and-credits">Credits</a>
   </p>
 </div>
+
+> [!IMPORTANT]
+> **Deiden Browser is a fork and rebrand of [Donut Browser](https://github.com/donutbrowser/donutbrowser)**, created by its author and contributors and licensed under AGPL-3.0. Most of the code in this repository, the recordings and much of this README come from Donut Browser. Deiden is not affiliated with, endorsed by or supported by the Donut Browser project. Please report problems with Deiden here, not upstream. See [Origin and credits](#origin-and-credits) for what changed.
 
 <p align="center">
 <picture>
@@ -33,11 +32,9 @@ Websites link accounts that come from the same device, and then one ban can take
 ## Install
 
 <!-- install-links-start -->
-> **Note (Deiden fork):** This is a rebrand of [Donut Browser](https://github.com/donutbrowser/donutbrowser)
-> (AGPL-3.0), with all client-side plan gates removed. There are no pre-built
-> Deiden releases yet — build from source (see **Build** below). The links
-> below still point at the upstream Donut Browser releases and will not match
-> this fork's product name.
+> **Note:** There are no pre-built Deiden releases yet, so build from source
+> (see **Build from source** below). The links below go to the upstream Donut
+> Browser releases. They install Donut Browser, not Deiden.
 
 <details>
 <summary>Upstream Donut Browser release links (reference only)</summary>
@@ -68,16 +65,7 @@ sudo apt install build-essential curl wget file libwebkit2gtk-4.1-dev \
      libglib2.0-dev libgtk-3-dev pkg-config
 ```
 
-Or use a package manager:
-
-```bash
-brew install --cask deiden                             # macOS
-curl -fsSL https://deiden.example/install.sh | sh   # Linux: apt or dnf repository
-nix run github:donutbrowser/donutbrowser#release-start
-```
-
-> [!TIP]
-> Nightly builds of `main` are in the [releases](https://github.com/donutbrowser/donutbrowser/releases).
+Package managers (Homebrew, apt/dnf repository, Nix) and nightly builds are not available for Deiden yet.
 
 <details>
 <summary>AppImage does not start</summary>
@@ -203,13 +191,13 @@ Connect Claude, Cursor, Codex or another MCP client, or give a task to the built
 | Accounts | Cookie import and export, 2FA codes kept with the profile, and extension groups shared by many profiles |
 | Import | Bring cookies, logins and extensions from Chrome, Edge, Brave or another Chromium browser |
 | Default browser | Each link from another app asks which profile opens it |
-| Sync and teams | Optional sync of profiles, proxies and groups between devices, through Deiden cloud or your own server, and team profiles that lock while a member uses them |
+| Sync and teams | Optional sync of profiles, proxies and groups between devices, through a [deiden-sync](deiden-sync) server you host, and team profiles that lock while a member uses them |
 | Keyboard | A command palette on <kbd>Ctrl</kbd>/<kbd>⌘</kbd> <kbd>K</kbd>, a shortcut for each page, and search by field such as `tag:work` |
 | Languages | English, German, Spanish, French, Japanese, Korean, Portuguese, Russian, Turkish, Vietnamese and Chinese |
 
 ## Automation and AI agents
 
-The local REST API on `127.0.0.1:10108` lists, creates and configures profiles. With a paid plan it also starts and stops them, and each started profile gives a CDP endpoint:
+The local REST API on `127.0.0.1:10108` lists, creates, configures, starts and stops profiles, and each started profile gives a CDP endpoint:
 
 ```ts
 import { chromium } from "playwright";
@@ -220,9 +208,6 @@ await page.goto("https://example.com");
 ```
 
 AI agents connect over the [Model Context Protocol](https://modelcontextprotocol.io) (MCP). Deiden shows what each agent does, lets it ask you a question, and lets you take over a profile and give it back.
-
-> [!NOTE]
-> Profile management through the API is free. Browser automation, remote MCP and the built-in agent need a paid plan.
 
 Guides: [quickstart](https://deiden.example/docs/quickstart), [Playwright with Wayfern](https://deiden.example/docs/wayfern), [MCP](https://deiden.example/docs/mcp). Clients for the REST API: [Python](sdk/python) and [Node.js](sdk/node).
 
@@ -242,25 +227,17 @@ Guides: [quickstart](https://deiden.example/docs/quickstart), [Playwright with W
 
 ## Contributing
 
-Deiden Browser is built by the people who use it, and plenty of the most useful help involves no code at all.
+Plenty of the most useful help involves no code at all.
 
 - Tell other people about Deiden. Word of mouth is how most users find the project, so talking about it is a real contribution.
-- Report bugs and request features in [GitHub Issues](https://github.com/donutbrowser/donutbrowser/issues).
-- Answer questions in [GitHub Discussions](https://github.com/donutbrowser/donutbrowser/discussions).
+- Report bugs and request features in [GitHub Issues](https://github.com/ChocoPie02/Deiden-Browser/issues). Please do not send Deiden issues to the Donut Browser tracker.
 - Fix and improve translations in `src/i18n/locales`.
 - Write code. Start with [CONTRIBUTING.md](CONTRIBUTING.md).
 - Star the repo so more people see it.
 
-## Star History
+## Upstream contributors
 
-<a href="https://gitdebt.com/donutbrowser/donutbrowser?ref=readme">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://api.gitdebt.com/api/repos/donutbrowser/donutbrowser/chart.svg?theme=dark&animate=1" />
-    <img alt="Cumulative GitHub stars for donutbrowser/donutbrowser over time" src="https://api.gitdebt.com/api/repos/donutbrowser/donutbrowser/chart.svg?theme=light&animate=1" />
-  </picture>
-</a>
-
-## Contributors
+Deiden would not exist without the people who built Donut Browser. This chart shows everyone who landed commits in [donutbrowser/donutbrowser](https://github.com/donutbrowser/donutbrowser):
 
 <a href="https://gitdebt.com/donutbrowser/donutbrowser?ref=readme">
   <picture>
@@ -269,10 +246,41 @@ Deiden Browser is built by the people who use it, and plenty of the most useful 
   </picture>
 </a>
 
+## Origin and credits
+
+### Where Deiden comes from
+
+Deiden Browser started as a copy of [Donut Browser](https://github.com/donutbrowser/donutbrowser) v0.37.0, an open source anti-detect browser written by [zhom](https://github.com/zhom) and its contributors under the GNU AGPL-3.0. Deiden keeps that license, and Donut Browser's copyright notices stay in place. The Git history of this repository was started fresh when the fork was made public, so upstream commits are not in it. The authorship of that code is still theirs: see the [upstream repository](https://github.com/donutbrowser/donutbrowser) and its history.
+
+"Donut Browser" is the name of the upstream project. Deiden uses it only to say where the code comes from, and does not claim it as its own.
+
+### What Deiden changed
+
+- **Name and branding.** User-facing names, the app id (`com.deiden.browser`) and the data folders say Deiden. Many internal identifiers (`donutbrowser_lib`, `donut-proxy`, the `.donut-sync/` storage layout) keep their upstream names. [BRAND_NOTES.md](BRAND_NOTES.md) lists the details.
+- **No plan gates in the app.** Features that the upstream app shows only to paid accounts are open locally. Deiden does not use or resell Donut Browser's cloud services. Features that need a cloud server work only with a server you run.
+- **Sync server.** `donut-sync` is renamed `deiden-sync`, for self-hosting.
+- **New features.** A local MCP endpoint, a local script builder with recording and replay, and the Fury browser engine (being added). The plan is in [docs/architecture](docs/architecture).
+
+### Third-party browsers and components
+
+| Component | Used for | License | How Deiden gets it |
+|---|---|---|---|
+| [Wayfern](https://wayfern.com) | Chromium engine inherited from Donut Browser | Its own terms, which the app asks you to accept | Downloaded from wayfern.com at runtime, not part of this repository |
+| [Camoufox](https://github.com/daijro/camoufox) | Firefox engine inherited from Donut Browser | MPL-2.0 | Downloaded from its GitHub releases at runtime |
+| [Fury](https://github.com/furyteamtop/fury-antidetect-browser) | Chromium engine that will replace Wayfern and Camoufox | Core patches BSD-3-Clause, tooling AGPL-3.0-or-later, shared schema Apache-2.0 | A pinned release, checked by SHA-256, downloaded at runtime |
+| [Xray-core](https://github.com/XTLS/Xray-core) | VLESS, VMess, Trojan and Hysteria2 routes | MPL-2.0 | Bundled as a sidecar, with its license file |
+| [FingerprintJS](https://github.com/fingerprintjs/fingerprintjs) | Test harness that checks fingerprints | MIT | npm dependency, used in tests only |
+
+The licenses of the other npm and Cargo dependencies are listed in the app (generated into `src/generated/licenses.json`). Wayfern, Camoufox, Fury, Xray-core and FingerprintJS are separate projects. They do not endorse Deiden.
+
+### Source code
+
+Deiden is licensed under the AGPL-3.0. If you distribute Deiden, or a modified version, or let people use a modified sync server over a network, you must offer them the corresponding source code under the same license. The source of this fork is this repository.
+
 ## Contact
 
 For urgent questions or security vulnerability reports, email [contact@deiden.example](mailto:contact@deiden.example).
 
 ## License
 
-This project is licensed under the AGPL-3.0 License. See the [LICENSE](LICENSE) file for details.
+Deiden Browser is licensed under the AGPL-3.0, like Donut Browser it is derived from. See [LICENSE](LICENSE) and [NOTICE](NOTICE).

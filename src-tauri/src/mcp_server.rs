@@ -1815,6 +1815,87 @@ const AGENT_FALLBACK_JS: &str = r#"(() => {
   const collect = (root, out) => { for (const el of root.querySelectorAll('*')) { out.push(el); if (el.shadowRoot) collect(el.shadowRoot, out); } return out; };
   const all = collect(document, []);
   const answer = (report, el) => opts.returnElement ? [JSON.stringify(report), el || null] : JSON.stringify(report);
+  const matchesLocator = (el, L) => {
+    if (SKIP.has(String(el.tagName).toUpperCase())) return false;
+    const role = roleOf(el);
+    if (L.role != null && roleMatchKey(role) !== roleMatchKey(L.role)) return false;
+    if (L.name != null || L.nameContains != null) {
+      const names = namesOf(el, role);
+      if (L.name != null && !names.includes(norm(L.name))) return false;
+      if (L.nameContains != null && !names.some((name) => name.includes(norm(L.nameContains)))) return false;
+    }
+    if (L.text != null || L.textContains != null) {
+      const text = contentText(el);
+      if (L.text != null && text !== norm(L.text)) return false;
+      if (L.textContains != null && !text.includes(norm(L.textContains))) return false;
+    }
+    for (const a of (Array.isArray(L.attributes) ? L.attributes : [])) { if (!a || typeof a.name !== 'string' || attrValue(el, a.name) !== String(a.value)) return false; }
+    return true;
+  };
+
+  if (opts.mode === 'pick') {
+    // The picker a browser without one gets: a highlight that follows the
+    // pointer, and the next trusted click reported through the binding
+    // instead of reaching the page. Escape cancels.
+    const send = window[opts.binding];
+    const box = document.createElement('div');
+    box.style.cssText = 'position:fixed;pointer-events:none;z-index:2147483647;border:2px solid #3b82f6;background:rgba(59,130,246,0.12);border-radius:3px;display:none';
+    if (opts.highlight !== false) document.documentElement.appendChild(box);
+    const deepTarget = (e) => { const path = e.composedPath ? e.composedPath() : []; return path.find((n) => n && n.nodeType === 1) || e.target; };
+    const onMove = (e) => { const el = deepTarget(e); if (!el || el === box) return; const r = el.getBoundingClientRect(); box.style.display = 'block'; box.style.left = r.left + 'px'; box.style.top = r.top + 'px'; box.style.width = r.width + 'px'; box.style.height = r.height + 'px'; };
+    const block = (e) => { if (e.isTrusted) { e.preventDefault(); e.stopImmediatePropagation(); } };
+    const off = () => { removeEventListener('mousemove', onMove, true); removeEventListener('click', onClick, true); removeEventListener('mousedown', block, true); removeEventListener('mouseup', block, true); removeEventListener('pointerdown', block, true); removeEventListener('pointerup', block, true); removeEventListener('keydown', onKey, true); box.remove(); delete window[opts.binding + ':off']; };
+    const countOf = (L) => { let n = 0; for (const el of collect(document, [])) { if (matchesLocator(el, L) && presentRect(el)) n++; } return n; };
+    const ID_ATTRS = ['data-testid', 'data-test', 'id', 'name', 'aria-label', 'placeholder', 'href'];
+    const onClick = (e) => {
+      if (!e.isTrusted) return;
+      e.preventDefault(); e.stopImmediatePropagation();
+      const el = deepTarget(e);
+      off();
+      const role = roleOf(el); const name = nameOf(el, role); const text = contentText(el).slice(0, 200);
+      const tries = [];
+      if (name) tries.push({ role, name });
+      for (const a of ID_ATTRS) { const v = el.getAttribute(a); if (v && norm(v) && v.length <= 200) tries.push({ role, attributes: [{ name: a, value: v }] }); }
+      if (text) tries.push({ role, text });
+      if (name && text) tries.push({ role, name, text });
+      tries.push({ role });
+      let best = null, bestCount = Infinity;
+      for (const L of tries) { const n = countOf(L); if (n >= 1 && n < bestCount) { best = L; bestCount = n; if (n === 1) break; } }
+      window[opts.binding + ':el'] = el;
+      send(JSON.stringify({ locator: best || { role }, matchCount: bestCount === Infinity ? 1 : bestCount, node: describe(el, el.getBoundingClientRect()) }));
+    };
+    const onKey = (e) => { if (e.key === 'Escape' && e.isTrusted) { e.preventDefault(); e.stopImmediatePropagation(); off(); send(JSON.stringify({ cancelled: 'escape' })); } };
+    addEventListener('mousemove', onMove, true);
+    addEventListener('click', onClick, true);
+    for (const t of ['mousedown', 'mouseup', 'pointerdown', 'pointerup']) addEventListener(t, block, true);
+    addEventListener('keydown', onKey, true);
+    window[opts.binding + ':off'] = off;
+    return answer({ armed: true });
+  }
+
+  if (opts.mode === 'extract') {
+    // One page of rows: every shown container, outermost of nested matches,
+    // and in each the first element of each field's locator.
+    const containers = all.filter((el) => matchesLocator(el, opts.container || {}) && presentRect(el));
+    const outer = containers.filter((el) => !containers.some((o) => o !== el && containsDeep(o, el)));
+    const limit = Math.max(0, Number(opts.maxRows) || 0);
+    const rows = [];
+    for (const box of outer.slice(0, limit)) {
+      const inside = collect(box, []);
+      const values = {};
+      for (const f of (opts.fields || [])) {
+        const el = inside.find((n) => matchesLocator(n, f.locator || {}));
+        if (!el) continue;
+        let v = null;
+        if (f.source === 'attribute') v = attrValue(el, String(f.attribute || ''));
+        else if (f.source === 'link') { const a = tagOf(el) === 'a' ? el : (el.closest && el.closest('a')) || el.querySelector('a[href]'); v = a && a.href ? a.href : null; }
+        else v = contentText(el);
+        if (v != null) values[f.key] = v;
+      }
+      rows.push(values);
+    }
+    return answer({ rows, containerCount: outer.length, first: outer.length ? signatureOf(outer[0]) : null });
+  }
 
   if (opts.mode === 'pin') {
     const want = opts.match || {};
@@ -1836,27 +1917,10 @@ const AGENT_FALLBACK_JS: &str = r#"(() => {
 
   if (opts.mode === 'resolve') {
     const L = opts.locator || {};
-    const roleWanted = L.role != null ? roleMatchKey(L.role) : null;
-    const attrs = Array.isArray(L.attributes) ? L.attributes : [];
     const matches = [];
     let hidden = 0;
     for (const el of all) {
-      if (SKIP.has(String(el.tagName).toUpperCase())) continue;
-      const role = roleOf(el);
-      if (roleWanted !== null && roleMatchKey(role) !== roleWanted) continue;
-      if (L.name != null || L.nameContains != null) {
-        const names = namesOf(el, role);
-        if (L.name != null && !names.includes(norm(L.name))) continue;
-        if (L.nameContains != null && !names.some((name) => name.includes(norm(L.nameContains)))) continue;
-      }
-      if (L.text != null || L.textContains != null) {
-        const text = contentText(el);
-        if (L.text != null && text !== norm(L.text)) continue;
-        if (L.textContains != null && !text.includes(norm(L.textContains))) continue;
-      }
-      let ok = true;
-      for (const a of attrs) { if (!a || typeof a.name !== 'string' || attrValue(el, a.name) !== String(a.value)) { ok = false; break; } }
-      if (!ok) continue;
+      if (!matchesLocator(el, L)) continue;
       const shown = shownOf(el);
       if (shown) matches.push({ el, r: shown.r, hit: shown.hit }); else hidden++;
     }
@@ -3642,9 +3706,148 @@ pub(crate) async fn agent_extract(
   }
   request.next_page = request.next_page.as_ref().map(canonical_locator);
   let mut session = WayfernSession::open(&ctx.target).await?;
-  let extraction = wayfern_cdp::extract_structured(&mut session, &request).await;
+  let extraction = match wayfern_cdp::extract_structured(&mut session, &request).await {
+    // An engine without the native extractor (Fury): the page reads the rows.
+    Err(error) if error.is_unknown_method() => {
+      let _ = session.call("Page.enable", serde_json::json!({})).await;
+      let extraction = page_extract(&mut session, &request).await;
+      let _ = session.call("Page.disable", serde_json::json!({})).await;
+      extraction
+    }
+    other => other.map_err(AgentError::from),
+  };
   session.close().await;
-  Ok(extraction?)
+  extraction
+}
+
+/// One page of rows, as the page's extraction script reports it.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct PageRows {
+  rows: Vec<serde_json::Map<String, serde_json::Value>>,
+  container_count: u64,
+  first: Option<String>,
+}
+
+async fn page_rows(
+  session: &mut WayfernSession,
+  request: &ExtractionRequest,
+  max_rows: u64,
+) -> Result<PageRows, AgentError> {
+  let opts = serde_json::json!({
+    "mode": "extract",
+    "container": request.container,
+    "fields": request.field_map,
+    "maxRows": max_rows,
+  });
+  let result = session
+    .call(
+      "Runtime.evaluate",
+      serde_json::json!({ "expression": fallback_script(&opts), "returnByValue": true }),
+    )
+    .await?;
+  serde_json::from_value(parse_json_script_result(&result)?)
+    .map_err(|e| AgentError::Malformed(format!("the page extraction answered badly: {e}")))
+}
+
+/// `extract_structured` read by the page itself, with the same caps, stop
+/// reasons and row shape the browser's extractor answers with. A next page is
+/// clicked like `click` does, and counts as reached once the first row changes.
+async fn page_extract(
+  session: &mut WayfernSession,
+  request: &ExtractionRequest,
+) -> Result<Extraction, AgentError> {
+  let max_pages = request.max_pages.unwrap_or(1).clamp(1, 200);
+  let max_rows = request.max_rows.unwrap_or(1_000).clamp(1, 100_000);
+  let max_bytes = request.max_bytes.unwrap_or(262_144).clamp(1, 8_388_608);
+  let budget = Duration::from_millis(request.time_budget_ms.unwrap_or(8_000).clamp(1, 120_000));
+  let deadline = tokio::time::Instant::now() + budget;
+  let mut rows: Vec<wayfern_cdp::ExtractionRow> = Vec::new();
+  let mut page_count = 0u64;
+  let mut stop = "complete";
+  let mut previous_first: Option<String> = None;
+  loop {
+    let page = page_rows(session, request, max_rows - rows.len() as u64).await?;
+    if page.container_count == 0 {
+      if page_count == 0 {
+        stop = "no-container";
+      }
+      break;
+    }
+    for values in page.rows {
+      rows.push(wayfern_cdp::ExtractionRow {
+        index: rows.len() as u64,
+        page: page_count,
+        values,
+      });
+    }
+    page_count += 1;
+    if rows.len() as u64 >= max_rows {
+      stop = "row-cap";
+      break;
+    }
+    let Some(next) = &request.next_page else {
+      break;
+    };
+    if page_count >= max_pages {
+      stop = "page-cap";
+      break;
+    }
+    if tokio::time::Instant::now() >= deadline {
+      stop = "time-budget";
+      break;
+    }
+    previous_first = page.first.or(previous_first);
+    let located = match wayfern_locate(session, next, None).await {
+      Ok(located) => located,
+      Err(AgentError::NoMatch { .. }) => {
+        stop = "no-next";
+        break;
+      }
+      Err(other) => return Err(other),
+    };
+    let point = click_point(session, located.backend_node_id).await?;
+    vellum_click_in(session, point, None, None).await?;
+    let mut moved = false;
+    while tokio::time::Instant::now() < deadline {
+      tokio::time::sleep(Duration::from_millis(250)).await;
+      // A page that is still loading has no context to read yet.
+      let Ok(probe) = page_rows(session, request, 1).await else {
+        continue;
+      };
+      if probe.container_count > 0 && probe.first != previous_first {
+        moved = true;
+        break;
+      }
+    }
+    if !moved {
+      stop = if tokio::time::Instant::now() >= deadline {
+        "time-budget"
+      } else {
+        "no-next"
+      };
+      break;
+    }
+  }
+  let mut truncated = !matches!(stop, "complete" | "no-container" | "no-next");
+  let mut byte_size = serde_json::to_string(&rows).map(|s| s.len()).unwrap_or(0) as u64;
+  if byte_size > max_bytes {
+    while byte_size > max_bytes && !rows.is_empty() {
+      rows.pop();
+      byte_size = serde_json::to_string(&rows).map(|s| s.len()).unwrap_or(0) as u64;
+    }
+    stop = "byte-cap";
+    truncated = true;
+  }
+  Ok(Extraction {
+    row_count: rows.len() as u64,
+    rows,
+    page_count,
+    byte_size,
+    truncated,
+    stop_reason: stop.to_string(),
+    engine: Engine::Fallback,
+  })
 }
 
 /// Arm the picker and wait for the user's click.
@@ -3653,10 +3856,109 @@ pub(crate) async fn agent_pick_element(
   timeout_ms: u64,
 ) -> Result<PickedElement, AgentError> {
   let mut session = WayfernSession::open(&ctx.target).await?;
-  let picked =
-    wayfern_cdp::pick_element(&mut session, Duration::from_millis(timeout_ms), true).await;
+  let timeout = Duration::from_millis(timeout_ms);
+  let picked = match wayfern_cdp::pick_element(&mut session, timeout, true).await {
+    // An engine without the native picker (Fury): the page picks.
+    Err(error) if error.is_unknown_method() => page_pick(&mut session, timeout).await,
+    other => other.map_err(AgentError::from),
+  };
   session.close().await;
-  Ok(picked?)
+  picked
+}
+
+/// The element picker run by a page script, answering as the browser's does.
+async fn page_pick(
+  session: &mut WayfernSession,
+  timeout: Duration,
+) -> Result<PickedElement, AgentError> {
+  let binding = format!("__dpick{:016x}", rand::random::<u64>());
+  session
+    .call("Runtime.enable", serde_json::json!({}))
+    .await?;
+  session
+    .call("Runtime.addBinding", serde_json::json!({ "name": binding }))
+    .await?;
+  let outcome = async {
+    let opts = serde_json::json!({ "mode": "pick", "binding": binding, "highlight": true });
+    let armed = session
+      .call(
+        "Runtime.evaluate",
+        serde_json::json!({ "expression": fallback_script(&opts), "returnByValue": true }),
+      )
+      .await?;
+    parse_json_script_result(&armed)?;
+    let deadline = tokio::time::Instant::now() + timeout;
+    let payload = loop {
+      let remaining = deadline.saturating_duration_since(tokio::time::Instant::now());
+      match session
+        .await_any_event(&["Runtime.bindingCalled"], remaining)
+        .await?
+      {
+        Some((_, params)) if params["name"].as_str() == Some(binding.as_str()) => {
+          break params["payload"].as_str().unwrap_or_default().to_string();
+        }
+        Some(_) => continue,
+        None => {
+          let _ = session
+            .call(
+              "Runtime.evaluate",
+              serde_json::json!({ "expression": format!("window['{binding}:off'] && window['{binding}:off']()") }),
+            )
+            .await;
+          return Err(AgentError::from(WayfernError::PickerTimedOut {
+            timeout_ms: timeout.as_millis() as u64,
+          }));
+        }
+      }
+    };
+    let report: serde_json::Value = serde_json::from_str(&payload)
+      .map_err(|e| AgentError::Malformed(format!("the page picker answered badly: {e}")))?;
+    if let Some(reason) = report.get("cancelled").and_then(|v| v.as_str()) {
+      return Err(AgentError::from(WayfernError::PickerCancelled {
+        reason: reason.to_string(),
+      }));
+    }
+    let element = session
+      .call(
+        "Runtime.evaluate",
+        serde_json::json!({ "expression": format!("window['{binding}:el']") }),
+      )
+      .await?;
+    let backend_node_id = match element.pointer("/result/objectId").and_then(|v| v.as_str()) {
+      Some(object_id) => session
+        .call("DOM.describeNode", serde_json::json!({ "objectId": object_id }))
+        .await?
+        .pointer("/node/backendNodeId")
+        .and_then(|v| v.as_i64()),
+      None => None,
+    }
+    .ok_or_else(|| AgentError::Malformed("the page picker kept no element".into()))?;
+    let _ = session
+      .call(
+        "Runtime.evaluate",
+        serde_json::json!({ "expression": format!("delete window['{binding}:el']") }),
+      )
+      .await;
+    let mut node: LocatorCandidate = serde_json::from_value(report["node"].clone())
+      .map_err(|e| AgentError::Malformed(format!("the page picker answered badly: {e}")))?;
+    node.backend_node_id = Some(backend_node_id);
+    Ok(PickedElement {
+      backend_node_id,
+      locator: serde_json::from_value(report["locator"].clone())
+        .map_err(|e| AgentError::Malformed(format!("the page picker answered badly: {e}")))?,
+      match_count: report["matchCount"].as_u64().unwrap_or(1),
+      node,
+      engine: Engine::Fallback,
+    })
+  }
+  .await;
+  let _ = session
+    .call(
+      "Runtime.removeBinding",
+      serde_json::json!({ "name": binding }),
+    )
+    .await;
+  outcome
 }
 
 // --- Form tools: options of a select, files of a file input -----------------
@@ -17517,7 +17819,7 @@ mod tests {
   }
 
   #[tokio::test]
-  async fn on_fury_the_page_perceives_and_resolves_and_the_rest_is_refused_plainly() {
+  async fn on_fury_the_page_perceives_resolves_picks_and_extracts() {
     use crate::wayfern_cdp::test_support::{fake_browser, methods, Fake};
 
     let (target, frames) = fake_browser(Fake::Fury).await;
@@ -17563,15 +17865,34 @@ mod tests {
       methods(&frames)
     );
 
+    let (target, frames) = fake_browser(Fake::Fury).await;
+    let ctx = agent_context_for(target);
+    let picked = agent_pick_element(&ctx, 2_000).await.unwrap();
+    assert_eq!(picked.engine, Engine::Fallback);
+    assert_eq!(picked.backend_node_id, 353);
+    assert_eq!(picked.node.backend_node_id, Some(353));
+    assert_eq!(picked.locator.name.as_deref(), Some("Save"));
+    let sent = methods(&frames);
+    assert!(sent.iter().any(|m| m == "Runtime.addBinding"), "{sent:?}");
+    assert_eq!(
+      sent.last().map(String::as_str),
+      Some("Runtime.removeBinding")
+    );
+
+    let extract: ExtractionRequest = serde_json::from_value(serde_json::json!({
+      "container": { "role": "listItem" },
+      "fieldMap": [{ "key": "title", "locator": { "role": "heading" }, "source": "text" }]
+    }))
+    .unwrap();
     let (target, _) = fake_browser(Fake::Fury).await;
     let ctx = agent_context_for(target);
-    let refused = agent_pick_element(&ctx, 50)
-      .await
-      .expect_err("Fury has no element picker yet");
-    assert_eq!(refused.code(), "ENGINE_FEATURE_UNSUPPORTED");
-    let error = refused.into_mcp();
-    assert_eq!(error.code, -32000);
-    assert!(!error.message.contains("too old"), "{}", error.message);
+    let extraction = agent_extract(&ctx, &extract).await.unwrap();
+    assert_eq!(extraction.engine, Engine::Fallback);
+    assert_eq!(extraction.row_count, 1);
+    assert_eq!(extraction.page_count, 1);
+    assert_eq!(extraction.stop_reason, "complete");
+    assert_eq!(extraction.rows[0].values["title"], "Save");
+    assert!(!extraction.truncated);
   }
 
   #[tokio::test]

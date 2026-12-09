@@ -17,12 +17,13 @@
 | 4 Toolset MCP `scripts` | Selesai | Skenario "selesai jika" belum diuji di profil nyata |
 | 5 Perluasan | Selesai | 5.1 kontrol alur + sub-flow, 5.2 batch, 5.3 rekaman → skrip, 5.4 recipe lokal |
 | 6 Fury | Sebagian | 6.0–6.7 selesai; 6.6 harness ada, test e2e Fury belum pernah jalan di Windows/macOS; 6.8 ditahan (lihat bawah); 6.9 Linux ditunda (K1) |
-| 7 Editor XYFlow | Selesai (PR) | 7.1 kanvas, 7.2 editor, 7.3 debug console + Record + secrets |
+| 7 Editor XYFlow | Selesai | 7.1 kanvas, 7.2 editor, 7.3 debug console + Record + secrets |
+| 8 Agent lokal | Direncanakan | Mesin agent sendiri (OpenAI-kompatibel/lokal dulu, Anthropic menyusul) supaya agent tasks jalan di Fury; lihat [08-AGENT-LOKAL](08-AGENT-LOKAL.md) |
 
 **Belum siap rilis:**
 - E2E native (`e2e:ui`, `e2e:integrations`, `e2e:browser`) belum dijalankan untuk Fase 5–7; kontainer pengembangan tidak punya desktop/WebDriver.
 - Fury belum diuji end-to-end di Windows lewat app (baru spike 6.0 dengan CLI). Fury belum jadi engine default.
-- 6.8 (hapus Wayfern/Camoufox) menunggu paritas Fury: element picker, `extractStructured`, synchronizer dan agent tasks masih khusus Wayfern (K2).
+- 6.8 (hapus Wayfern/Camoufox) menunggu paritas Fury: element picker, `extractStructured` dan synchronizer sedang dipindah ke skrip halaman; agent tasks menunggu Fase 8 (K2).
 
 v2 ini lahir dari review ulang kode. Ternyata ada beberapa asumsi di blueprint Tahap 1–2 yang tidak cocok dengan kode sebenarnya. Asumsi-asumsi itu dicatat di **Register Bug & Risiko**. Fase-fasenya disusun ulang supaya pemblokir besar dikerjakan lebih dulu.
 
