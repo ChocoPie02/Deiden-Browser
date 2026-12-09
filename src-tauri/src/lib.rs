@@ -220,6 +220,7 @@ mod profile_dns;
 mod profile_import;
 mod profile_importer;
 mod profile_previews;
+mod profile_secrets;
 mod profile_statuses;
 mod profile_templates;
 mod profile_totp;
@@ -3644,6 +3645,9 @@ pub fn run_with_builder(
       profile_templates::bulk_create_profiles,
       profile_templates::cancel_bulk_create_profiles,
       totp::generate_totp_code,
+      profile_secrets::list_profile_secrets,
+      profile_secrets::set_profile_secret,
+      profile_secrets::delete_profile_secret,
       profile_totp::list_profile_totp,
       profile_totp::add_profile_totp,
       profile_totp::delete_profile_totp,
@@ -4230,6 +4234,11 @@ mod tests {
       "delete_extension_group",
       "delete_vpn_config",
       "delete_profile_template",
+      // Profile secrets for scripts; their page comes with the script editor
+      // (Fase 7). The entities suite drives them meanwhile.
+      "list_profile_secrets",
+      "set_profile_secret",
+      "delete_profile_secret",
     ];
 
     // Extract command names from the generate_handler! macro in this file
