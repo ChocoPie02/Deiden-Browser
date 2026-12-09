@@ -65,6 +65,13 @@ pub trait AutomationDriver: Send {
   ) -> Result<(), DriverError>;
 
   async fn current_url(&mut self) -> Result<String, DriverError>;
+
+  /// Whether the target names an element on the page now. Answers at once,
+  /// without waiting for one to appear.
+  async fn element_exists(&mut self, target: &TargetSpec) -> Result<bool, DriverError>;
+
+  /// Whether the page shows `text` now.
+  async fn text_present(&mut self, text: &str) -> Result<bool, DriverError>;
 }
 
 #[cfg(test)]
@@ -86,6 +93,7 @@ pub mod mock {
       humanize: bool,
     },
     WaitFor(String),
+    Probe(String),
   }
 
   #[derive(Default)]
@@ -96,6 +104,9 @@ pub mod mock {
     /// Every call takes this long, to exercise timeouts and cancellation.
     pub delay: Option<Duration>,
     pub url: String,
+    /// What `element_exists` and `text_present` find: target descriptions
+    /// and texts.
+    pub present: std::collections::HashSet<String>,
   }
 
   impl MockDriver {
@@ -156,6 +167,17 @@ pub mod mock {
 
     async fn current_url(&mut self) -> Result<String, DriverError> {
       Ok(self.url.clone())
+    }
+
+    async fn element_exists(&mut self, target: &TargetSpec) -> Result<bool, DriverError> {
+      let what = target.describe();
+      self.record(Call::Probe(what.clone())).await?;
+      Ok(self.present.contains(&what))
+    }
+
+    async fn text_present(&mut self, text: &str) -> Result<bool, DriverError> {
+      self.record(Call::Probe(text.to_string())).await?;
+      Ok(self.present.contains(text))
     }
   }
 }

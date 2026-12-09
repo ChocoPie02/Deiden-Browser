@@ -4,7 +4,10 @@
 //! Errors make a script unrunnable. Warnings point at something likely wrong
 //! that still runs (an unreachable node, an input nobody uses).
 
-use super::model::{handle, NodeKind, ScriptGraph, TargetSpec};
+use super::model::{
+  handle, CompareOp, Condition, ConditionTest, LoopOver, NodeKind, ScriptGraph, TargetSpec,
+  MAX_LOOP_ITERATIONS,
+};
 use serde::Serialize;
 use std::collections::{HashMap, HashSet};
 
@@ -145,6 +148,7 @@ pub fn validate(graph: &ScriptGraph) -> Report {
   if let Some(start) = starts.first() {
     check_reachability(&mut report, graph, &start.id);
   }
+  check_branches(&mut report, graph);
 
   report.valid = report.errors.is_empty();
   report
@@ -196,6 +200,58 @@ fn check_fields(report: &mut Report, id: &str, kind: &NodeKind) {
           Some(id),
           None,
           "sleep needs min_ms <= max_ms".to_string(),
+        );
+      }
+    }
+    NodeKind::IfElse { condition } => check_condition(report, id, condition),
+    NodeKind::Loop { over } => {
+      let count = match over {
+        LoopOver::Count { times } => *times as usize,
+        LoopOver::ForEach { items } => items.len(),
+        LoopOver::While {
+          condition,
+          max_iterations,
+        } => {
+          check_condition(report, id, condition);
+          *max_iterations as usize
+        }
+      };
+      if count == 0 || count > MAX_LOOP_ITERATIONS as usize {
+        report.error(
+          "INVALID_LOOP_COUNT",
+          Some(id),
+          None,
+          format!("a loop runs 1 to {MAX_LOOP_ITERATIONS} times (times, items or max_iterations)"),
+        );
+      }
+    }
+    NodeKind::TryCatch => {}
+  }
+}
+
+fn check_condition(report: &mut Report, id: &str, condition: &Condition) {
+  let empty = |text: &str| text.trim().is_empty();
+  match &condition.test {
+    ConditionTest::Element { target } => check_target(report, id, target),
+    ConditionTest::Text { text: value } | ConditionTest::UrlContains { value } if empty(value) => {
+      report.error(
+        "INVALID_CONDITION",
+        Some(id),
+        None,
+        "the condition needs a non-empty text or value".to_string(),
+      )
+    }
+    ConditionTest::Text { .. } | ConditionTest::UrlContains { .. } => {}
+    ConditionTest::Compare { op, right, .. } => {
+      if *op == CompareOp::Matches
+        && !right.contains("{{")
+        && regex_lite::Regex::new(right).is_err()
+      {
+        report.error(
+          "INVALID_CONDITION",
+          Some(id),
+          None,
+          "right is not a valid regular expression".to_string(),
         );
       }
     }
@@ -299,7 +355,7 @@ fn check_edges(report: &mut Report, graph: &ScriptGraph) {
       "CYCLE",
       None,
       None,
-      "The graph has a cycle; repeat work with a loop node instead (coming in a later version)"
+      "The graph has a cycle; repeat work with a loop node, whose body path returns to it when it ends"
         .to_string(),
     );
   }
@@ -344,6 +400,61 @@ fn has_cycle(graph: &ScriptGraph) -> bool {
     }
   }
   false
+}
+
+fn reachable_from<'a>(graph: &'a ScriptGraph, from: Option<&'a str>) -> HashSet<&'a str> {
+  let mut seen = HashSet::new();
+  let mut queue: Vec<&str> = from.into_iter().collect();
+  while let Some(id) = queue.pop() {
+    if seen.insert(id) {
+      queue.extend(graph.edges_from(id).map(|edge| edge.target.as_str()));
+    }
+  }
+  seen
+}
+
+/// A branch's path must stay inside it: the end of a loop body returns to the
+/// loop, so a body node that also comes after the loop would run in the wrong
+/// place. The same holds for a try_catch's `try` and `catch` paths and what
+/// follows it.
+fn check_branches(report: &mut Report, graph: &ScriptGraph) {
+  for node in &graph.nodes {
+    let (inside, outside, what): (&[&str], &str, &str) = match node.kind {
+      NodeKind::Loop { .. } => (&[handle::LOOP_BODY], handle::LOOP_DONE, "loop body"),
+      NodeKind::TryCatch => (
+        &[handle::TRY, handle::CATCH],
+        handle::NEXT,
+        "try and catch paths",
+      ),
+      _ => continue,
+    };
+    let mut branch = HashSet::new();
+    for inside in inside {
+      branch.extend(reachable_from(graph, graph.target_of(&node.id, inside)));
+    }
+    if branch.is_empty() {
+      report.warning(
+        "EMPTY_BRANCH",
+        Some(&node.id),
+        format!("The {what} of {:?} hold no node", node.id),
+      );
+      continue;
+    }
+    let after = reachable_from(graph, graph.target_of(&node.id, outside));
+    let mut shared: Vec<&str> = branch.intersection(&after).copied().collect();
+    shared.sort_unstable();
+    if let Some(first) = shared.first() {
+      report.error(
+        "BRANCH_LEAKS",
+        Some(&node.id),
+        None,
+        format!(
+          "Node {first:?} is on the {what} of {:?} and also after it; end the branch path instead of joining it to what follows",
+          node.id
+        ),
+      );
+    }
+  }
 }
 
 fn check_reachability(report: &mut Report, graph: &ScriptGraph, start: &str) {
@@ -508,7 +619,7 @@ mod tests {
   }
 
   #[test]
-  fn cycles_and_self_loops_are_refused_for_now() {
+  fn cycles_and_self_loops_are_refused() {
     let mut graph = chain(vec![("a", sleep()), ("b", click_css("#b"))]);
     graph
       .edges
@@ -620,5 +731,197 @@ mod tests {
     let report = validate(&graph);
     assert!(report.has_error("INVALID_MAX_STEPS"));
     assert!(report.has_error("INVALID_TIMEOUT"));
+  }
+
+  fn wired(nodes: Vec<(&str, NodeKind)>, edges: &[(&str, &str, &str)]) -> ScriptGraph {
+    let mut graph = ScriptGraph::new("flow");
+    for (id, kind) in nodes {
+      graph.nodes.push(ScriptNode::new(id, kind));
+    }
+    for (index, (source, handle, target)) in edges.iter().enumerate() {
+      graph.edges.push(ScriptEdge::new(
+        format!("e{index}"),
+        *source,
+        Some(handle),
+        *target,
+      ));
+    }
+    graph
+  }
+
+  fn count(times: u32) -> NodeKind {
+    NodeKind::Loop {
+      over: LoopOver::Count { times },
+    }
+  }
+
+  fn exists(css: &str) -> Condition {
+    Condition {
+      test: ConditionTest::Element {
+        target: TargetSpec::selector(css),
+      },
+      negate: false,
+    }
+  }
+
+  #[test]
+  fn control_nodes_leave_by_their_own_handles() {
+    let graph = wired(
+      vec![
+        (
+          "if",
+          NodeKind::IfElse {
+            condition: exists("#x"),
+          },
+        ),
+        ("guard", NodeKind::TryCatch),
+        ("rows", count(3)),
+        ("row", click_css("#row")),
+        ("no", sleep()),
+        ("oops", sleep()),
+        ("end", sleep()),
+      ],
+      &[
+        ("start", "next", "if"),
+        ("if", "true", "guard"),
+        ("if", "false", "no"),
+        ("guard", "try", "rows"),
+        ("rows", "loop_body", "row"),
+        ("guard", "catch", "oops"),
+        ("guard", "next", "end"),
+      ],
+    );
+    let report = validate(&graph);
+    assert!(report.valid, "{report:?}");
+    assert!(report.warnings.is_empty(), "{report:?}");
+
+    let graph = wired(
+      vec![
+        (
+          "if",
+          NodeKind::IfElse {
+            condition: exists("#x"),
+          },
+        ),
+        ("a", sleep()),
+      ],
+      &[("start", "next", "if"), ("if", "next", "a")],
+    );
+    assert!(validate(&graph).has_error("INVALID_HANDLE"));
+  }
+
+  #[test]
+  fn loops_and_conditions_check_their_fields() {
+    let bad = [
+      count(0),
+      count(MAX_LOOP_ITERATIONS + 1),
+      NodeKind::Loop {
+        over: LoopOver::ForEach { items: Vec::new() },
+      },
+      NodeKind::Loop {
+        over: LoopOver::While {
+          condition: exists("#more"),
+          max_iterations: 0,
+        },
+      },
+    ];
+    for kind in bad {
+      let graph = chain(vec![("l", kind)]);
+      assert!(validate(&graph).has_error("INVALID_LOOP_COUNT"));
+    }
+
+    let conditions = [
+      ConditionTest::Text { text: " ".into() },
+      ConditionTest::UrlContains {
+        value: String::new(),
+      },
+      ConditionTest::Compare {
+        left: "a".into(),
+        op: CompareOp::Matches,
+        right: "(unclosed".into(),
+      },
+    ];
+    for test in conditions {
+      let graph = chain(vec![(
+        "if",
+        NodeKind::IfElse {
+          condition: Condition {
+            test,
+            negate: false,
+          },
+        },
+      )]);
+      assert!(validate(&graph).has_error("INVALID_CONDITION"));
+    }
+
+    let graph = chain(vec![(
+      "if",
+      NodeKind::IfElse {
+        condition: Condition {
+          test: ConditionTest::Element {
+            target: TargetSpec::default(),
+          },
+          negate: true,
+        },
+      },
+    )]);
+    assert!(validate(&graph).has_error("INVALID_TARGET"));
+
+    // A pattern from a token is only known at run time.
+    let graph = chain(vec![(
+      "if",
+      NodeKind::IfElse {
+        condition: Condition {
+          test: ConditionTest::Compare {
+            left: "a".into(),
+            op: CompareOp::Matches,
+            right: "{{vars.pattern}}".into(),
+          },
+          negate: false,
+        },
+      },
+    )]);
+    assert!(validate(&graph).valid);
+  }
+
+  #[test]
+  fn a_branch_path_may_not_join_what_follows_it() {
+    let graph = wired(
+      vec![
+        ("rows", count(2)),
+        ("row", click_css("#row")),
+        ("after", sleep()),
+      ],
+      &[
+        ("start", "next", "rows"),
+        ("rows", "loop_body", "row"),
+        ("row", "next", "after"),
+        ("rows", "loop_done", "after"),
+      ],
+    );
+    assert!(validate(&graph).has_error("BRANCH_LEAKS"));
+
+    let graph = wired(
+      vec![
+        ("guard", NodeKind::TryCatch),
+        ("work", click_css("#w")),
+        ("after", sleep()),
+      ],
+      &[
+        ("start", "next", "guard"),
+        ("guard", "catch", "work"),
+        ("work", "next", "after"),
+        ("guard", "next", "after"),
+      ],
+    );
+    assert!(validate(&graph).has_error("BRANCH_LEAKS"));
+
+    let graph = wired(
+      vec![("rows", count(2)), ("after", sleep())],
+      &[("start", "next", "rows"), ("rows", "loop_done", "after")],
+    );
+    let report = validate(&graph);
+    assert!(report.valid);
+    assert!(report.has_warning("EMPTY_BRANCH"));
   }
 }

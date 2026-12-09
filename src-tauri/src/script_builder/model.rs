@@ -14,6 +14,12 @@ pub const SCHEMA_VERSION: u32 = 1;
 pub mod handle {
   pub const NEXT: &str = "next";
   pub const ERROR: &str = "error";
+  pub const TRUE: &str = "true";
+  pub const FALSE: &str = "false";
+  pub const LOOP_BODY: &str = "loop_body";
+  pub const LOOP_DONE: &str = "loop_done";
+  pub const TRY: &str = "try";
+  pub const CATCH: &str = "catch";
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -157,9 +163,11 @@ pub struct NodePosition {
 /// What a node does. Stored flattened into the node as `"type": "<kind>"` plus
 /// the kind's own fields.
 ///
-/// This is the first set (Fase 2). Control flow (`if_else`, `loop`,
-/// `try_catch`, `sub_flow`) and data nodes (`set_var`, `extract`, `totp_code`,
-/// ...) come in Fase 5.
+/// Control nodes open a branch whose path ends where its last node has no
+/// edge to follow: the end of a `loop_body` path runs the loop again, the end
+/// of a `try` or `catch` path goes on by the `try_catch` node's `next`. Data
+/// nodes (`set_var`, `extract`, `totp_code`, ...) and `sub_flow` come later in
+/// Fase 5.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum NodeKind {
@@ -189,6 +197,19 @@ pub enum NodeKind {
     min_ms: u64,
     max_ms: u64,
   },
+  /// Follow `true` or `false` by what the condition finds.
+  IfElse {
+    condition: Condition,
+  },
+  /// Run the `loop_body` path once per iteration, then follow `loop_done`.
+  /// `{{loop.index}}` (from 0) and `{{loop.item}}` name the innermost
+  /// loop's current iteration.
+  Loop {
+    over: LoopOver,
+  },
+  /// Run the `try` path; when a node on it fails and nothing handles the
+  /// failure, run the `catch` path instead. Either way go on by `next`.
+  TryCatch,
 }
 
 fn yes() -> bool {
@@ -205,6 +226,9 @@ impl NodeKind {
       NodeKind::Type { .. } => "type",
       NodeKind::WaitFor { .. } => "wait_for",
       NodeKind::Sleep { .. } => "sleep",
+      NodeKind::IfElse { .. } => "if_else",
+      NodeKind::Loop { .. } => "loop",
+      NodeKind::TryCatch => "try_catch",
     }
   }
 
@@ -216,8 +240,75 @@ impl NodeKind {
       | NodeKind::Click { .. }
       | NodeKind::Type { .. }
       | NodeKind::WaitFor { .. } => &[handle::NEXT, handle::ERROR],
+      NodeKind::IfElse { .. } => &[handle::TRUE, handle::FALSE, handle::ERROR],
+      NodeKind::Loop { .. } => &[handle::LOOP_BODY, handle::LOOP_DONE, handle::ERROR],
+      NodeKind::TryCatch => &[handle::TRY, handle::CATCH, handle::NEXT],
     }
   }
+
+  /// The handle a run leaves by when the node is disabled, or failed with
+  /// `continue_on_error`: past the node without its work.
+  pub fn skip_handle(&self) -> &'static str {
+    match self {
+      NodeKind::IfElse { .. } => handle::FALSE,
+      NodeKind::Loop { .. } => handle::LOOP_DONE,
+      _ => handle::NEXT,
+    }
+  }
+}
+
+/// The most iterations one `loop` node runs each time it is entered.
+pub const MAX_LOOP_ITERATIONS: u32 = 10_000;
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "mode", rename_all = "snake_case")]
+pub enum LoopOver {
+  /// `times` iterations.
+  Count { times: u32 },
+  /// One iteration per item; each item may hold tokens.
+  ForEach { items: Vec<String> },
+  /// Iterate while the condition holds, at most `max_iterations` times.
+  While {
+    condition: Condition,
+    max_iterations: u32,
+  },
+}
+
+/// A test on the page or on values, for `if_else` and `while` loops.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Condition {
+  #[serde(flatten)]
+  pub test: ConditionTest,
+  /// Holds when the test does not.
+  #[serde(default)]
+  pub negate: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum ConditionTest {
+  /// The target names an element on the page now.
+  Element { target: TargetSpec },
+  /// The page shows this text now.
+  Text { text: String },
+  /// The page's URL holds this text (may hold tokens).
+  UrlContains { value: String },
+  /// Compare two texts after their tokens are resolved.
+  Compare {
+    left: String,
+    op: CompareOp,
+    right: String,
+  },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CompareOp {
+  Equals,
+  NotEquals,
+  Contains,
+  /// `right` is a regular expression `left` must match.
+  Matches,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -511,5 +602,39 @@ mod tests {
     let result: Result<ScriptNode, _> =
       serde_json::from_str(r#"{ "id": "x", "type": "teleport" }"#);
     assert!(result.is_err());
+  }
+
+  #[test]
+  fn control_nodes_are_stored_flat_too() {
+    let json = r##"[
+      { "id": "if", "type": "if_else", "condition": { "kind": "element", "target": { "selector": "#x" }, "negate": true } },
+      { "id": "cmp", "type": "if_else", "condition": { "kind": "compare", "left": "{{vars.a}}", "op": "matches", "right": "^b" } },
+      { "id": "n", "type": "loop", "over": { "mode": "count", "times": 3 } },
+      { "id": "each", "type": "loop", "over": { "mode": "for_each", "items": ["a", "b"] } },
+      { "id": "w", "type": "loop", "over": { "mode": "while", "condition": { "kind": "url_contains", "value": "/feed" }, "max_iterations": 5 } },
+      { "id": "t", "type": "try_catch" }
+    ]"##;
+    let nodes: Vec<ScriptNode> = serde_json::from_str(json).unwrap();
+    assert!(matches!(
+      &nodes[0].kind,
+      NodeKind::IfElse { condition } if condition.negate
+    ));
+    assert!(matches!(
+      &nodes[4].kind,
+      NodeKind::Loop {
+        over: LoopOver::While {
+          max_iterations: 5,
+          ..
+        }
+      }
+    ));
+    assert_eq!(nodes[5].kind, NodeKind::TryCatch);
+    let back: Vec<ScriptNode> =
+      serde_json::from_value(serde_json::to_value(&nodes).unwrap()).unwrap();
+    assert_eq!(nodes, back);
+    assert_eq!(
+      nodes[2].kind.handles(),
+      &["loop_body", "loop_done", "error"]
+    );
   }
 }
