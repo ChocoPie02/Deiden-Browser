@@ -5585,6 +5585,37 @@
       "UNKNOWN_EDGE_SOURCE": "Eine Verbindung beginnt an einem fehlenden Knoten",
       "UNKNOWN_EDGE_TARGET": "Eine Verbindung führt zu einem fehlenden Knoten",
       "UNREACHABLE_NODE": "Dieser Knoten ist nie erreichbar"
+    },
+    "record": "Aufnehmen",
+    "recordTitle": "Skript aufnehmen",
+    "recordDescription": "Erledige die Aufgabe einmal in einem Profil; die Schritte werden ein neues Skript. Ein eingegebenes Passwort wird als {{token}} gespeichert, nie als Text.",
+    "recordedName": "Aufgenommenes Skript",
+    "tabs": {
+      "edit": "Bearbeiten",
+      "debug": "Debuggen"
+    },
+    "debug": {
+      "secrets": "Geheimnisse dieses Profils",
+      "secretStored": "{{name}}: gespeichert, zum Ersetzen tippen",
+      "secretMissing": "{{name}}: nicht gesetzt",
+      "secretSaved": "{{name}} in diesem Profil gespeichert",
+      "secretDelete": "{{name}} löschen",
+      "profile": "Profil",
+      "noProfile": "Profil wählen",
+      "profileOpen": "{{name}} (geöffnet)",
+      "launchFirst": "Starte dieses Profil, um das Skript darin auszuführen.",
+      "var": "Wert: {{name}}",
+      "run": "Ausführen",
+      "runToNode": "Bis zum gewählten Knoten ausführen",
+      "duration": "{{ms}} ms",
+      "status": {
+        "succeeded": "Fertig",
+        "failed": "Fehlgeschlagen",
+        "cancelled": "Abgebrochen",
+        "step_limit": "Am Schrittlimit gestoppt",
+        "breakpoint": "Vor dem gewählten Knoten gestoppt",
+        "invalid": "Ungültig, nichts ausgeführt"
+      }
     }
   }
 }

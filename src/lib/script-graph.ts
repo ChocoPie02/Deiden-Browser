@@ -447,3 +447,52 @@ export function tokenSuggestions(graph: ScriptGraph): string[] {
   }
   return [...tokens];
 }
+
+export type RunStatus =
+  | "succeeded"
+  | "failed"
+  | "cancelled"
+  | "step_limit"
+  | "breakpoint"
+  | "invalid";
+
+export type StepStatus = "ok" | "failed" | "skipped";
+
+export interface StepTrace {
+  node_id: string;
+  kind: NodeType;
+  status: StepStatus;
+  duration_ms: number;
+  error?: { code: string; message: string };
+  followed?: string;
+  iteration?: number;
+  caught_by?: string;
+  artifact?: string;
+  sub_run?: RunTrace;
+}
+
+export interface RunTrace {
+  script_id: string;
+  status: RunStatus;
+  steps: StepTrace[];
+  error?: { code: string; message: string };
+  duration_ms: number;
+  validation?: ScriptReport;
+}
+
+/**
+ * What a run left on the canvas: each node's last status, and the edges it
+ * followed (`source` + handle), drawn animated.
+ */
+export function traceMarks(trace: RunTrace | null): {
+  nodes: Map<string, StepStatus>;
+  followed: Set<string>;
+} {
+  const nodes = new Map<string, StepStatus>();
+  const followed = new Set<string>();
+  for (const step of trace?.steps ?? []) {
+    nodes.set(step.node_id, step.status);
+    if (step.followed) followed.add(`${step.node_id}|${step.followed}`);
+  }
+  return { nodes, followed };
+}

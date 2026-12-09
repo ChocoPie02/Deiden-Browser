@@ -5641,6 +5641,37 @@
       "UNKNOWN_EDGE_SOURCE": "Uma ligação começa em um nó inexistente",
       "UNKNOWN_EDGE_TARGET": "Uma ligação leva a um nó inexistente",
       "UNREACHABLE_NODE": "Este nó nunca é alcançado"
+    },
+    "record": "Gravar",
+    "recordTitle": "Gravar um script",
+    "recordDescription": "Faça a tarefa uma vez em um perfil; as etapas viram um script novo. Uma senha digitada é salva como {{token}}, nunca como texto.",
+    "recordedName": "Script gravado",
+    "tabs": {
+      "edit": "Editar",
+      "debug": "Depurar"
+    },
+    "debug": {
+      "secrets": "Segredos deste perfil",
+      "secretStored": "{{name}}: salvo, digite para substituir",
+      "secretMissing": "{{name}}: não definido",
+      "secretSaved": "{{name}} salvo neste perfil",
+      "secretDelete": "Excluir {{name}}",
+      "profile": "Perfil",
+      "noProfile": "Escolha um perfil",
+      "profileOpen": "{{name}} (aberto)",
+      "launchFirst": "Abra este perfil para executar o script nele.",
+      "var": "Valor: {{name}}",
+      "run": "Executar",
+      "runToNode": "Executar até o nó selecionado",
+      "duration": "{{ms}} ms",
+      "status": {
+        "succeeded": "Concluído",
+        "failed": "Falhou",
+        "cancelled": "Cancelado",
+        "step_limit": "Parou no limite de etapas",
+        "breakpoint": "Parou antes do nó selecionado",
+        "invalid": "Inválido, nada foi executado"
+      }
     }
   }
 }

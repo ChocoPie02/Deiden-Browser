@@ -5585,6 +5585,37 @@
       "UNKNOWN_EDGE_SOURCE": "Bir bağlantı olmayan bir düğümden başlıyor",
       "UNKNOWN_EDGE_TARGET": "Bir bağlantı olmayan bir düğüme gidiyor",
       "UNREACHABLE_NODE": "Bu düğüme hiç ulaşılmıyor"
+    },
+    "record": "Kaydet",
+    "recordTitle": "Betik kaydet",
+    "recordDescription": "Görevi bir profilde bir kez yapın; adımlar yeni bir betik olur. Yazdığınız parola metin olarak değil {{token}} olarak saklanır.",
+    "recordedName": "Kaydedilen betik",
+    "tabs": {
+      "edit": "Düzenle",
+      "debug": "Hata ayıkla"
+    },
+    "debug": {
+      "secrets": "Bu profilin gizlileri",
+      "secretStored": "{{name}}: kayıtlı, değiştirmek için yazın",
+      "secretMissing": "{{name}}: ayarlanmadı",
+      "secretSaved": "{{name}} bu profile kaydedildi",
+      "secretDelete": "{{name}} sil",
+      "profile": "Profil",
+      "noProfile": "Profil seçin",
+      "profileOpen": "{{name}} (açık)",
+      "launchFirst": "Betiği bu profilde çalıştırmak için profili başlatın.",
+      "var": "Değer: {{name}}",
+      "run": "Çalıştır",
+      "runToNode": "Seçili düğüme kadar çalıştır",
+      "duration": "{{ms}} ms",
+      "status": {
+        "succeeded": "Tamamlandı",
+        "failed": "Başarısız",
+        "cancelled": "İptal edildi",
+        "step_limit": "Adım sınırında durdu",
+        "breakpoint": "Seçili düğümden önce durdu",
+        "invalid": "Geçersiz, hiçbir şey çalışmadı"
+      }
     }
   }
 }

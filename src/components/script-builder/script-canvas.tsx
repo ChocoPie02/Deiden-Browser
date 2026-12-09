@@ -22,8 +22,11 @@ import {
   type NodeType,
   nodeDetail,
   outputHandles,
+  type RunTrace,
   type ScriptGraph,
   type ScriptReport,
+  type StepStatus,
+  traceMarks,
 } from "@/lib/script-graph";
 import { cn } from "@/lib/utils";
 
@@ -35,6 +38,7 @@ type ScriptNodeData = {
   disabled: boolean;
   issue: "error" | "warning" | null;
   editable: boolean;
+  ran: StepStatus | null;
 };
 
 type ScriptFlowNode = Node<ScriptNodeData, "script">;
@@ -48,11 +52,14 @@ function ScriptNodeCard({ data, selected }: NodeProps<ScriptFlowNode>) {
     <div
       data-slot="script-node"
       data-node-type={data.type}
+      data-ran={data.ran ?? undefined}
       className={cn(
         "w-52 rounded-md border bg-card px-3 py-2 text-card-foreground shadow-sm",
         selected ? "border-primary" : "border-border",
         data.issue === "error" && "border-destructive",
         data.issue === "warning" && "border-warning",
+        data.ran === "ok" && "ring-2 ring-success/60",
+        data.ran === "failed" && "ring-2 ring-destructive/70",
         data.disabled && "opacity-50",
         branches && "pr-14",
       )}
@@ -123,9 +130,12 @@ export function ScriptCanvas({
   report,
   edits,
   selectedId = null,
+  trace = null,
 }: {
   graph: ScriptGraph;
   report: ScriptReport | null;
+  /** The last debug run, drawn over the graph. */
+  trace?: RunTrace | null;
   /** Without it the canvas is read-only. */
   edits?: CanvasEdits;
   selectedId?: string | null;
@@ -136,6 +146,7 @@ export function ScriptCanvas({
   const derived = useMemo(() => {
     const positions = layoutPositions(graph);
     const targets = issueTargets(report);
+    const marks = traceMarks(trace);
     const nodes: ScriptFlowNode[] = graph.nodes.map((node) => ({
       id: node.id,
       type: "script",
@@ -155,6 +166,7 @@ export function ScriptCanvas({
             ? "warning"
             : null,
         editable,
+        ran: marks.nodes.get(node.id) ?? null,
       },
     }));
     const edges: Edge[] = graph.edges.map((edge) => {
@@ -165,6 +177,7 @@ export function ScriptCanvas({
         sourceHandle: handle,
         target: edge.target,
         deletable: editable,
+        animated: marks.followed.has(`${edge.source}|${handle}`),
         className: cn(
           handle === ERROR && "script-edge-error",
           targets.edgeErrors.has(edge.id) && "script-edge-invalid",
@@ -172,7 +185,7 @@ export function ScriptCanvas({
       };
     });
     return { nodes, edges };
-  }, [graph, report, editable, selectedId]);
+  }, [graph, report, editable, selectedId, trace]);
 
   // Drags move the drawn copy at once; the script hears of it when the drag
   // ends, so a drag is one edit.

@@ -1,9 +1,15 @@
 import { invoke } from "@tauri-apps/api/core";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { LuPlus, LuTrash2, LuWorkflow } from "react-icons/lu";
+import { LuCircleDot, LuPlus, LuTrash2, LuWorkflow } from "react-icons/lu";
+import { RecipeRecorder } from "@/components/agent-recipe-recorder";
 import { DeleteConfirmationDialog } from "@/components/delete-confirmation-dialog";
 import { EntityEmptyState } from "@/components/entity-empty-state";
+import {
+  AnimatedTabs,
+  AnimatedTabsList,
+  AnimatedTabsTrigger,
+} from "@/components/ui/animated-tabs";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -22,6 +28,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { translateBackendError } from "@/lib/backend-errors";
+import type { RecipeStep } from "@/lib/recipes";
 import {
   addNode,
   blankScript,
@@ -29,6 +36,7 @@ import {
   layoutPositions,
   type NodeType,
   PALETTE,
+  type RunTrace,
   removeElements,
   type ScriptGraph,
   type ScriptReport,
@@ -39,7 +47,9 @@ import {
 } from "@/lib/script-graph";
 import { showErrorToast } from "@/lib/toast-utils";
 import { cn } from "@/lib/utils";
+import type { BrowserProfile } from "@/types";
 import { type CanvasEdits, ScriptCanvas } from "./script-canvas";
+import { ScriptDebugPanel } from "./script-debug-panel";
 import { NodeInspector, ScriptSettings } from "./script-inspector";
 
 const AUTOSAVE_MS = 600;
@@ -53,6 +63,8 @@ interface ScriptsPageProps {
   isOpen: boolean;
   onClose: () => void;
   subPage?: boolean;
+  profiles: BrowserProfile[];
+  runningProfiles: Set<string>;
 }
 
 /** Draws once with stored positions, so later drags never collapse the rest. */
@@ -60,7 +72,13 @@ function placed(graph: ScriptGraph): ScriptGraph {
   return withPositions(graph, layoutPositions(graph));
 }
 
-export function ScriptsPage({ isOpen, onClose, subPage }: ScriptsPageProps) {
+export function ScriptsPage({
+  isOpen,
+  onClose,
+  subPage,
+  profiles,
+  runningProfiles,
+}: ScriptsPageProps) {
   const { t, i18n } = useTranslation();
   const [scripts, setScripts] = useState<ScriptSummary[] | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -69,6 +87,9 @@ export function ScriptsPage({ isOpen, onClose, subPage }: ScriptsPageProps) {
   const [error, setError] = useState<string | null>(null);
   const [nodeId, setNodeId] = useState<string | null>(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [side, setSide] = useState<"edit" | "debug">("edit");
+  const [trace, setTrace] = useState<RunTrace | null>(null);
+  const [recordOpen, setRecordOpen] = useState(false);
   // The edit the autosave has not written yet.
   const pending = useRef<ScriptGraph | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -116,12 +137,12 @@ export function ScriptsPage({ isOpen, onClose, subPage }: ScriptsPageProps) {
     [t],
   );
 
-  const flush = useCallback(() => {
+  const flush = useCallback(async () => {
     if (timer.current) clearTimeout(timer.current);
     timer.current = null;
     const script = pending.current;
     pending.current = null;
-    if (script) void save(script);
+    if (script) await save(script);
   }, [save]);
 
   const edit = useCallback(
@@ -131,7 +152,9 @@ export function ScriptsPage({ isOpen, onClose, subPage }: ScriptsPageProps) {
         const next = change(current);
         pending.current = next;
         if (timer.current) clearTimeout(timer.current);
-        timer.current = setTimeout(flush, AUTOSAVE_MS);
+        timer.current = setTimeout(() => {
+          void flush();
+        }, AUTOSAVE_MS);
         return next;
       });
     },
@@ -140,12 +163,15 @@ export function ScriptsPage({ isOpen, onClose, subPage }: ScriptsPageProps) {
 
   useEffect(() => {
     if (isOpen) void loadList();
-    return flush;
+    return () => {
+      void flush();
+    };
   }, [isOpen, loadList, flush]);
 
   useEffect(() => {
-    flush();
+    void flush();
     setNodeId(null);
+    setTrace(null);
     if (!selectedId) {
       setGraph(null);
       setReport(null);
@@ -177,11 +203,26 @@ export function ScriptsPage({ isOpen, onClose, subPage }: ScriptsPageProps) {
   }, [selectedId, t, flush]);
 
   const createScript = async () => {
-    flush();
+    await flush();
     const saved = await save(blankScript(t("scripts.newName")));
     if (!saved) return;
     await loadList();
     setSelectedId(saved.script.id);
+  };
+
+  const saveRecording = async (steps: RecipeStep[]) => {
+    await flush();
+    try {
+      const saved = await invoke<Saved>("save_recording_as_script", {
+        name: t("scripts.recordedName"),
+        steps,
+      });
+      setRecordOpen(false);
+      await loadList();
+      setSelectedId(saved.script.id);
+    } catch (err) {
+      showErrorToast(translateBackendError(t, err));
+    }
   };
 
   const deleteScript = async () => {
@@ -261,10 +302,21 @@ export function ScriptsPage({ isOpen, onClose, subPage }: ScriptsPageProps) {
               </p>
             )}
             <Button
-              data-slot="script-new"
+              data-slot="script-record"
               size="sm"
               variant="soft"
               className="ml-auto"
+              onClick={() => {
+                setRecordOpen(true);
+              }}
+            >
+              <LuCircleDot className="size-4" />
+              {t("scripts.record")}
+            </Button>
+            <Button
+              data-slot="script-new"
+              size="sm"
+              variant="soft"
               onClick={() => {
                 void createScript();
               }}
@@ -390,6 +442,7 @@ export function ScriptsPage({ isOpen, onClose, subPage }: ScriptsPageProps) {
                         report={report}
                         edits={edits}
                         selectedId={nodeId}
+                        trace={trace}
                       />
                     </div>
                     <aside
@@ -397,7 +450,37 @@ export function ScriptsPage({ isOpen, onClose, subPage }: ScriptsPageProps) {
                       aria-label={t("scripts.inspector.title")}
                       className="flex w-72 shrink-0 flex-col gap-4 overflow-y-auto"
                     >
-                      {selectedNode ? (
+                      <AnimatedTabs
+                        value={side}
+                        onValueChange={(value) => {
+                          setSide(value as "edit" | "debug");
+                        }}
+                      >
+                        <AnimatedTabsList>
+                          <AnimatedTabsTrigger value="edit">
+                            {t("scripts.tabs.edit")}
+                          </AnimatedTabsTrigger>
+                          <AnimatedTabsTrigger
+                            value="debug"
+                            data-slot="script-debug-tab"
+                          >
+                            {t("scripts.tabs.debug")}
+                          </AnimatedTabsTrigger>
+                        </AnimatedTabsList>
+                      </AnimatedTabs>
+                      {side === "debug" && (
+                        <ScriptDebugPanel
+                          graph={graph}
+                          profiles={profiles}
+                          runningProfiles={runningProfiles}
+                          breakpointId={nodeId}
+                          trace={trace}
+                          onTrace={setTrace}
+                          beforeRun={flush}
+                          onSelectNode={setNodeId}
+                        />
+                      )}
+                      {side === "edit" && selectedNode && (
                         <NodeInspector
                           key={selectedNode.id}
                           node={selectedNode}
@@ -408,7 +491,8 @@ export function ScriptsPage({ isOpen, onClose, subPage }: ScriptsPageProps) {
                             );
                           }}
                         />
-                      ) : (
+                      )}
+                      {side === "edit" && !selectedNode && (
                         <ScriptSettings
                           graph={graph}
                           onChange={(patch) => {
@@ -458,6 +542,24 @@ export function ScriptsPage({ isOpen, onClose, subPage }: ScriptsPageProps) {
           )}
         </div>
       </DialogContent>
+      <Dialog open={recordOpen} onOpenChange={setRecordOpen}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>{t("scripts.recordTitle")}</DialogTitle>
+            <DialogDescription>
+              {t("scripts.recordDescription", {
+                token: "{{secrets.password}}",
+              })}
+            </DialogDescription>
+          </DialogHeader>
+          <RecipeRecorder
+            profiles={profiles}
+            onRecorded={(steps) => {
+              void saveRecording(steps);
+            }}
+          />
+        </DialogContent>
+      </Dialog>
       <DeleteConfirmationDialog
         isOpen={deleteOpen}
         onClose={() => {

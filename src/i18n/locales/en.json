@@ -5585,6 +5585,37 @@
       "UNKNOWN_EDGE_SOURCE": "A connection starts at a missing node",
       "UNKNOWN_EDGE_TARGET": "A connection leads to a missing node",
       "UNREACHABLE_NODE": "This node can never be reached"
+    },
+    "record": "Record",
+    "recordTitle": "Record a script",
+    "recordDescription": "Do the task once in a profile; the steps become a new script. A password you type is saved as {{token}}, never as text.",
+    "recordedName": "Recorded script",
+    "tabs": {
+      "edit": "Edit",
+      "debug": "Debug"
+    },
+    "debug": {
+      "secrets": "Secrets on this profile",
+      "secretStored": "{{name}}: saved, type to replace",
+      "secretMissing": "{{name}}: not set",
+      "secretSaved": "{{name}} saved on this profile",
+      "secretDelete": "Delete {{name}}",
+      "profile": "Profile",
+      "noProfile": "Choose a profile",
+      "profileOpen": "{{name}} (open)",
+      "launchFirst": "Launch this profile to run the script in it.",
+      "var": "Value: {{name}}",
+      "run": "Run",
+      "runToNode": "Run to selected node",
+      "duration": "{{ms}} ms",
+      "status": {
+        "succeeded": "Finished",
+        "failed": "Failed",
+        "cancelled": "Cancelled",
+        "step_limit": "Stopped at the step limit",
+        "breakpoint": "Stopped before the selected node",
+        "invalid": "Not valid, nothing ran"
+      }
     }
   }
 }

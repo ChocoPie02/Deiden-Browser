@@ -5585,6 +5585,37 @@
       "UNKNOWN_EDGE_SOURCE": "없는 노드에서 연결이 시작됩니다",
       "UNKNOWN_EDGE_TARGET": "없는 노드로 연결됩니다",
       "UNREACHABLE_NODE": "이 노드에는 도달할 수 없습니다"
+    },
+    "record": "녹화",
+    "recordTitle": "스크립트 녹화",
+    "recordDescription": "프로필에서 작업을 한 번 하면 그 단계가 새 스크립트가 됩니다. 입력한 비밀번호는 텍스트가 아닌 {{token}}로 저장됩니다.",
+    "recordedName": "녹화한 스크립트",
+    "tabs": {
+      "edit": "편집",
+      "debug": "디버그"
+    },
+    "debug": {
+      "secrets": "이 프로필의 비밀",
+      "secretStored": "{{name}}: 저장됨, 입력하면 교체",
+      "secretMissing": "{{name}}: 설정 안 됨",
+      "secretSaved": "{{name}}을(를) 이 프로필에 저장했습니다",
+      "secretDelete": "{{name}} 삭제",
+      "profile": "프로필",
+      "noProfile": "프로필 선택",
+      "profileOpen": "{{name}} (열림)",
+      "launchFirst": "이 프로필을 실행해야 스크립트를 실행할 수 있습니다.",
+      "var": "값: {{name}}",
+      "run": "실행",
+      "runToNode": "선택한 노드까지 실행",
+      "duration": "{{ms}} ms",
+      "status": {
+        "succeeded": "완료",
+        "failed": "실패",
+        "cancelled": "취소됨",
+        "step_limit": "단계 제한에서 멈춤",
+        "breakpoint": "선택한 노드 앞에서 멈춤",
+        "invalid": "유효하지 않아 실행하지 않음"
+      }
     }
   }
 }

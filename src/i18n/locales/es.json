@@ -5641,6 +5641,37 @@
       "UNKNOWN_EDGE_SOURCE": "Una conexión empieza en un nodo inexistente",
       "UNKNOWN_EDGE_TARGET": "Una conexión lleva a un nodo inexistente",
       "UNREACHABLE_NODE": "Nunca se llega a este nodo"
+    },
+    "record": "Grabar",
+    "recordTitle": "Grabar un script",
+    "recordDescription": "Haz la tarea una vez en un perfil; los pasos se convierten en un script nuevo. Una contraseña que escribas se guarda como {{token}}, nunca como texto.",
+    "recordedName": "Script grabado",
+    "tabs": {
+      "edit": "Editar",
+      "debug": "Depurar"
+    },
+    "debug": {
+      "secrets": "Secretos de este perfil",
+      "secretStored": "{{name}}: guardado, escribe para reemplazar",
+      "secretMissing": "{{name}}: sin definir",
+      "secretSaved": "{{name}} guardado en este perfil",
+      "secretDelete": "Eliminar {{name}}",
+      "profile": "Perfil",
+      "noProfile": "Elige un perfil",
+      "profileOpen": "{{name}} (abierto)",
+      "launchFirst": "Inicia este perfil para ejecutar el script en él.",
+      "var": "Valor: {{name}}",
+      "run": "Ejecutar",
+      "runToNode": "Ejecutar hasta el nodo seleccionado",
+      "duration": "{{ms}} ms",
+      "status": {
+        "succeeded": "Terminado",
+        "failed": "Falló",
+        "cancelled": "Cancelado",
+        "step_limit": "Detenido en el límite de pasos",
+        "breakpoint": "Detenido antes del nodo seleccionado",
+        "invalid": "No válido, no se ejecutó nada"
+      }
     }
   }
 }

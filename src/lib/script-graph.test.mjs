@@ -12,6 +12,7 @@ import {
   PALETTE,
   removeElements,
   tokenSuggestions,
+  traceMarks,
 } from "./script-graph.ts";
 
 const node = (id, type, x = 0, y = 0, extra = {}) => ({
@@ -166,4 +167,34 @@ test("tokens come from inputs, stored values and loops", () => {
   ]) {
     assert.ok(tokens.includes(token), token);
   }
+});
+
+test("a run marks the nodes it ran and the edges it followed", () => {
+  const marks = traceMarks({
+    script_id: "x",
+    status: "failed",
+    duration_ms: 10,
+    steps: [
+      {
+        node_id: "start",
+        kind: "start",
+        status: "ok",
+        duration_ms: 0,
+        followed: "next",
+      },
+      {
+        node_id: "c",
+        kind: "click",
+        status: "ok",
+        duration_ms: 3,
+        followed: "next",
+        iteration: 0,
+      },
+      { node_id: "c", kind: "click", status: "failed", duration_ms: 3 },
+    ],
+  });
+  assert.equal(marks.nodes.get("start"), "ok");
+  assert.equal(marks.nodes.get("c"), "failed");
+  assert.ok(marks.followed.has("start|next"));
+  assert.equal(traceMarks(null).nodes.size, 0);
 });

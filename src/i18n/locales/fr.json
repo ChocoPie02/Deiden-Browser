@@ -5641,6 +5641,37 @@
       "UNKNOWN_EDGE_SOURCE": "Une liaison part d’un nœud absent",
       "UNKNOWN_EDGE_TARGET": "Une liaison mène à un nœud absent",
       "UNREACHABLE_NODE": "Ce nœud n’est jamais atteint"
+    },
+    "record": "Enregistrer",
+    "recordTitle": "Enregistrer un script",
+    "recordDescription": "Faites la tâche une fois dans un profil ; les étapes deviennent un nouveau script. Un mot de passe saisi est enregistré comme {{token}}, jamais en clair.",
+    "recordedName": "Script enregistré",
+    "tabs": {
+      "edit": "Modifier",
+      "debug": "Déboguer"
+    },
+    "debug": {
+      "secrets": "Secrets de ce profil",
+      "secretStored": "{{name}} : enregistré, saisissez pour remplacer",
+      "secretMissing": "{{name}} : non défini",
+      "secretSaved": "{{name}} enregistré sur ce profil",
+      "secretDelete": "Supprimer {{name}}",
+      "profile": "Profil",
+      "noProfile": "Choisir un profil",
+      "profileOpen": "{{name}} (ouvert)",
+      "launchFirst": "Lancez ce profil pour y exécuter le script.",
+      "var": "Valeur : {{name}}",
+      "run": "Exécuter",
+      "runToNode": "Exécuter jusqu’au nœud sélectionné",
+      "duration": "{{ms}} ms",
+      "status": {
+        "succeeded": "Terminé",
+        "failed": "Échec",
+        "cancelled": "Annulé",
+        "step_limit": "Arrêté à la limite d’étapes",
+        "breakpoint": "Arrêté avant le nœud sélectionné",
+        "invalid": "Non valide, rien n’a été exécuté"
+      }
     }
   }
 }

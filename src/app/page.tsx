@@ -3482,6 +3482,8 @@ export default function Home() {
                     closeSubPage(() => setScriptsPageOpen(false));
                   }}
                   subPage={currentPage === "scripts"}
+                  profiles={profiles}
+                  runningProfiles={runningProfiles}
                 />
               )}
 
