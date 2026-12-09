@@ -118,8 +118,6 @@ pub fn configured_model() -> Result<ChatModel, String> {
   }))
 }
 
-// Read by the local engine (8.2).
-#[allow(dead_code)]
 pub fn is_configured() -> bool {
   read()
     .ok()
@@ -258,7 +256,6 @@ impl Message {
       tool_call_id: None,
     }
   }
-  #[allow(dead_code)]
   pub fn tool_result(call_id: &str, text: &str) -> Self {
     Self {
       role: Role::Tool,
@@ -291,7 +288,6 @@ pub struct Reply {
 
 impl Reply {
   /// The reply as the assistant turn that goes back into the history.
-  #[allow(dead_code)]
   pub fn as_message(&self) -> Message {
     Message {
       role: Role::Assistant,

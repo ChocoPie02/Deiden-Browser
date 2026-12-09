@@ -331,6 +331,7 @@ export type BackendErrorCode =
   | "AGENT_APPROVAL_UNKNOWN"
   | "AGENT_ENGINE_RESTARTED"
   | "AGENT_BROWSER_UNREACHABLE"
+  | "AGENT_STEP_LIMIT"
   | "AGENT_BROWSER_CLOSED"
   | "AGENT_TASK_SILENT"
   | "AGENT_PROMPT_EMPTY"
@@ -1288,6 +1289,8 @@ export function translateBackendError(t: TFunction, err: unknown): string {
       return t("backendErrors.agentEngineRestarted");
     case "AGENT_APPROVAL_UNKNOWN":
       return t("backendErrors.agentApprovalClosed");
+    case "AGENT_STEP_LIMIT":
+      return t("backendErrors.agentStepLimit");
     case "AGENT_BROWSER_UNREACHABLE":
       return t("backendErrors.agentBrowserUnreachable");
     case "AGENT_BROWSER_CLOSED":

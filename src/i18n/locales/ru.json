@@ -3096,7 +3096,8 @@
     "agentModelNoTools": "Эта модель не вызвала инструмент. Выберите модель с поддержкой вызова инструментов",
     "agentModelUrlInvalid": "Введите адрес API http или https без пароля и параметров",
     "agentModelNameInvalid": "Введите название модели",
-    "agentModelKeyInvalid": "Недопустимый ключ API"
+    "agentModelKeyInvalid": "Недопустимый ключ API",
+    "agentStepLimit": "Агент сделал слишком много шагов и не закончил. Попробуйте задачу поуже"
   },
   "rail": {
     "profiles": "Профили",

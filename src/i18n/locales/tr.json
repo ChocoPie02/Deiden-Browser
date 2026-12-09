@@ -3056,7 +3056,8 @@
     "agentModelNoTools": "Bu model bir araç çağırmadı. Araç çağrısını destekleyen bir model seçin",
     "agentModelUrlInvalid": "Parola veya sorgu içermeyen bir http ya da https API adresi girin",
     "agentModelNameInvalid": "Model adını girin",
-    "agentModelKeyInvalid": "API anahtarı geçerli değil"
+    "agentModelKeyInvalid": "API anahtarı geçerli değil",
+    "agentStepLimit": "Ajan bitirmeden çok fazla adım attı. Daha dar bir görev deneyin"
   },
   "rail": {
     "profiles": "Profiller",

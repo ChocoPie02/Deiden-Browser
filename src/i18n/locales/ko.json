@@ -3056,7 +3056,8 @@
     "agentModelNoTools": "이 모델은 도구를 호출하지 않았습니다. 도구 호출을 지원하는 모델을 고르세요",
     "agentModelUrlInvalid": "비밀번호나 쿼리가 없는 http 또는 https API 주소를 입력하세요",
     "agentModelNameInvalid": "모델 이름을 입력하세요",
-    "agentModelKeyInvalid": "API 키가 올바르지 않습니다"
+    "agentModelKeyInvalid": "API 키가 올바르지 않습니다",
+    "agentStepLimit": "에이전트가 끝내지 못한 채 너무 많은 단계를 거쳤습니다. 더 좁은 작업으로 시도하세요"
   },
   "rail": {
     "profiles": "프로필",

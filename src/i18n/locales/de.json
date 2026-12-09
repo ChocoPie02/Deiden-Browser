@@ -3056,7 +3056,8 @@
     "agentModelNoTools": "Dieses Modell hat kein Tool aufgerufen. Wähle ein Modell mit Tool-Aufrufen",
     "agentModelUrlInvalid": "Gib eine http- oder https-API-Adresse ohne Passwort oder Abfrage ein",
     "agentModelNameInvalid": "Gib den Modellnamen ein",
-    "agentModelKeyInvalid": "Der API-Schlüssel ist ungültig"
+    "agentModelKeyInvalid": "Der API-Schlüssel ist ungültig",
+    "agentStepLimit": "Der Agent hat zu viele Schritte gebraucht, ohne fertig zu werden. Versuche eine engere Aufgabe"
   },
   "rail": {
     "profiles": "Profile",

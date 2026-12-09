@@ -3056,7 +3056,8 @@
     "agentModelNoTools": "This model did not call a tool. Pick a model that supports tool calling",
     "agentModelUrlInvalid": "Enter an http or https API address without a password or query",
     "agentModelNameInvalid": "Enter the model name",
-    "agentModelKeyInvalid": "The API key is not valid"
+    "agentModelKeyInvalid": "The API key is not valid",
+    "agentStepLimit": "The agent took too many steps without finishing. Try a narrower task"
   },
   "rail": {
     "profiles": "Profiles",
