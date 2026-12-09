@@ -236,6 +236,9 @@ fn tool_hints(name: &str) -> Option<ToolHints> {
     "update_script" | "delete_script" => CHANGES,
     "debug_run_script" => ACTS_ON_PAGE,
     "inspect_page_locators" => READS_PAGE,
+    "run_script_batch" => ACTS_ON_PAGE,
+    "get_script_batch_status" | "list_script_batches" => READS,
+    "abort_script_batch" => STOPS,
     "list_profiles"
     | "get_profile"
     | "list_tags"
@@ -5017,6 +5020,8 @@ impl McpServer {
         // targets is a page read like get_interactive_elements.
         | "debug_run_script"
         | "inspect_page_locators"
+        // A batch launches and drives many profiles.
+        | "run_script_batch"
     )
   }
 
@@ -14423,7 +14428,7 @@ mod tests {
     // tool was added or removed on purpose.
     assert_eq!(
       tools.len(),
-      138,
+      142,
       "the tool list is a published contract; update this number deliberately"
     );
 

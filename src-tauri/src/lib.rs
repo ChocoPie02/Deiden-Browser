@@ -3654,6 +3654,10 @@ pub fn run_with_builder(
       script_builder::commands::delete_script,
       script_builder::commands::validate_script,
       script_builder::commands::debug_run_script,
+      script_builder::commands::run_script_batch,
+      script_builder::commands::get_script_batch_status,
+      script_builder::commands::list_script_batches,
+      script_builder::commands::abort_script_batch,
       profile_secrets::list_profile_secrets,
       profile_secrets::set_profile_secret,
       profile_secrets::delete_profile_secret,
@@ -4256,6 +4260,10 @@ mod tests {
       "delete_script",
       "validate_script",
       "debug_run_script",
+      "run_script_batch",
+      "get_script_batch_status",
+      "list_script_batches",
+      "abort_script_batch",
     ];
 
     // Extract command names from the generate_handler! macro in this file

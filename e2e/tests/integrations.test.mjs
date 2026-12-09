@@ -2990,7 +2990,7 @@ test("offline cloud, update, team-lock, trial, and synchronizer contracts are de
   );
 });
 
-test("local scripts save, validate, list and delete, and a debug run needs a profile", async () => {
+test("local scripts save, validate, list and delete, a debug run needs a profile, and batches start and abort", async () => {
   await withApp("integrations-scripts", async (app) => {
     assert.deepEqual(await app.invoke("list_scripts"), []);
     const script = {
@@ -3023,6 +3023,30 @@ test("local scripts save, validate, list and delete, and a debug run needs a pro
         profileId: "00000000-0000-4000-8000-000000000000",
       }),
       /PROFILE_NOT_FOUND/,
+    );
+    assert.match(
+      await app.invokeError("run_script_batch", {
+        request: { script_id: id, profile_ids: [] },
+      }),
+      /SCRIPT_BATCH_INVALID/,
+    );
+    const batch = await app.invoke("run_script_batch", {
+      request: {
+        script_id: id,
+        profile_ids: ["00000000-0000-4000-8000-000000000000"],
+        launch: false,
+      },
+    });
+    assert.equal(batch.items.length, 1);
+    const status = await app.invoke("get_script_batch_status", {
+      batchId: batch.batch_id,
+    });
+    assert.equal(status.batch_id, batch.batch_id);
+    assert.equal((await app.invoke("list_script_batches")).length, 1);
+    await app.invoke("abort_script_batch", { batchId: batch.batch_id });
+    assert.match(
+      await app.invokeError("get_script_batch_status", { batchId: "nope" }),
+      /SCRIPT_BATCH_NOT_FOUND/,
     );
     await app.invoke("delete_script", { scriptId: id });
     assert.match(

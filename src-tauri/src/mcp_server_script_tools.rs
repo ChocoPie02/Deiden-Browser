@@ -18,6 +18,10 @@ const SCRIPT_TOOLS: &[&str] = &[
   "delete_script",
   "validate_script",
   "debug_run_script",
+  "run_script_batch",
+  "get_script_batch_status",
+  "list_script_batches",
+  "abort_script_batch",
   "inspect_page_locators",
 ];
 
@@ -78,6 +82,54 @@ pub(super) fn tools() -> Vec<McpTool> {
           "step_limit": { "type": "integer", "minimum": 1, "description": "Run at most this many nodes" }
         },
         "required": ["script_id", "profile_id"]
+      }),
+    ),
+    tool(
+      "run_script_batch",
+      "Run a saved, valid script on many profiles of this computer in the background: a few at a time (concurrency, default 2, at most 10), each start after the first spaced by a random pause in [stagger_min_ms, stagger_max_ms]. A profile that is not running is launched unless launch=false; stop_after stops what the batch launched. A dataset (CSV text with a header line, or JSON rows) binds row i to profile i as {{row.<column>}}; row values of 4 characters or more are masked like secrets. Returns the batch status with its batch_id; follow it with get_script_batch_status.",
+      json!({
+        "type": "object",
+        "properties": {
+          "script_id": script_id,
+          "profile_ids": { "type": "array", "items": { "type": "string" }, "minItems": 1, "maxItems": 500 },
+          "vars": { "type": "object", "additionalProperties": { "type": "string" }, "description": "Values for {{vars.*}} on every profile" },
+          "dataset": {
+            "type": "object",
+            "description": "{format: csv, text} or {format: json, rows: [object]}; at least one row per profile"
+          },
+          "concurrency": { "type": "integer", "minimum": 1, "maximum": 10 },
+          "stagger_min_ms": { "type": "integer", "minimum": 0 },
+          "stagger_max_ms": { "type": "integer", "minimum": 0, "maximum": 600000 },
+          "launch": { "type": "boolean", "description": "Launch profiles that are not running (default true)" },
+          "stop_after": { "type": "boolean", "description": "Stop the profiles this batch launched when their run ends (default false)" }
+        },
+        "required": ["script_id", "profile_ids"]
+      }),
+    ),
+    tool(
+      "get_script_batch_status",
+      "Where a batch is: its state (running, finished, aborted), counts, and each profile's status and error. include_traces adds each profile's redacted run trace.",
+      json!({
+        "type": "object",
+        "properties": {
+          "batch_id": { "type": "string" },
+          "include_traces": { "type": "boolean" }
+        },
+        "required": ["batch_id"]
+      }),
+    ),
+    tool(
+      "list_script_batches",
+      "The batches of this app session, newest first, without traces.",
+      json!({ "type": "object", "properties": {} }),
+    ),
+    tool(
+      "abort_script_batch",
+      "Abort a batch: runs in progress are cancelled and profiles that wait never start.",
+      json!({
+        "type": "object",
+        "properties": { "batch_id": { "type": "string" } },
+        "required": ["batch_id"]
       }),
     ),
     tool(
@@ -279,6 +331,29 @@ impl McpServer {
       }
       "debug_run_script" => self.handle_debug_run_script(&root, arguments).await,
       "inspect_page_locators" => self.handle_inspect_page_locators(arguments).await,
+      "run_script_batch" => serde_json::from_value(arguments.clone())
+        .map_err(|e| McpError {
+          code: -32602,
+          message: format!("invalid batch request: {e}"),
+          data: None,
+        })
+        .and_then(|request| service::start_batch(&root, request).map_err(failed))
+        .and_then(|status| Self::json_content(&status)),
+      "get_script_batch_status" => Self::require_str(arguments, "batch_id").and_then(|id| {
+        let traces = arguments
+          .get("include_traces")
+          .and_then(Value::as_bool)
+          .unwrap_or(false);
+        service::batch_status(id, traces)
+          .map_err(failed)
+          .and_then(|status| Self::json_content(&status))
+      }),
+      "list_script_batches" => Self::json_content(&crate::script_builder::batch::list()),
+      "abort_script_batch" => Self::require_str(arguments, "batch_id").and_then(|id| {
+        service::abort_batch(id)
+          .map_err(failed)
+          .and_then(|status| Self::json_content(&status))
+      }),
       _ => return None,
     })
   }

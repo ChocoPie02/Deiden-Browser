@@ -416,6 +416,10 @@ export const commandCoverage = {
       "script_builder::commands::delete_script",
       "script_builder::commands::validate_script",
       "script_builder::commands::debug_run_script",
+      "script_builder::commands::run_script_batch",
+      "script_builder::commands::get_script_batch_status",
+      "script_builder::commands::list_script_batches",
+      "script_builder::commands::abort_script_batch",
     ],
   },
   schedules: {
