@@ -68,6 +68,7 @@ donutbrowser/
 │   │   ├── proxy_storage.rs         # Proxy config persistence (JSON files)
 │   │   ├── api_server.rs            # REST API (utoipa + axum)
 │   │   ├── mcp_server.rs            # MCP tool engine, served over the remote bridge
+│   │   ├── mcp_server_script_tools.rs # MCP `scripts` toolset: local scripts (script_builder/) written, validated and debug-run by an AI
 │   │   ├── mcp_toolsets.rs          # Optional MCP toolsets: which tools a client lists (core + opt-in sets)
 │   │   ├── mcp_views.rs             # Compact MCP views: profile summaries, downloads, filters, paging, size caps
 │   │   ├── cdp_target.rs            # CDP sockets to a local page or a cloud relay; agent commands to a page (a cloud session's: its pinned tab) share one pooled socket, since closing the socket that acted last makes Wayfern blur and hide the page

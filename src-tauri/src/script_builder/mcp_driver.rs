@@ -25,6 +25,13 @@ pub trait ToolCaller: Send + Sync {
 }
 
 #[async_trait]
+impl<T: ToolCaller + ?Sized> ToolCaller for &T {
+  async fn call_tool(&self, tool: &str, arguments: Value) -> Result<Value, ToolFailure> {
+    (**self).call_tool(tool, arguments).await
+  }
+}
+
+#[async_trait]
 impl ToolCaller for crate::mcp_server::McpServer {
   async fn call_tool(&self, tool: &str, arguments: Value) -> Result<Value, ToolFailure> {
     self
@@ -223,7 +230,7 @@ mod tests {
   }
 
   #[async_trait]
-  impl ToolCaller for &FakeTools {
+  impl ToolCaller for FakeTools {
     async fn call_tool(&self, tool: &str, arguments: Value) -> Result<Value, ToolFailure> {
       self
         .calls

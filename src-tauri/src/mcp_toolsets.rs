@@ -179,6 +179,20 @@ pub const TOOLSETS: &[(&str, &[&str])] = &[
     ],
   ),
   (
+    "scripts",
+    &[
+      "list_scripts",
+      "get_script",
+      "get_script_schema",
+      "create_script",
+      "update_script",
+      "delete_script",
+      "validate_script",
+      "debug_run_script",
+      "inspect_page_locators",
+    ],
+  ),
+  (
     "remote",
     &[
       "run_profile_remote",
