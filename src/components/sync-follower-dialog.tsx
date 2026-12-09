@@ -28,7 +28,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { parseBackendError, translateBackendError } from "@/lib/backend-errors";
-import { isCrossOsProfile } from "@/lib/browser-utils";
+import { isCrossOsProfile, isSyncableProfile } from "@/lib/browser-utils";
 import type {
   BrowserProfile,
   SyncSessionInfo,
@@ -88,7 +88,7 @@ export function SyncFollowerDialog({
       allProfiles.filter(
         (p) =>
           p.id !== leaderProfile?.id &&
-          p.browser === "wayfern" &&
+          isSyncableProfile(p) &&
           !runningProfiles.has(p.id) &&
           !isCrossOsProfile(p),
       ),

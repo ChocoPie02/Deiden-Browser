@@ -446,7 +446,7 @@
       "stopFollower": "Seguindo as ações de {{leaderName}}",
       "desyncedTooltip": "A sincronização falhou em {{url}}",
       "paidFeature": "O sincronizador é um recurso pago",
-      "wayfernOnly": "Apenas perfis Wayfern podem ser sincronizados",
+      "wayfernOnly": "Apenas perfis Wayfern e Fury podem ser sincronizados",
       "selectFollowers": "Selecionar perfis seguidores",
       "selectFollowersDesc": "Escolha os perfis que replicarão as ações do perfil líder. Apenas perfis Wayfern parados podem ser selecionados.",
       "leader": "Líder",

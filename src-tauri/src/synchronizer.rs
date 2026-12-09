@@ -9,6 +9,12 @@ use crate::log_redaction::ShortId;
 use crate::profile::manager::ProfileManager;
 use crate::profile::types::BrowserProfile;
 
+/// The engines whose input the synchronizer can capture and replay: both are
+/// Chromium driven over CDP.
+fn syncable(profile: &BrowserProfile) -> bool {
+  matches!(profile.browser.as_str(), "wayfern" | "fury")
+}
+
 /// Maximum number of profiles to launch concurrently
 const MAX_CONCURRENT_LAUNCHES: usize = 5;
 
@@ -623,7 +629,50 @@ impl FollowerLink {
   }
 }
 
-// No JavaScript injection needed — Wayfern.enableInputCapture handles everything natively.
+/// The leader's input as `Wayfern.inputCaptured` reports it, for a browser
+/// without that domain. Installed before the page's own scripts on every
+/// document; the binding is taken off `window` at once, so the page does not
+/// find it there. Only the top frame reports: frame coordinates are not the
+/// viewport's.
+const PAGE_INPUT_CAPTURE_JS: &str = r#"(() => {
+  if (window.top !== window) return;
+  const send = window['__BINDING__'];
+  if (typeof send !== 'function') return;
+  try { delete window['__BINDING__']; } catch (_) {}
+  const mods = (e) => (e.altKey ? 1 : 0) | (e.ctrlKey ? 2 : 0) | (e.metaKey ? 4 : 0) | (e.shiftKey ? 8 : 0);
+  const buttons = ['left', 'middle', 'right', 'back', 'forward'];
+  const report = (event) => { event.timestamp = Date.now(); try { send(JSON.stringify(event)); } catch (_) {} };
+  let lastMove = 0;
+  addEventListener('mousemove', (e) => {
+    if (!e.isTrusted) return;
+    const t = performance.now();
+    if (t - lastMove < 16) return;
+    lastMove = t;
+    report({ type: 'mousemove', x: e.clientX, y: e.clientY, modifiers: mods(e) });
+  }, true);
+  for (const type of ['mousedown', 'mouseup']) {
+    addEventListener(type, (e) => {
+      if (!e.isTrusted) return;
+      report({ type, x: e.clientX, y: e.clientY, button: buttons[e.button] || 'left', clickCount: e.detail || 1, modifiers: mods(e) });
+    }, true);
+  }
+  addEventListener('wheel', (e) => {
+    if (!e.isTrusted) return;
+    const k = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? innerHeight : 1;
+    report({ type: 'wheel', x: e.clientX, y: e.clientY, deltaX: e.deltaX * k, deltaY: e.deltaY * k, modifiers: mods(e) });
+  }, { capture: true, passive: true });
+  for (const type of ['keydown', 'keyup']) {
+    addEventListener(type, (e) => {
+      if (!e.isTrusted || e.isComposing || e.key === 'Process') return;
+      report({ type, key: e.key, code: e.code, windowsVirtualKeyCode: e.keyCode, modifiers: mods(e) });
+      const printable = e.key.length === 1 && !e.ctrlKey && !e.metaKey && (!e.altKey || e.getModifierState('AltGraph'));
+      if (type === 'keydown' && printable) report({ type: 'char', text: e.key, modifiers: mods(e) });
+    }, true);
+  }
+  addEventListener('compositionend', (e) => {
+    if (e.isTrusted && e.data) report({ type: 'insertText', text: e.data });
+  }, true);
+})()"#;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SyncFollowerState {
@@ -904,8 +953,8 @@ impl SynchronizerManager {
       .ok_or("Leader profile not found")?
       .clone();
 
-    if leader.browser != "wayfern" {
-      return Err("Synchronizer only supports Wayfern profiles.".to_string());
+    if !syncable(&leader) {
+      return Err("Synchronizer only supports Wayfern and Fury profiles.".to_string());
     }
 
     // Check leader is not already running
@@ -927,9 +976,9 @@ impl SynchronizerManager {
         .find(|p| p.id.to_string() == *fid)
         .ok_or(format!("Follower profile '{fid}' not found"))?
         .clone();
-      if fp.browser != "wayfern" {
+      if !syncable(&fp) {
         return Err(format!(
-          "Profile '{}' is not a Wayfern profile. Only Wayfern profiles can be synchronized.",
+          "Profile '{}' is not a Wayfern or Fury profile. Only those can be synchronized.",
           fp.name
         ));
       }
@@ -1294,33 +1343,62 @@ impl SynchronizerManager {
       anchor_in_quads(selector, &quads_of(&quads?), x, y)
     }
 
-    // Use Wayfern's native input capture — no JS injection needed.
-    // Captures all real user input at the browser process level.
-    let setup_commands: Vec<(&str, serde_json::Value)> = vec![
-      ("Page.enable", serde_json::json!({})),
+    // Wayfern captures the user's input natively. A browser without that
+    // (Fury) gets a page script that reports the same events, in the same
+    // shape, through a binding.
+    send_cmd(
+      &mut ws_stream,
+      &mut cmd_id,
+      &mut pending_events,
+      "Page.enable",
+      serde_json::json!({}),
+    )
+    .await
+    .map_err(|e| format!("Page.enable failed: {e}"))?;
+    let page_binding: Option<String> = match send_cmd(
+      &mut ws_stream,
+      &mut cmd_id,
+      &mut pending_events,
+      "Wayfern.enableInputCapture",
       // Pointer moves are needed for hover menus, drags and selections.
-      (
-        "Wayfern.enableInputCapture",
-        serde_json::json!({ "trackMouseMove": true }),
-      ),
-    ];
-
-    for (method, params) in setup_commands {
-      match send_cmd(
-        &mut ws_stream,
-        &mut cmd_id,
-        &mut pending_events,
-        method,
-        params,
-      )
-      .await
-      {
-        Ok(_) => {}
-        Err(e) => {
-          return Err(format!("{method} failed: {e}"));
+      serde_json::json!({ "trackMouseMove": true }),
+    )
+    .await
+    {
+      Ok(_) => None,
+      Err(e) if e.contains("-32601") => {
+        let binding = format!("__s{:016x}", rand::random::<u64>());
+        let script = PAGE_INPUT_CAPTURE_JS.replace("__BINDING__", &binding);
+        for (method, params) in [
+          ("Runtime.enable", serde_json::json!({})),
+          ("Runtime.addBinding", serde_json::json!({ "name": binding })),
+          (
+            "Page.addScriptToEvaluateOnNewDocument",
+            serde_json::json!({ "source": script }),
+          ),
+          (
+            "Runtime.evaluate",
+            serde_json::json!({ "expression": script }),
+          ),
+        ] {
+          send_cmd(
+            &mut ws_stream,
+            &mut cmd_id,
+            &mut pending_events,
+            method,
+            params,
+          )
+          .await
+          .map_err(|e| format!("{method} failed: {e}"))?;
         }
+        log::info!(
+          "Synchronizer leader captures input with a page script session={}",
+          ShortId(&session_id)
+        );
+        Some(binding)
       }
-    }
+      Err(e) => return Err(format!("Wayfern.enableInputCapture failed: {e}")),
+    };
 
     // Same-document navigations are reported per frame; only the main frame's
     // move the leader to another page.
@@ -1509,6 +1587,23 @@ impl SynchronizerManager {
         }
       };
 
+      // The page script's report reads as the event Wayfern sends.
+      let value = match (&page_binding, value.get("method").and_then(|m| m.as_str())) {
+        (Some(binding), Some("Runtime.bindingCalled"))
+          if value["params"]["name"].as_str() == Some(binding.as_str()) =>
+        {
+          match value["params"]["payload"]
+            .as_str()
+            .and_then(|payload| serde_json::from_str::<serde_json::Value>(payload).ok())
+          {
+            Some(params) => {
+              serde_json::json!({ "method": "Wayfern.inputCaptured", "params": params })
+            }
+            None => continue,
+          }
+        }
+        _ => value,
+      };
       let method = value.get("method").and_then(|m| m.as_str()).unwrap_or("");
 
       // Log CDP command response errors
