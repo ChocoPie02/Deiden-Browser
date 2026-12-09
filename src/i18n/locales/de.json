@@ -1152,6 +1152,10 @@
       "credentialForgetDescription": "Deiden widerruft den Zugangsschlüssel und entfernt ihn von diesem Computer. Clients, die ihn nutzen, funktionieren erst wieder, wenn du einen neuen erstellst.",
       "credentialForgotten": "Zugangsschlüssel vergessen",
       "credentialForgetFailed": "Der Zugangsschlüssel konnte nicht vergessen werden"
+    },
+    "localMcp": {
+      "commandLabel": "Zu Claude Code hinzufügen",
+      "commandDescription": "Führe dies im Terminal aus oder füge Deiden unten einem Client hinzu. Clients auf diesem Computer erreichen Deidens Tools über den lokalen /mcp-Endpunkt mit deinem API-Token."
     }
   },
   "import": {
@@ -2759,6 +2763,7 @@
     "mcpRemoteNotEntitled": "Ihr Tarif umfasst kein Remote-MCP.",
     "mcpRemoteUnreachable": "Die Deiden-Cloud ist gerade nicht erreichbar. Die Verbindung wird automatisch wiederhergestellt.",
     "mcpRemoteKeyMissing": "Dieses Gerät hat noch keine Zugangsdaten für Remote-MCP. Erstellen Sie zuerst welche und fügen Sie den Client dann erneut hinzu.",
+    "mcpLocalApiOff": "Schalte zuerst die lokale API in den Einstellungen ein. KI-Clients auf diesem Computer verbinden sich darüber mit Deiden.",
     "mcpRemoteKeyLimit": "Dieses Konto hat bereits die maximale Anzahl an MCP-Zugangsdaten. Widerrufen Sie welche auf der Kontoseite und versuchen Sie es erneut.",
     "mcpRemoteKeyUnavailable": "Die Deiden-Cloud konnte gerade keine MCP-Zugangsdaten ausstellen. Versuchen Sie es gleich noch einmal.",
     "urlSchemeNotAllowed": "Es können nur http- und https-Adressen geöffnet werden.",
@@ -2844,6 +2849,11 @@
     "totpLabelTooLong": "Eine Bezeichnung darf höchstens 60 Zeichen haben.",
     "totpLimitReached": "Ein Profil kann höchstens 50 2FA-Schlüssel speichern.",
     "totpEntryNotFound": "Dieser 2FA-Schlüssel existiert nicht mehr.",
+    "secretNameInvalid": "Ein Geheimnisname besteht aus Buchstaben, Ziffern und _, höchstens {{max}} Zeichen, und beginnt nicht mit einer Ziffer.",
+    "secretValueEmpty": "Ein Geheimnis braucht einen Wert.",
+    "secretValueTooLong": "Ein Geheimnis kann höchstens {{max}} Zeichen enthalten.",
+    "secretLimitReached": "Ein Profil kann höchstens {{max}} Geheimnisse speichern.",
+    "secretNotFound": "Dieses Geheimnis existiert nicht mehr.",
     "dnsBlocklistInvalid": "Diese Stufe der DNS-Sperrliste existiert nicht.",
     "webrtcModeInvalid": "WebRTC muss Automatisch, Nur Proxy-Ausgang oder Blockiert sein.",
     "templateNotFound": "Diese Vorlage existiert nicht mehr.",

@@ -1152,6 +1152,10 @@
       "credentialForgetDescription": "Deiden は認証情報を失効させ、このコンピューターから削除します。これを使うクライアントは、新しい認証情報を作成するまで動作しません。",
       "credentialForgotten": "認証情報を削除しました",
       "credentialForgetFailed": "認証情報を削除できませんでした"
+    },
+    "localMcp": {
+      "commandLabel": "Claude Code に追加",
+      "commandDescription": "ターミナルでこれを実行するか、下のクライアントに Deiden を追加してください。このコンピューターのクライアントは API トークンを使い、ローカルの /mcp エンドポイントで Deiden のツールを使います。"
     }
   },
   "import": {
@@ -2759,6 +2763,7 @@
     "mcpRemoteNotEntitled": "現在のプランにはリモート MCP が含まれていません。",
     "mcpRemoteUnreachable": "現在 Deiden クラウドに接続できません。自動的に再接続します。",
     "mcpRemoteKeyMissing": "このデバイスにはまだリモート MCP 資格情報がありません。先に作成してから、クライアントをもう一度追加してください。",
+    "mcpLocalApiOff": "先に設定でローカル API をオンにしてください。このコンピューターの AI クライアントはそれを通じて Deiden に接続します。",
     "mcpRemoteKeyLimit": "このアカウントはすでに保持できる MCP 認証情報の上限に達しています。アカウントページで 1 つ取り消してから、もう一度お試しください。",
     "mcpRemoteKeyUnavailable": "Deiden cloud は現在 MCP 認証情報を発行できませんでした。しばらくしてからもう一度お試しください。",
     "urlSchemeNotAllowed": "http と https のアドレスのみ開くことができます。",
@@ -2844,6 +2849,11 @@
     "totpLabelTooLong": "ラベルは 60 文字以内にしてください。",
     "totpLimitReached": "1 つのプロファイルに保存できる 2FA キーは 50 個までです。",
     "totpEntryNotFound": "この 2FA キーはもう存在しません。",
+    "secretNameInvalid": "シークレット名には英字・数字・_ を使い、{{max}} 文字以内で、数字で始めないでください。",
+    "secretValueEmpty": "シークレットには値が必要です。",
+    "secretValueTooLong": "シークレットは最大 {{max}} 文字です。",
+    "secretLimitReached": "1 つのプロファイルに保存できるシークレットは最大 {{max}} 個です。",
+    "secretNotFound": "このシークレットはもう存在しません。",
     "dnsBlocklistInvalid": "この DNS ブロックリストのレベルは存在しません。",
     "webrtcModeInvalid": "WebRTC は「自動」「プロキシ出口のみ」「ブロック」のいずれかにしてください。",
     "templateNotFound": "このテンプレートはもう存在しません。",

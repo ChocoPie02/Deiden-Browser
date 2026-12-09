@@ -22,12 +22,17 @@ use serde::Serialize;
 use std::time::{Duration, Instant};
 use tokio_util::sync::CancellationToken;
 
-/// Turns `{{namespace.key}}` tokens into values. The real resolver (profile
-/// metadata, variables, sealed secrets, TOTP codes) comes in Fase 3; until
-/// then `Verbatim` leaves text as written.
+/// Turns `{{namespace.key}}` tokens into values. `template::ProfileTemplate`
+/// is the real one; `Verbatim` leaves text as written.
 pub trait TemplateResolver: Send + Sync {
   /// The resolved text, or a secret-free reason it cannot be resolved.
   fn resolve(&self, text: &str) -> Result<String, String>;
+
+  /// `text` with every value this resolver handed out masked. Applied to each
+  /// error message before it enters the trace.
+  fn redact(&self, text: &str) -> String {
+    text.to_string()
+  }
 }
 
 pub struct Verbatim;
@@ -222,7 +227,7 @@ pub async fn run(
       Err(error) => {
         let step_error = StepError {
           code: error.code().to_string(),
-          message: error.to_string(),
+          message: resolver.redact(&error.to_string()),
         };
         let (next, followed) = match graph.target_of(&node.id, handle::ERROR) {
           Some(target) => (Some(target.to_string()), Some(handle::ERROR)),
@@ -622,6 +627,40 @@ mod tests {
       }
       Ok(text.replace("{{secrets.password}}", "hunter2"))
     }
+  }
+
+  #[tokio::test]
+  async fn a_driver_error_quoting_a_typed_secret_is_masked_in_the_trace() {
+    use crate::script_builder::redactor::RunRedactor;
+    use crate::script_builder::template::ProfileTemplate;
+    use std::collections::BTreeMap;
+    use std::sync::Arc;
+
+    let graph = chain(vec![("pw", type_into("#pw", "{{secrets.password}}"))]);
+    let mut driver = MockDriver::default();
+    driver.fail_at.insert(
+      0,
+      DriverError::Engine("the field holds \"hunter2\"".to_string()),
+    );
+    let template = ProfileTemplate::new(
+      BTreeMap::new(),
+      BTreeMap::new(),
+      BTreeMap::from([("password".to_string(), "hunter2".to_string())]),
+      Vec::new(),
+      Arc::new(RunRedactor::new()),
+    );
+    let trace = run(
+      &graph,
+      &mut driver,
+      &template,
+      &RunOptions::default(),
+      &CancellationToken::new(),
+    )
+    .await;
+    assert_eq!(trace.status, RunStatus::Failed);
+    let shown = serde_json::to_string(&trace).unwrap();
+    assert!(!shown.contains("hunter2"), "{shown}");
+    assert!(shown.contains("[redacted]"), "{shown}");
   }
 
   #[tokio::test]

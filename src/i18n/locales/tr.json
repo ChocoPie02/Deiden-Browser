@@ -1152,6 +1152,10 @@
       "credentialForgetDescription": "Deiden kimlik bilgisini iptal eder ve bu bilgisayardan kaldırır. Onu kullanan istemciler, yenisini oluşturana kadar çalışmaz.",
       "credentialForgotten": "Kimlik bilgisi unutuldu",
       "credentialForgetFailed": "Kimlik bilgisi unutulamadı"
+    },
+    "localMcp": {
+      "commandLabel": "Claude Code'a ekle",
+      "commandDescription": "Bunu bir terminalde çalıştırın ya da aşağıdan bir istemciye Deiden'ı ekleyin. Bu bilgisayardaki istemciler Deiden araçlarına API belirtecinizle yerel /mcp uç noktasından ulaşır."
     }
   },
   "import": {
@@ -2759,6 +2763,7 @@
     "mcpRemoteNotEntitled": "Planınız uzak MCP'yi içermiyor.",
     "mcpRemoteUnreachable": "Şu anda Deiden cloud'a ulaşılamıyor. Otomatik olarak yeniden bağlanılıyor.",
     "mcpRemoteKeyMissing": "Bu cihazda henüz uzak MCP kimlik bilgisi yok. Önce bir tane oluşturun, ardından istemciyi yeniden ekleyin.",
+    "mcpLocalApiOff": "Önce Ayarlar'dan yerel API'yi açın. Bu bilgisayardaki yapay zekâ istemcileri Deiden'a onun üzerinden bağlanır.",
     "mcpRemoteKeyLimit": "Bu hesap tutabileceği en fazla MCP kimlik bilgisine zaten sahip. Hesap sayfasından birini iptal edip yeniden deneyin.",
     "mcpRemoteKeyUnavailable": "Deiden cloud şu anda bir MCP kimlik bilgisi veremedi. Kısa süre sonra yeniden deneyin.",
     "urlSchemeNotAllowed": "Yalnızca http ve https adresleri açılabilir.",
@@ -2844,6 +2849,11 @@
     "totpLabelTooLong": "Etiket en fazla 60 karakter olabilir.",
     "totpLimitReached": "Bir profil en fazla 50 2FA anahtarı saklayabilir.",
     "totpEntryNotFound": "Bu 2FA anahtarı artık yok.",
+    "secretNameInvalid": "Gizli bilgi adında harf, rakam ve _ kullanın; en fazla {{max}} karakter olsun ve rakamla başlamasın.",
+    "secretValueEmpty": "Gizli bilginin bir değeri olmalı.",
+    "secretValueTooLong": "Gizli bilgi en fazla {{max}} karakter olabilir.",
+    "secretLimitReached": "Bir profil en fazla {{max}} gizli bilgi saklayabilir.",
+    "secretNotFound": "Bu gizli bilgi artık yok.",
     "dnsBlocklistInvalid": "Bu DNS engel listesi düzeyi yok.",
     "webrtcModeInvalid": "WebRTC Otomatik, Yalnızca proxy çıkışı veya Engelli olmalıdır.",
     "templateNotFound": "Bu şablon artık yok.",
