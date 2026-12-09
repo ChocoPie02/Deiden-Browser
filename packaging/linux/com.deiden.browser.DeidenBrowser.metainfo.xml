@@ -33,13 +33,13 @@
   </provides>
 
   <url type="homepage">https://deiden.example</url>
-  <url type="bugtracker">https://github.com/donutbrowser/donutbrowser/issues</url>
-  <url type="vcs-browser">https://github.com/donutbrowser/donutbrowser</url>
-  <url type="contribute">https://github.com/donutbrowser/donutbrowser/blob/main/CONTRIBUTING.md</url>
+  <url type="bugtracker">https://github.com/ChocoPie02/Deiden-Browser/issues</url>
+  <url type="vcs-browser">https://github.com/ChocoPie02/Deiden-Browser</url>
+  <url type="contribute">https://github.com/ChocoPie02/Deiden-Browser/blob/main/CONTRIBUTING.md</url>
 
   <screenshots>
     <screenshot type="default">
-      <image>https://raw.githubusercontent.com/donutbrowser/donutbrowser/main/assets/deiden-preview.png</image>
+      <image>https://raw.githubusercontent.com/ChocoPie02/Deiden-Browser/main/assets/donut-preview.png</image>
       <caption>The profile list</caption>
     </screenshot>
   </screenshots>
