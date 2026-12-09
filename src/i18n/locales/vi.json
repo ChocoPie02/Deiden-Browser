@@ -2995,7 +2995,8 @@
     "furyPersonaMissing": "Hồ sơ này không có persona Fury.",
     "furyPersonaInvalid": "Persona Fury của hồ sơ này không nhất quán: {{problems}}",
     "furyCoreConfigInvalid": "Fury không thể tạo cấu hình vân tay hợp lệ: {{problems}}",
-    "furyLaunchFailed": "Không thể khởi động Fury: {{detail}}"
+    "furyLaunchFailed": "Không thể khởi động Fury: {{detail}}",
+    "furyVersionNotPinned": "Lõi Fury {{requested}} không khả dụng. Phiên bản Deiden này cài đặt Fury {{pinned}}."
   },
   "rail": {
     "profiles": "Profile",

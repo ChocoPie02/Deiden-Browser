@@ -2995,7 +2995,8 @@
     "furyPersonaMissing": "이 프로필에는 Fury 페르소나가 없습니다.",
     "furyPersonaInvalid": "이 프로필의 Fury 페르소나가 일관되지 않습니다: {{problems}}",
     "furyCoreConfigInvalid": "Fury가 유효한 지문 구성을 만들지 못했습니다: {{problems}}",
-    "furyLaunchFailed": "Fury를 시작할 수 없습니다: {{detail}}"
+    "furyLaunchFailed": "Fury를 시작할 수 없습니다: {{detail}}",
+    "furyVersionNotPinned": "Fury 코어 {{requested}}은(는) 사용할 수 없습니다. 이 Deiden 버전은 Fury {{pinned}}을(를) 설치합니다."
   },
   "rail": {
     "profiles": "프로필",

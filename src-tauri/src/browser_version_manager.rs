@@ -135,6 +135,7 @@ impl BrowserVersionManager {
             | "windows-arm64"
         ))
       }
+      "fury" => Ok(crate::fury::release::pinned_core().is_some()),
       _ => Err(format!("Unknown browser: {browser}").into()),
     }
   }
@@ -390,6 +391,14 @@ impl BrowserVersionManager {
           url: format!("https://download.wayfern.com/{filename}"),
           filename,
           is_archive,
+        })
+      }
+      "fury" => {
+        let asset = crate::fury::release::pinned_core_for_version(version)?;
+        Ok(DownloadInfo {
+          url: crate::fury::release::download_url(&asset),
+          filename: asset.name.to_string(),
+          is_archive: true,
         })
       }
       _ => Err(format!("Unsupported browser: {browser}").into()),

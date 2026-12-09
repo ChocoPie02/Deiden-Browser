@@ -3015,7 +3015,8 @@
     "furyPersonaMissing": "Este perfil no tiene una persona de Fury.",
     "furyPersonaInvalid": "La persona de Fury de este perfil es incoherente: {{problems}}",
     "furyCoreConfigInvalid": "Fury no pudo crear una configuración de huella válida: {{problems}}",
-    "furyLaunchFailed": "Fury no pudo iniciarse: {{detail}}"
+    "furyLaunchFailed": "Fury no pudo iniciarse: {{detail}}",
+    "furyVersionNotPinned": "El núcleo de Fury {{requested}} no está disponible. Esta versión de Deiden instala Fury {{pinned}}."
   },
   "rail": {
     "profiles": "Perfiles",

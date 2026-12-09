@@ -3035,7 +3035,8 @@
     "furyPersonaMissing": "У этого профиля нет персоны Fury.",
     "furyPersonaInvalid": "Персона Fury этого профиля противоречива: {{problems}}",
     "furyCoreConfigInvalid": "Fury не удалось создать корректную конфигурацию отпечатка: {{problems}}",
-    "furyLaunchFailed": "Не удалось запустить Fury: {{detail}}"
+    "furyLaunchFailed": "Не удалось запустить Fury: {{detail}}",
+    "furyVersionNotPinned": "Ядро Fury {{requested}} недоступно. Эта версия Deiden устанавливает Fury {{pinned}}."
   },
   "rail": {
     "profiles": "Профили",

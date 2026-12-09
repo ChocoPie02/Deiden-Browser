@@ -19,7 +19,7 @@ pub struct PinnedAsset {
 }
 
 /// The core archive for this platform, if Deiden has pinned one for it.
-/// Linux is not a Fury target (K1); macOS is pinned once it has been measured.
+/// Linux is not a Fury target (K1); Fury publishes no Intel macOS core.
 pub fn pinned_core() -> Option<PinnedAsset> {
   core_for(std::env::consts::OS, std::env::consts::ARCH)
 }
@@ -30,7 +30,34 @@ fn core_for(os: &str, arch: &str) -> Option<PinnedAsset> {
       name: "fury-core-0.8.6-windows-x64.tar.xz",
       sha256: "6eab662151715475508bf3f1f2287aa1d0d7cafaa6bee2cd2b6efde9beb95652",
     }),
+    ("macos", "aarch64") => Some(PinnedAsset {
+      name: "fury-core-0.8.6-macos-arm64.tar.xz",
+      sha256: "39cc432f9c98bc903b9634fcc169502155873f26d325e9d28265059dccfbbb28",
+    }),
     _ => None,
+  }
+}
+
+/// Where the release publishes `asset`.
+pub fn download_url(asset: &PinnedAsset) -> String {
+  format!(
+    "https://github.com/furyteamtop/fury-antidetect-browser/releases/download/v{FURY_VERSION}/{}",
+    asset.name
+  )
+}
+
+/// The pinned core for this platform when `version` is the pinned one,
+/// otherwise the `FURY_VERSION_NOT_PINNED` error code.
+pub fn pinned_core_for_version(version: &str) -> Result<PinnedAsset, String> {
+  match pinned_core() {
+    Some(asset) if version == FURY_VERSION => Ok(asset),
+    _ => Err(
+      serde_json::json!({
+        "code": "FURY_VERSION_NOT_PINNED",
+        "params": { "requested": version, "pinned": FURY_VERSION }
+      })
+      .to_string(),
+    ),
   }
 }
 
@@ -81,6 +108,19 @@ mod tests {
     assert!(win.name.contains(FURY_VERSION));
     assert_eq!(win.sha256.len(), 64);
     assert!(core_for("linux", "x86_64").is_none());
+    assert!(core_for("macos", "x86_64").is_none());
+    let mac = core_for("macos", "aarch64").unwrap();
+    assert_eq!(
+      download_url(&mac),
+      "https://github.com/furyteamtop/fury-antidetect-browser/releases/download/v0.8.6/fury-core-0.8.6-macos-arm64.tar.xz"
+    );
+  }
+
+  #[test]
+  fn only_the_pinned_version_resolves() {
+    let err = pinned_core_for_version("0.8.5").unwrap_err();
+    assert!(err.contains("FURY_VERSION_NOT_PINNED"));
+    assert_eq!(pinned_core_for_version(FURY_VERSION).ok(), pinned_core());
   }
 
   #[test]

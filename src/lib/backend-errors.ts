@@ -77,6 +77,7 @@ export type BackendErrorCode =
   | "FURY_PERSONA_INVALID"
   | "FURY_CORE_CONFIG_INVALID"
   | "FURY_LAUNCH_FAILED"
+  | "FURY_VERSION_NOT_PINNED"
   | "PROXY_NOT_FOUND"
   | "GROUP_NOT_FOUND"
   | "GROUP_ALREADY_EXISTS"
@@ -690,6 +691,11 @@ export function translateBackendError(t: TFunction, err: unknown): string {
     case "FURY_LAUNCH_FAILED":
       return t("backendErrors.furyLaunchFailed", {
         detail: parsed.params?.detail ?? "",
+      });
+    case "FURY_VERSION_NOT_PINNED":
+      return t("backendErrors.furyVersionNotPinned", {
+        requested: parsed.params?.requested ?? "",
+        pinned: parsed.params?.pinned ?? "",
       });
     case "PROXY_NOT_FOUND":
       return t("backendErrors.proxyNotFound");

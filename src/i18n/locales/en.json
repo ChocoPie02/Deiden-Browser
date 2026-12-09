@@ -2995,7 +2995,8 @@
     "furyPersonaMissing": "This profile has no Fury persona.",
     "furyPersonaInvalid": "This profile's Fury persona is inconsistent: {{problems}}",
     "furyCoreConfigInvalid": "Fury could not build a fingerprint config it would accept: {{problems}}",
-    "furyLaunchFailed": "Fury could not start: {{detail}}"
+    "furyLaunchFailed": "Fury could not start: {{detail}}",
+    "furyVersionNotPinned": "Fury core {{requested}} is not available. This version of Deiden installs Fury {{pinned}}."
   },
   "rail": {
     "profiles": "Profiles",

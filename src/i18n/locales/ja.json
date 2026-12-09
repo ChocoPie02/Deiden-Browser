@@ -2995,7 +2995,8 @@
     "furyPersonaMissing": "このプロファイルには Fury ペルソナがありません。",
     "furyPersonaInvalid": "このプロファイルの Fury ペルソナに矛盾があります: {{problems}}",
     "furyCoreConfigInvalid": "Fury が有効なフィンガープリント設定を作成できませんでした: {{problems}}",
-    "furyLaunchFailed": "Fury を起動できませんでした: {{detail}}"
+    "furyLaunchFailed": "Fury を起動できませんでした: {{detail}}",
+    "furyVersionNotPinned": "Fury コア {{requested}} は利用できません。この Deiden のバージョンは Fury {{pinned}} をインストールします。"
   },
   "rail": {
     "profiles": "プロファイル",
