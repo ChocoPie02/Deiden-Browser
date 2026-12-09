@@ -1,7 +1,9 @@
 //! Recording what a person does, as a recipe.
 //!
 //! The browser reports the user's input (`Wayfern.enableInputCapture` /
-//! `Wayfern.inputCaptured`), so a recording sees what the user did. Each event is turned into the same typed step the agent recipes API
+//! `Wayfern.inputCaptured`), so a recording sees what the user did. A browser
+//! without that domain (Fury) gets a capture script in the page instead
+//! ([`PageCapture`]), which reports the same events through a CDP binding. Each event is turned into the same typed step the agent recipes API
 //! validates, so a recording can be saved as a recipe and replayed unchanged.
 //!
 //! Two rules shape everything here:
@@ -266,13 +268,26 @@ pub async fn start_recipe_recording(
     .map_err(|e| crate::backend_error_with_detail("RECORDING_FAILED", e.to_string()))?;
   let _ = session.call("Accessibility.enable", json!({})).await;
   let _ = session.call("Page.enable", json!({})).await;
-  session
+  let page_capture = match session
     .call(
       "Wayfern.enableInputCapture",
       json!({ "trackMouseMove": false }),
     )
     .await
-    .map_err(|e| crate::backend_error_with_detail("RECORDING_FAILED", e.to_string()))?;
+  {
+    Ok(_) => None,
+    Err(e) if e.is_unknown_method() => Some(
+      PageCapture::enable(&mut session)
+        .await
+        .map_err(|e| crate::backend_error_with_detail("RECORDING_FAILED", e.to_string()))?,
+    ),
+    Err(e) => {
+      return Err(crate::backend_error_with_detail(
+        "RECORDING_FAILED",
+        e.to_string(),
+      ))
+    }
+  };
 
   let (cancel_tx, cancel_rx) = tokio::sync::oneshot::channel();
   {
@@ -286,7 +301,7 @@ pub async fn start_recipe_recording(
   }
 
   tauri::async_runtime::spawn(async move {
-    read_events(app_handle, session, cancel_rx).await;
+    read_events(app_handle, session, page_capture, cancel_rx).await;
   });
 
   Ok(RecordingStatus {
@@ -300,17 +315,23 @@ pub async fn start_recipe_recording(
 async fn read_events(
   app_handle: tauri::AppHandle,
   mut session: WayfernSession,
+  page_capture: Option<PageCapture>,
   mut cancel: tokio::sync::oneshot::Receiver<()>,
 ) {
   let reason = loop {
     let event = tokio::select! {
       _ = &mut cancel => break "stopped",
       event = session.await_any_event(
-        &["Wayfern.inputCaptured", "Page.frameNavigated"],
+        &["Wayfern.inputCaptured", "Page.frameNavigated", "Runtime.bindingCalled"],
         std::time::Duration::from_secs(3600),
       ) => event,
     };
     match event {
+      Ok(Some((method, params))) if method == "Runtime.bindingCalled" => {
+        if let Some(input) = page_capture.as_ref().and_then(|c| c.input(&params)) {
+          handle_event(&app_handle, &mut session, INPUT_CAPTURED, &input).await;
+        }
+      }
       Ok(Some((method, params))) => {
         handle_event(&app_handle, &mut session, &method, &params).await;
       }
@@ -320,7 +341,12 @@ async fn read_events(
     }
   };
 
-  let _ = session.call("Wayfern.disableInputCapture", json!({})).await;
+  match &page_capture {
+    Some(capture) => capture.disable(&mut session).await,
+    None => {
+      let _ = session.call("Wayfern.disableInputCapture", json!({})).await;
+    }
+  }
   session.close().await;
   {
     let mut state = RECORDER.lock().await;
@@ -353,7 +379,7 @@ async fn handle_event(
         push_step(step).await;
       }
     }
-    "Wayfern.inputCaptured" => match params["type"].as_str() {
+    INPUT_CAPTURED => match params["type"].as_str() {
       Some("mousedown") => {
         let (Some(x), Some(y)) = (params["x"].as_f64(), params["y"].as_f64()) else {
           return;
@@ -405,6 +431,99 @@ async fn handle_event(
       _ => {}
     },
     _ => {}
+  }
+}
+
+const INPUT_CAPTURED: &str = "Wayfern.inputCaptured";
+
+/// The page's own input listeners, for a browser without input capture.
+///
+/// The script runs in the top frame of every document the tab loads, listens
+/// in the capture phase to trusted events only, and hands each to a binding
+/// whose name is drawn per recording. It reports what `Wayfern.inputCaptured`
+/// does: `mousedown` with viewport coordinates and the button, `keydown` with
+/// the key, and `char` with a printable key's text. Nothing is kept in the
+/// page, and a password field's characters go through the same rule as
+/// Wayfern's: the recorder drops them.
+struct PageCapture {
+  binding: String,
+  script_id: Option<String>,
+}
+
+const PAGE_CAPTURE_JS: &str = r#"(() => {
+  if (window.top !== window) return;
+  const send = window['__BINDING__'];
+  if (typeof send !== 'function' || window['__BINDING__:on']) return;
+  window['__BINDING__:on'] = true;
+  const report = (event) => { try { send(JSON.stringify(event)); } catch (_) {} };
+  const buttons = ['left', 'middle', 'right', 'back', 'forward'];
+  addEventListener('mousedown', (e) => {
+    if (!e.isTrusted) return;
+    report({ type: 'mousedown', x: e.clientX, y: e.clientY, button: buttons[e.button] || 'left' });
+  }, true);
+  addEventListener('keydown', (e) => {
+    if (!e.isTrusted) return;
+    report({ type: 'keydown', key: e.key });
+    if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      report({ type: 'char', text: e.key });
+    }
+  }, true);
+})()"#;
+
+impl PageCapture {
+  fn script(binding: &str) -> String {
+    PAGE_CAPTURE_JS.replace("__BINDING__", binding)
+  }
+
+  async fn enable(session: &mut WayfernSession) -> Result<Self, crate::wayfern_cdp::WayfernError> {
+    let binding = format!("__d{:016x}", rand::random::<u64>());
+    session.call("Runtime.enable", json!({})).await?;
+    session
+      .call("Runtime.addBinding", json!({ "name": binding }))
+      .await?;
+    let script = Self::script(&binding);
+    let script_id = session
+      .call(
+        "Page.addScriptToEvaluateOnNewDocument",
+        json!({ "source": script }),
+      )
+      .await?
+      .get("identifier")
+      .and_then(Value::as_str)
+      .map(str::to_owned);
+    session
+      .call("Runtime.evaluate", json!({ "expression": script }))
+      .await?;
+    log::debug!("Recording through a page capture script");
+    Ok(Self { binding, script_id })
+  }
+
+  /// The event a binding call carries, in the `Wayfern.inputCaptured` shape;
+  /// `None` for another binding or a payload that is not one.
+  fn input(&self, params: &Value) -> Option<Value> {
+    if params["name"].as_str() != Some(self.binding.as_str()) {
+      return None;
+    }
+    let event: Value = serde_json::from_str(params["payload"].as_str()?).ok()?;
+    matches!(
+      event["type"].as_str(),
+      Some("mousedown" | "keydown" | "char")
+    )
+    .then_some(event)
+  }
+
+  async fn disable(&self, session: &mut WayfernSession) {
+    if let Some(id) = &self.script_id {
+      let _ = session
+        .call(
+          "Page.removeScriptToEvaluateOnNewDocument",
+          json!({ "identifier": id }),
+        )
+        .await;
+    }
+    let _ = session
+      .call("Runtime.removeBinding", json!({ "name": self.binding }))
+      .await;
   }
 }
 
@@ -472,6 +591,37 @@ pub async fn stop_recipe_recording() -> Result<RecordingStatus, String> {
 #[cfg(test)]
 mod tests {
   use super::*;
+
+  #[test]
+  fn a_page_capture_reads_only_its_own_binding() {
+    let capture = PageCapture {
+      binding: "__dabc".into(),
+      script_id: None,
+    };
+    let call = |name: &str, payload: &str| json!({ "name": name, "payload": payload });
+    assert_eq!(
+      capture.input(&call(
+        "__dabc",
+        r#"{"type":"mousedown","x":3,"y":4,"button":"left"}"#
+      )),
+      Some(json!({ "type": "mousedown", "x": 3, "y": 4, "button": "left" }))
+    );
+    assert_eq!(
+      capture.input(&call("__dabc", r#"{"type":"char","text":"a"}"#)),
+      Some(json!({ "type": "char", "text": "a" }))
+    );
+    assert_eq!(capture.input(&call("other", r#"{"type":"char"}"#)), None);
+    assert_eq!(capture.input(&call("__dabc", r#"{"type":"scroll"}"#)), None);
+    assert_eq!(capture.input(&call("__dabc", "not json")), None);
+
+    let script = PageCapture::script("__dabc");
+    assert!(!script.contains("__BINDING__"));
+    assert!(script.contains("window['__dabc']"));
+    assert!(
+      script.contains("isTrusted"),
+      "synthetic events are never recorded"
+    );
+  }
 
   #[test]
   fn a_click_records_what_the_resolver_can_find_again() {
