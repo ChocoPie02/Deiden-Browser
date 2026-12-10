@@ -120,15 +120,25 @@ pub fn key_for_tag(contents: &[u8], tag: &[u8]) -> Option<CryptoKey> {
 /// The tag of records Fury seals with the key Deiden hands it.
 pub const FURY_TAG: &[u8; 3] = b"f10";
 
+/// PBKDF2 rounds that stretch a password-style key file into Fury's key.
+const FURY_KEY_ITERATIONS: u32 = 100_000;
+
 /// The 32-byte key Fury gets for a profile: a raw key file as it is, any other
-/// key file (a password an older macOS or Linux build wrote) hashed to 32
-/// bytes with SHA-256.
+/// key file (a password an older macOS or Linux build wrote) stretched to 32
+/// bytes with PBKDF2-HMAC-SHA256.
 pub fn fury_key(contents: &[u8]) -> [u8; GCM_KEY_LEN] {
   match <[u8; GCM_KEY_LEN]>::try_from(contents) {
     Ok(raw) => raw,
     Err(_) => {
-      use sha2::{Digest, Sha256};
-      Sha256::digest(contents).into()
+      let mut key = [0u8; GCM_KEY_LEN];
+      pbkdf2::derive(
+        pbkdf2::PBKDF2_HMAC_SHA256,
+        NonZeroU32::new(FURY_KEY_ITERATIONS).expect("iterations must be non-zero"),
+        SALT,
+        contents,
+        &mut key,
+      );
+      key
     }
   }
 }

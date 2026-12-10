@@ -322,12 +322,15 @@ fn rekey_seals_old_cookies_again_for_fury_and_leaves_foreign_rows() {
 }
 
 #[test]
-fn fury_key_is_the_raw_file_or_its_hash() {
+fn fury_key_is_the_raw_file_or_a_stretched_password() {
   let raw = [7u8; GCM_KEY_LEN];
   assert_eq!(fury_key(&raw), raw);
   let password = b"bG9jYWwtcGFzc3dvcmQhIQ==";
   assert_ne!(fury_key(password), [0u8; 32]);
   assert_eq!(fury_key(password), fury_key(password));
+  use sha2::{Digest, Sha256};
+  let plain_hash: [u8; 32] = Sha256::digest(password).into();
+  assert_ne!(fury_key(password), plain_hash, "stretched, not a bare hash");
 }
 
 #[test]
