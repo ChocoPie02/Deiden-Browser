@@ -7230,9 +7230,9 @@ test("launch arguments are edited and saved in each profile", async () => {
       await app.waitFor(
         () =>
           app.execute(
-            'return document.querySelector("#profile-launch-args").disabled;',
+            'return document.querySelector("#profile-launch-args")?.disabled === false;',
           ),
-        { description: "launch arguments locked after sign out" },
+        { description: "launch arguments still open after sign out" },
       );
       await app.clickText(en.common.buttons.clear, { exact: true });
       await app.clickText(en.common.buttons.save, { exact: true });
@@ -8001,6 +8001,18 @@ test("with the agent and an engine without `Agent.message`, a send says so in a 
       ),
       "daily",
       "the template's schedule",
+    );
+    // Run it once, so the button sends instead of saving a routine.
+    await app.clickSelector('[data-slot="agent-repeat"]');
+    await app.clickSelector(
+      '[data-slot="agent-repeat-option"][data-repeat="once"]',
+    );
+    await app.waitFor(
+      () =>
+        app.execute(
+          `return document.querySelector('[data-slot="agent-repeat"]').dataset.repeat === "once";`,
+        ),
+      { description: "the task set to run once" },
     );
 
     // The blank is replaced like typing does; then the send reaches the

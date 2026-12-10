@@ -219,13 +219,15 @@ export function CreateProfileDialog({
   useLayoutEffect(() => {
     if (!isOpen) return;
     selectPrefilledName(nameInputRef.current);
-    // The field can mount a frame later, and a window without the focus
-    // fires no focus event to select it then.
-    const frame = requestAnimationFrame(() => {
-      selectPrefilledName(nameInputRef.current);
-    });
+    // The field can mount, or the dialog settle, a little later, and a
+    // window without the focus fires no focus event to select it then.
+    const timers = [0, 50, 200, 500].map((delay) =>
+      window.setTimeout(() => {
+        selectPrefilledName(nameInputRef.current);
+      }, delay),
+    );
     return () => {
-      cancelAnimationFrame(frame);
+      for (const timer of timers) window.clearTimeout(timer);
     };
   }, [isOpen]);
 

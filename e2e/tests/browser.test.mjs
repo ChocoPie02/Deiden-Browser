@@ -802,8 +802,18 @@ test("real Fury launch, API automation, CDP, cookies, and process cleanup", asyn
       id: finished.id,
       accept: true,
     });
-    assert.ok(nothingToDecide.error, JSON.stringify(nothingToDecide));
-    assert.equal(nothingToDecide.error.data, undefined);
+    // Fury saves downloads without asking: there is nothing to decide, and
+    // the answer says where the outcome is.
+    assert.equal(
+      nothingToDecide.error,
+      undefined,
+      JSON.stringify(nothingToDecide),
+    );
+    assert.match(
+      nothingToDecide.result.content[0].text,
+      /list_downloads/,
+      JSON.stringify(nothingToDecide),
+    );
     const pathRefused = await call("confirm_download", {
       id: "none",
       accept: true,
