@@ -320,8 +320,8 @@ impl ProfileManager {
     &self,
     app_handle: &tauri::AppHandle,
     name: &str,
-    browser: &str,
-    version: &str,
+    _browser: &str,
+    _version: &str,
     release_type: &str,
     proxy_id: Option<String>,
     vpn_id: Option<String>,
@@ -365,13 +365,17 @@ impl ProfileManager {
       }
     }
 
-    if browser == "camoufox" {
-      return Err(
-        serde_json::json!({ "code": "CAMOUFOX_REMOVED" })
-          .to_string()
-          .into(),
-      );
-    }
+    // Fury is the one engine: a request for Wayfern or Camoufox (older
+    // clients, templates, imports) makes a Fury profile, with the built-in
+    // persona of the OS its fingerprint asked for.
+    let fury_config = crate::fury::persona::FuryConfig::new(
+      crate::profile::fury_migration::persona_for_os(
+        wayfern_config.as_ref().and_then(|c| c.os.as_deref()),
+      ),
+    );
+    let fury_version = crate::fury::release::FURY_VERSION;
+    let (browser, version) = ("fury", fury_version);
+    let wayfern_config: Option<WayfernConfig> = None;
 
     // Check if a profile with this name already exists (case insensitive)
     let existing_profiles = self.list_profiles()?;
@@ -558,7 +562,7 @@ impl ProfileManager {
     };
 
     let profile = BrowserProfile {
-      fury_config: None,
+      fury_config: Some(fury_config),
       id: profile_id,
       name: name.to_string(),
       browser: browser.to_string(),

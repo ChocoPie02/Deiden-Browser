@@ -3035,6 +3035,10 @@ pub fn run_with_builder(
           if let Err(e) = tauri::async_runtime::spawn_blocking(|| {
             clear_stale_browser_pids();
             log::info!("Found from an earlier run {}", process_report::summary());
+            let moved = profile::fury_migration::migrate_all();
+            if moved > 0 {
+              log::info!("Profiles moved to Fury count={moved}");
+            }
           })
           .await
           {

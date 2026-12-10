@@ -1578,7 +1578,8 @@ pub async fn ensure_active_browsers_downloaded(
   let version_manager = crate::browser_version_manager::BrowserVersionManager::instance();
   let mut downloaded = Vec::new();
 
-  for browser in &["wayfern"] {
+  // Fury is the one engine Deiden ships; Wayfern is no longer fetched.
+  for browser in &["fury"] {
     // Check if any version is already downloaded
     let existing = registry.get_downloaded_versions(browser);
     if !existing.is_empty() {
@@ -1589,7 +1590,9 @@ pub async fn ensure_active_browsers_downloaded(
     // published version is downloadable, so ask the API fresh — the release-type
     // cache can be stale right after a new version is published, and the
     // downloader rejects requests for versions that are no longer available.
-    let version = if *browser == "wayfern" {
+    let version = if *browser == "fury" {
+      crate::fury::release::FURY_VERSION.to_string()
+    } else if *browser == "wayfern" {
       match crate::api_client::ApiClient::instance()
         .fetch_wayfern_version_with_caching(true)
         .await
