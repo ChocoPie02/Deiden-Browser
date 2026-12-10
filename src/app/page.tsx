@@ -77,7 +77,6 @@ import { TotpToolDialog } from "@/components/totp-code";
 import { TrashPage } from "@/components/trash-page";
 import { AutoHeight } from "@/components/ui/auto-height";
 import { WayfernConfigDialog } from "@/components/wayfern-config-dialog";
-import { WayfernTermsDialog } from "@/components/wayfern-terms-dialog";
 import { WelcomeDialog } from "@/components/welcome-dialog";
 import { type WhatsNew, WhatsNewDialog } from "@/components/whats-new-dialog";
 import { WindowResizeWarningDialog } from "@/components/window-resize-warning-dialog";
@@ -106,7 +105,6 @@ import { confirmLeave, hasUnsavedChanges } from "@/hooks/use-unsaved-changes";
 import { useUpdateNotifications } from "@/hooks/use-update-notifications";
 import { useVersionUpdater } from "@/hooks/use-version-updater";
 import { useVpnEvents } from "@/hooks/use-vpn-events";
-import { useWayfernTerms } from "@/hooks/use-wayfern-terms";
 import { showProfileWindow } from "@/lib/agent-console";
 import { type AgentFocus, requestAgentFocus } from "@/lib/agent-inbox";
 import {
@@ -354,12 +352,7 @@ export default function Home() {
   const [syncLeaderProfile, setSyncLeaderProfile] =
     useState<BrowserProfile | null>(null);
 
-  // Wayfern terms and commercial trial hooks
-  const {
-    termsAccepted,
-    isLoading: termsLoading,
-    checkTerms,
-  } = useWayfernTerms();
+  // Commercial trial hook
   const {
     trialStatus,
     hasAcknowledged: trialAcknowledged,
@@ -375,11 +368,7 @@ export default function Home() {
   const crossOsUnlocked = getEntitlements(cloudUser).crossOsFingerprints;
   // Shown once when the commercial trial runs out; modal, so it goes first.
   const commercialTrialModalOpen =
-    !termsLoading &&
-    termsAccepted === true &&
-    trialStatus?.type === "Expired" &&
-    !trialAcknowledged &&
-    !crossOsUnlocked;
+    trialStatus?.type === "Expired" && !trialAcknowledged && !crossOsUnlocked;
   // Bulk run/stop is a paid (browser automation) feature, matching the
   // /v1/profiles/batch/run API gate. Free/solo users see the bulk Run/Stop
   // actions disabled with a Pro badge.
@@ -829,8 +818,6 @@ export default function Home() {
     !profilesLoading &&
     !welcomeOpen &&
     launchTour === "off" &&
-    !termsLoading &&
-    termsAccepted === true &&
     !commercialTrialModalOpen;
   const tipsFlow = useTips({
     cloudUser,
@@ -2803,7 +2790,7 @@ export default function Home() {
       void checkMissingBinaries();
     }
 
-    // Proactively download Wayfern if not already available
+    // Proactively download the Fury core if not already available
     if (!profilesLoading) {
       void invoke("ensure_active_browsers_downloaded").catch((err: unknown) => {
         console.error("Failed to auto-download browsers:", err);
@@ -2938,25 +2925,6 @@ export default function Home() {
     };
   }, [t, handleRailNavigate]);
 
-  // Re-check Wayfern terms when a browser download completes
-  useEffect(() => {
-    let unlisten: (() => void) | null = null;
-    const setup = async () => {
-      unlisten = await listen<{ stage: string }>(
-        "download-progress",
-        (event) => {
-          if (event.payload.stage === "completed") {
-            void checkTerms();
-          }
-        },
-      );
-    };
-    void setup();
-    return () => {
-      if (unlisten) unlisten();
-    };
-  }, [checkTerms]);
-
   // Check permissions when they are initialized. During first-run onboarding
   // the welcome flow requests permissions, so the standalone dialog is deferred
   // until we know this isn't a first-run onboarding.
@@ -3069,7 +3037,7 @@ export default function Home() {
   const reopenCheckedRef = useRef(false);
   useEffect(() => {
     if (reopenCheckedRef.current) return;
-    if (profilesLoading || termsAccepted !== true) return;
+    if (profilesLoading) return;
     reopenCheckedRef.current = true;
     void invoke<string[]>("take_reopen_profiles")
       .then((ids) => {
@@ -3083,7 +3051,7 @@ export default function Home() {
       .catch(() => {
         // An older backend has no such command; nothing to reopen then.
       });
-  }, [profilesLoading, termsAccepted, executeBulkRun]);
+  }, [profilesLoading, executeBulkRun]);
 
   // A profile stores ids, and the query asks about names, so the matcher is
   // handed the resolution up front. Built off the entity lists rather than off
@@ -3645,7 +3613,6 @@ export default function Home() {
               !profilesLoading &&
               !welcomeOpen &&
               launchTour === "off" &&
-              termsAccepted === true &&
               !commercialTrialModalOpen &&
               tipsFlow.pageTip === null
             }
@@ -3926,12 +3893,6 @@ export default function Home() {
           onSyncConfigOpen={() => {
             setSyncConfigDialogOpen(true);
           }}
-        />
-
-        {/* Wayfern Terms and Conditions Dialog - shown if terms not accepted */}
-        <WayfernTermsDialog
-          isOpen={!termsLoading && termsAccepted === false}
-          onAccepted={checkTerms}
         />
 
         {/* Commercial Trial Modal - shown once when trial expires (skip for paid users) */}

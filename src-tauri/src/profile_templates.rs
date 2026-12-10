@@ -56,6 +56,10 @@ pub struct TemplateSettings {
   #[serde(default)]
   #[schema(value_type = Option<Object>)]
   pub wayfern_config: Option<WayfernConfig>,
+  /// The Fury persona each new profile presents; each still gets a seed of
+  /// its own. None picks by the fingerprint OS, or this computer's.
+  #[serde(default)]
+  pub fury_persona: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, utoipa::ToSchema)]
@@ -185,6 +189,10 @@ impl TemplateSettings {
       // An ephemeral profile keeps nothing, so there is nothing to clear.
       clear_on_close: self.clear_on_close && !self.ephemeral,
       wayfern_config,
+      fury_persona: self
+        .fury_persona
+        .map(|id| id.trim().to_string())
+        .filter(|id| !id.is_empty()),
     })
   }
 
@@ -224,6 +232,10 @@ impl TemplateSettings {
       ephemeral: profile.ephemeral,
       clear_on_close: profile.clear_on_close,
       wayfern_config: profile.wayfern_config.clone().map(portable),
+      fury_persona: profile
+        .fury_config
+        .as_ref()
+        .map(|config| config.persona.id.clone()),
     }
   }
 }
@@ -402,13 +414,6 @@ fn names_for(base: &str, count: u32, existing: &[String]) -> Vec<String> {
     .collect()
 }
 
-fn latest_wayfern_version() -> Option<String> {
-  let mut versions = crate::downloaded_browsers_registry::DownloadedBrowsersRegistry::instance()
-    .get_downloaded_versions("wayfern");
-  versions.sort_by(|a, b| crate::api_client::compare_versions(b, a));
-  versions.into_iter().next()
-}
-
 /// Make `count` profiles with these settings. Everything is checked first,
 /// each proxy once; then the profiles are made one by one until the count is
 /// reached, an error stops the run, or the person cancels it. What was made
@@ -440,10 +445,10 @@ pub async fn create_profiles(
 
   let settings = settings.checked().await?;
   let after = settings.after_creation().validated()?;
-  let version = latest_wayfern_version().ok_or_else(|| {
-    serde_json::json!({ "code": "BROWSER_NOT_DOWNLOADED", "params": { "browser": "Wayfern" } })
-      .to_string()
-  })?;
+  if let Some(id) = settings.fury_persona.as_deref() {
+    crate::profile::manager::fury_config_for(Some(id))?;
+  }
+  let version = crate::profile::manager::ready_fury_core(app_handle).await?;
   let os = settings
     .wayfern_config
     .as_ref()
@@ -485,7 +490,7 @@ pub async fn create_profiles(
       .create_profile_with_group(
         app_handle,
         name,
-        "wayfern",
+        "fury",
         &version,
         "stable",
         routes[index % routes.len()].clone(),
@@ -498,7 +503,19 @@ pub async fn create_profiles(
         settings.launch_hook.clone(),
       )
       .await
-      .and_then(|profile| manager.finish_new_profile(profile, &after));
+      .map_err(|e| e.to_string())
+      .and_then(|profile| match settings.fury_persona.as_deref() {
+        Some(id) => crate::profile::manager::attach_fury_config(
+          &profile,
+          crate::profile::manager::fury_config_for(Some(id))?,
+        ),
+        None => Ok(profile),
+      })
+      .and_then(|profile| {
+        manager
+          .finish_new_profile(profile, &after)
+          .map_err(|e| e.to_string())
+      });
     match made {
       Ok(profile) => created.push(profile),
       Err(e) => {

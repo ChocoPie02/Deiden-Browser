@@ -606,18 +606,13 @@
     "version": {
       "fetching": "Kullanılabilir sürümler getiriliyor...",
       "fetchError": "Tarayıcı sürümleri getirilemedi. İnternet bağlantınızı kontrol edip yeniden deneyin.",
-      "needsDownload": "{{browser}} sürümünün ({{version}}) indirilmesi gerekiyor",
-      "available": "{{browser}} sürümü ({{version}}) kullanılabilir",
       "downloading": "{{browser}} sürümü ({{version}}) indiriliyor...",
       "latestNeedsDownload": "En son sürümün ({{version}}) indirilmesi gerekiyor",
       "latestAvailable": "En son sürüm ({{version}}) kullanılabilir",
-      "latestDownloading": "Sürüm ({{version}}) indiriliyor...",
-      "upgradeAvailable": "{{browser}} tarayıcısının daha yeni bir sürümü ({{version}}) mevcut.",
-      "createWhenReady": "{{browser}} indirmesi bitince profil oluşturulur."
+      "latestDownloading": "Sürüm ({{version}}) indiriliyor..."
     },
     "chromiumLabel": "Chromium",
     "chromiumSubtitle": "Wayfern tarafından desteklenir",
-    "platformUnavailable": "{{browser}} henüz platformunuzda kullanılamıyor.",
     "passwordProtect": {
       "label": "Bu profili parolayla koru",
       "description": "Diskteki profil verilerini şifreler. Başlatmak için gereklidir."
@@ -641,12 +636,9 @@
       "notFound": "Ekran boyutu bulunamadı."
     },
     "fury": {
-      "engine": "Motor",
-      "furyBeta": "Fury (beta)",
       "persona": "Persona",
       "personaLabel": "{{os}} · {{width}}×{{height}}",
-      "description": "Fury {{version}} parmak izini personadan alır ve bu profile ait bir seed kullanır. Çekirdek, profil oluşturulduktan sonra arka planda indirilir.",
-      "oneAtATime": "Fury şimdilik şablon olmadan tek seferde bir profil oluşturur."
+      "description": "Fury {{version}} parmak izini personadan alır ve bu profile ait bir seed kullanır. Çekirdek, profil oluşturulduktan sonra arka planda indirilir."
     }
   },
   "deleteDialog": {
@@ -1084,7 +1076,6 @@
     "apiToggleFailed": "API sunucusu açılıp kapatılamadı",
     "apiStartFailed": "API sunucusu başlatılamadı",
     "tokenCopied": "Jeton kopyalandı",
-    "mcpAcceptTermsFirst": "(Önce Ayarlar'dan Wayfern koşullarını kabul edin)",
     "apiRunningOn": "Çalıştığı adres",
     "apiExampleRequest": "Örnek istek",
     "examples": {

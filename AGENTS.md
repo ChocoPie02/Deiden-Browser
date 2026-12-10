@@ -454,12 +454,13 @@ with `StepDots` (`ui/step-dots.tsx`) for progress. The primary button has the
 focus. Steps move, they never fade in: text and controls are opaque from the
 first frame. Finishing or skipping completes onboarding.
 
-Wayfern downloads in the background from startup; the download toasts
+The Fury core downloads in the background from startup; the download toasts
 (`use-browser-download.ts`) show its progress and offer Retry on a failure.
 With no profile yet, the welcome hands over to the create dialog, whose name
-starts as the next free "Profile N". Create pressed before the browser is on
-disk waits for the download and the Wayfern terms, then creates
-(`create-profile-wait.ts`). Once the first profile exists,
+starts as the next free "Profile N" (`create-profile-wait.ts`). A profile is
+created without waiting for the core: its first launch finds it on disk.
+Every profile is Fury: at startup `profile/fury_migration.rs` moves Wayfern
+and Camoufox profiles to Fury with the persona of their OS. Once the first profile exists,
 `src/components/onboarding-tour.tsx` shows one coach mark with `spotlight` on
 its Launch button (`row-launch`). The dim takes no clicks. "Got it", Escape or
 a launch closes it.

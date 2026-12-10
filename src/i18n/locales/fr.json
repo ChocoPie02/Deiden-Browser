@@ -607,18 +607,13 @@
     "version": {
       "fetching": "Récupération des versions disponibles...",
       "fetchError": "Échec de la récupération des versions du navigateur. Vérifiez votre connexion Internet et réessayez.",
-      "needsDownload": "La version de {{browser}} ({{version}}) doit être téléchargée",
-      "available": "La version de {{browser}} ({{version}}) est disponible",
       "downloading": "Téléchargement de la version de {{browser}} ({{version}})...",
       "latestNeedsDownload": "La dernière version ({{version}}) doit être téléchargée",
       "latestAvailable": "La dernière version ({{version}}) est disponible",
-      "latestDownloading": "Téléchargement de la version ({{version}})...",
-      "upgradeAvailable": "Une version plus récente ({{version}}) de {{browser}} est disponible.",
-      "createWhenReady": "Le profil sera créé à la fin du téléchargement de {{browser}}."
+      "latestDownloading": "Téléchargement de la version ({{version}})..."
     },
     "chromiumLabel": "Chromium",
     "chromiumSubtitle": "Propulsé par Wayfern",
-    "platformUnavailable": "{{browser}} n'est pas encore disponible sur votre plateforme.",
     "passwordProtect": {
       "label": "Protéger ce profil par mot de passe",
       "description": "Chiffre les données du profil sur disque. Requis au lancement."
@@ -642,12 +637,9 @@
       "notFound": "Aucune taille d'écran trouvée."
     },
     "fury": {
-      "engine": "Moteur",
-      "furyBeta": "Fury (bêta)",
       "persona": "Persona",
       "personaLabel": "{{os}} · {{width}}×{{height}}",
-      "description": "Fury {{version}} tire son empreinte de la persona, avec une graine propre à ce profil. Le cœur se télécharge en arrière-plan après la création du profil.",
-      "oneAtATime": "Pour l'instant, Fury crée un profil à la fois, sans modèle."
+      "description": "Fury {{version}} tire son empreinte de la persona, avec une graine propre à ce profil. Le cœur se télécharge en arrière-plan après la création du profil."
     }
   },
   "deleteDialog": {
@@ -1093,7 +1085,6 @@
     "apiToggleFailed": "Échec du basculement du serveur API",
     "apiStartFailed": "Échec du démarrage du serveur API",
     "tokenCopied": "Jeton copié",
-    "mcpAcceptTermsFirst": "(Acceptez d'abord les conditions Wayfern dans les Paramètres)",
     "apiRunningOn": "En cours sur",
     "apiExampleRequest": "Exemple de requête",
     "examples": {

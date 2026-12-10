@@ -606,18 +606,13 @@
     "version": {
       "fetching": "Đang lấy danh sách phiên bản...",
       "fetchError": "Không thể lấy danh sách phiên bản trình duyệt. Kiểm tra kết nối mạng và thử lại.",
-      "needsDownload": "Phiên bản {{browser}} ({{version}}) cần được tải xuống",
-      "available": "Phiên bản {{browser}} ({{version}}) đã sẵn sàng",
       "downloading": "Đang tải xuống {{browser}} phiên bản ({{version}})...",
       "latestNeedsDownload": "Phiên bản mới nhất ({{version}}) cần được tải xuống",
       "latestAvailable": "Phiên bản mới nhất ({{version}}) đã sẵn sàng",
-      "latestDownloading": "Đang tải xuống phiên bản ({{version}})...",
-      "upgradeAvailable": "Đã có phiên bản mới hơn ({{version}}) của {{browser}}.",
-      "createWhenReady": "Hồ sơ sẽ được tạo khi {{browser}} tải xong."
+      "latestDownloading": "Đang tải xuống phiên bản ({{version}})..."
     },
     "chromiumLabel": "Chromium",
     "chromiumSubtitle": "Dựa trên Wayfern",
-    "platformUnavailable": "{{browser}} chưa khả dụng trên nền tảng của bạn.",
     "passwordProtect": {
       "label": "Bảo vệ hồ sơ bằng mật khẩu",
       "description": "Mã hóa dữ liệu hồ sơ trên ổ đĩa. Yêu cầu mật khẩu để khởi chạy."
@@ -641,12 +636,9 @@
       "notFound": "Không tìm thấy kích thước màn hình."
     },
     "fury": {
-      "engine": "Engine",
-      "furyBeta": "Fury (beta)",
       "persona": "Persona",
       "personaLabel": "{{os}} · {{width}}×{{height}}",
-      "description": "Fury {{version}} lấy dấu vân tay từ persona, với seed riêng của hồ sơ này. Lõi được tải xuống nền sau khi tạo hồ sơ.",
-      "oneAtATime": "Hiện tại Fury chỉ tạo từng hồ sơ một, không dùng mẫu."
+      "description": "Fury {{version}} lấy dấu vân tay từ persona, với seed riêng của hồ sơ này. Lõi được tải xuống nền sau khi tạo hồ sơ."
     }
   },
   "deleteDialog": {
@@ -1084,7 +1076,6 @@
     "apiToggleFailed": "Bật/tắt máy chủ API thất bại",
     "apiStartFailed": "Khởi động máy chủ API thất bại",
     "tokenCopied": "Đã sao chép token",
-    "mcpAcceptTermsFirst": "(Chấp nhận điều khoản Wayfern trong Cài đặt trước)",
     "apiRunningOn": "Đang chạy trên",
     "apiExampleRequest": "Ví dụ yêu cầu",
     "examples": {

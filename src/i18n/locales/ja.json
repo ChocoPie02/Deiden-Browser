@@ -606,18 +606,13 @@
     "version": {
       "fetching": "利用可能なバージョンを取得中...",
       "fetchError": "ブラウザバージョンの取得に失敗しました。インターネット接続を確認して再試行してください。",
-      "needsDownload": "{{browser}} バージョン ({{version}}) をダウンロードする必要があります",
-      "available": "{{browser}} バージョン ({{version}}) は利用可能です",
       "downloading": "{{browser}} バージョン ({{version}}) をダウンロード中...",
       "latestNeedsDownload": "最新バージョン ({{version}}) をダウンロードする必要があります",
       "latestAvailable": "最新バージョン ({{version}}) は利用可能です",
-      "latestDownloading": "バージョン ({{version}}) をダウンロード中...",
-      "upgradeAvailable": "{{browser}} の新しいバージョン（{{version}}）が利用可能です。",
-      "createWhenReady": "{{browser}} のダウンロードが終わるとプロファイルが作成されます。"
+      "latestDownloading": "バージョン ({{version}}) をダウンロード中..."
     },
     "chromiumLabel": "Chromium",
     "chromiumSubtitle": "Wayfern搭載",
-    "platformUnavailable": "{{browser}} はまだお使いのプラットフォームで利用できません。",
     "passwordProtect": {
       "label": "このプロファイルをパスワードで保護",
       "description": "ディスク上のプロファイルデータを暗号化します。起動に必要です。"
@@ -641,12 +636,9 @@
       "notFound": "画面サイズが見つかりません。"
     },
     "fury": {
-      "engine": "エンジン",
-      "furyBeta": "Fury（ベータ）",
       "persona": "ペルソナ",
       "personaLabel": "{{os}} · {{width}}×{{height}}",
-      "description": "Fury {{version}} はペルソナからフィンガープリントを取り、このプロファイル固有のシードを使います。コアはプロファイル作成後にバックグラウンドでダウンロードされます。",
-      "oneAtATime": "現在 Fury はテンプレートなしで一度に 1 つのプロファイルのみ作成できます。"
+      "description": "Fury {{version}} はペルソナからフィンガープリントを取り、このプロファイル固有のシードを使います。コアはプロファイル作成後にバックグラウンドでダウンロードされます。"
     }
   },
   "deleteDialog": {
@@ -1084,7 +1076,6 @@
     "apiToggleFailed": "API サーバーの切り替えに失敗しました",
     "apiStartFailed": "API サーバーの起動に失敗しました",
     "tokenCopied": "トークンをコピーしました",
-    "mcpAcceptTermsFirst": "(設定で先に Wayfern の規約に同意してください)",
     "apiRunningOn": "実行中",
     "apiExampleRequest": "リクエスト例",
     "examples": {

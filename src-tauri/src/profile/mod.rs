@@ -1,6 +1,7 @@
 pub mod activity;
 pub mod clear_on_close;
 pub mod encryption;
+pub mod fury_migration;
 pub mod manager;
 pub mod origin;
 pub mod password;

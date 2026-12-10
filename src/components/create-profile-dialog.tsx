@@ -26,16 +26,12 @@ import {
   LuLock,
   LuLockOpen,
   LuMinus,
-  LuMonitor,
   LuPlus,
   LuShieldCheck,
   LuTrash2,
   LuX,
 } from "react-icons/lu";
-import {
-  nextProfileName,
-  useCreateWhenBrowserReady,
-} from "@/components/create-profile-wait";
+import { nextProfileName } from "@/components/create-profile-wait";
 import { DnsServerField } from "@/components/dns-server-field";
 import { EphemeralStorageNotice } from "@/components/ephemeral-storage-notice";
 import { LoadingButton } from "@/components/loading-button";
@@ -86,7 +82,6 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { WayfernConfigForm } from "@/components/wayfern-config-form";
 import { useBrowserDownload } from "@/hooks/use-browser-download";
 import { useGroupEvents } from "@/hooks/use-group-events";
 import { useMotionAllowed } from "@/hooks/use-motion-allowed";
@@ -103,25 +98,16 @@ import { notifySystem } from "@/lib/system-notify";
 import { showErrorToast, showSuccessToast } from "@/lib/toast-utils";
 import { cn } from "@/lib/utils";
 import type {
-  BrowserReleaseTypes,
   BulkCreateResult,
   FuryPersona,
   ProfileTemplate,
-  ScreenSize,
   TemplateSettings,
-  WayfernConfig,
   WayfernOS,
 } from "@/types";
 
 const PASSWORD_MIN_LEN = 8;
 /** The most profiles one bulk creation makes; the backend holds the same cap. */
 const MAX_BULK_CREATE = 100;
-
-const OS_OPTIONS: WayfernOS[] = ["windows", "macos", "linux", "android", "ios"];
-/** The claims whose screen can be chosen; a phone's screen follows its model. */
-const SCREEN_CHOICE_OS: WayfernOS[] = ["windows", "macos", "linux"];
-/** More screens than this get a search field. */
-const SCREEN_SEARCH_FROM = 8;
 
 const getCurrentOS = (): WayfernOS => {
   if (typeof navigator === "undefined") return "linux";
@@ -130,14 +116,6 @@ const getCurrentOS = (): WayfernOS => {
   if (platform.includes("mac")) return "macos";
   return "linux";
 };
-
-const defaultWayfernConfig = (): WayfernConfig => ({
-  os: getCurrentOS(),
-  screen_max_width:
-    typeof window === "undefined" ? undefined : window.screen.width,
-  screen_max_height:
-    typeof window === "undefined" ? undefined : window.screen.height,
-});
 
 /** What `list_fury_personas` answers. */
 interface FuryCatalog {
@@ -150,17 +128,30 @@ interface FuryCatalog {
   >;
 }
 
+type CatalogPersona = FuryCatalog["personas"][number];
+
+/** The OS a persona claims, from its Client Hints platform. */
+const personaOs = (persona: CatalogPersona): WayfernOS => {
+  const platform = String(
+    (persona.os as { ch_platform?: string }).ch_platform ?? persona.os.name,
+  ).toLowerCase();
+  if (platform.startsWith("win")) return "windows";
+  if (platform.startsWith("mac")) return "macos";
+  if (platform.startsWith("android")) return "android";
+  if (platform.startsWith("ios")) return "ios";
+  return "linux";
+};
+
 interface CreateProfileDialogProps {
   isOpen: boolean;
   onClose: () => void;
   onCreateProfile: (profileData: {
     name: string;
-    browserStr: "wayfern" | "fury";
+    browserStr: "fury";
     version: string;
     releaseType: string;
     proxyId?: string;
     vpnId?: string;
-    wayfernConfig?: WayfernConfig;
     /** `null`: the person picked "No group". */
     groupId?: string | null;
     extensionGroupId?: string;
@@ -216,8 +207,6 @@ export function CreateProfileDialog({
   const [dnsServerValid, setDnsServerValid] = useState(true);
   const [startPages, setStartPages] = useState("");
   const [launchHook, setLaunchHook] = useState("");
-  const [wayfernConfig, setWayfernConfig] =
-    useState<WayfernConfig>(defaultWayfernConfig);
   const [isCreating, setIsCreating] = useState(false);
   const [ephemeral, setEphemeral] = useState(false);
   const templates = useProfileTemplates();
@@ -311,10 +300,8 @@ export function CreateProfileDialog({
   const [extensionGroups, setExtensionGroups] = useState<
     { id: string; name: string; extension_ids: string[] }[]
   >([]);
-  const [releaseTypes, setReleaseTypes] = useState<BrowserReleaseTypes>({});
-  const [isLoadingReleaseTypes, setIsLoadingReleaseTypes] = useState(false);
-  const [releaseTypesError, setReleaseTypesError] = useState(false);
-  const versionRequestRef = useRef(0);
+  const [catalogError, setCatalogError] = useState(false);
+  const catalogRequestRef = useRef(0);
   // The dialog stays mounted; its lists load only while it is open.
   const { storedProxies } = useProxyEvents({ enabled: isOpen });
   const { vpnConfigs } = useVpnEvents({ enabled: isOpen });
@@ -328,43 +315,32 @@ export function CreateProfileDialog({
     downloadedVersionsMap,
   } = useBrowserDownload();
 
-  const [engine, setEngine] = useState<"wayfern" | "fury">("wayfern");
   const [furyCatalog, setFuryCatalog] = useState<FuryCatalog | null>(null);
   const [furyPersona, setFuryPersona] = useState("");
-  const isFury = engine === "fury";
+  const hostOs = getCurrentOS();
 
-  const loadReleaseTypes = useCallback(async () => {
-    const request = ++versionRequestRef.current;
-    setIsLoadingReleaseTypes(true);
-    setReleaseTypesError(false);
+  const loadCatalog = useCallback(async () => {
+    const request = ++catalogRequestRef.current;
+    setCatalogError(false);
     try {
-      const releases = await invoke<BrowserReleaseTypes>(
-        "get_browser_release_types",
-        {
-          browserStr: "wayfern",
-        },
+      const catalog = await invoke<FuryCatalog>("list_fury_personas");
+      if (catalogRequestRef.current !== request) return;
+      setFuryCatalog(catalog);
+      setFuryPersona(
+        (current) =>
+          current ||
+          (
+            catalog.personas.find((persona) => personaOs(persona) === hostOs) ??
+            catalog.personas[0]
+          )?.id ||
+          "",
       );
-      await loadDownloadedVersions("wayfern");
-      if (versionRequestRef.current === request) {
-        setReleaseTypes(releases.stable ? { stable: releases.stable } : {});
-      }
+      void loadDownloadedVersions("fury");
     } catch (error) {
-      console.error("Failed to load Wayfern release types:", error);
-      try {
-        const downloaded = await loadDownloadedVersions("wayfern");
-        if (versionRequestRef.current === request) {
-          setReleaseTypes(downloaded.length ? { stable: downloaded[0] } : {});
-          setReleaseTypesError(downloaded.length === 0);
-        }
-      } catch (error) {
-        console.error("Failed to load downloaded Wayfern versions:", error);
-        if (versionRequestRef.current === request) setReleaseTypesError(true);
-      }
-    } finally {
-      if (versionRequestRef.current === request)
-        setIsLoadingReleaseTypes(false);
+      console.error("Failed to load Fury personas:", error);
+      if (catalogRequestRef.current === request) setCatalogError(true);
     }
-  }, [loadDownloadedVersions]);
+  }, [hostOs, loadDownloadedVersions]);
 
   useEffect(() => {
     if (isOpen) setDestinationGroupId(groupFromFilter(selectedGroupId));
@@ -372,20 +348,7 @@ export function CreateProfileDialog({
 
   useEffect(() => {
     if (!isOpen) return;
-    void invoke<FuryCatalog>("list_fury_personas")
-      .then((catalog) => {
-        setFuryCatalog(catalog);
-        setFuryPersona((current) => current || catalog.personas[0]?.id || "");
-        void loadDownloadedVersions("fury");
-      })
-      .catch((error: unknown) =>
-        console.error("Failed to load Fury personas:", error),
-      );
-  }, [isOpen, loadDownloadedVersions]);
-
-  useEffect(() => {
-    if (!isOpen) return;
-    void loadReleaseTypes();
+    void loadCatalog();
     void invoke<{ id: string; name: string; extension_ids: string[] }[]>(
       "list_extension_groups",
     )
@@ -399,33 +362,22 @@ export function CreateProfileDialog({
         console.error("Failed to prepare GeoIP database:", error),
       );
     return () => {
-      versionRequestRef.current += 1;
+      catalogRequestRef.current += 1;
     };
-  }, [isOpen, loadReleaseTypes]);
+  }, [isOpen, loadCatalog]);
 
-  const downloadedVersions = downloadedVersionsMap.wayfern ?? [];
-  const latestVersion = releaseTypes.stable;
-  const creatableVersion =
-    latestVersion && downloadedVersions.includes(latestVersion)
-      ? latestVersion
-      : downloadedVersions[0];
-  const downloading = isBrowserDownloading("wayfern");
+  const coreVersion = furyCatalog?.version;
+  const downloading = isBrowserDownloading("fury");
   // Several profiles, or one from a template, go to one batch, which never
   // goes past what is left.
   const batchRefused =
     limited &&
     (many || appliedTemplate !== null) &&
     count > allowance.remaining;
-  const browserReady = Boolean(creatableVersion) && !downloading;
-  // Fury creates one profile at a time for now: batches and templates are
-  // Wayfern's until the engine switch (6.8).
-  const furyBlocked =
-    isFury &&
-    (!furyCatalog || !furyPersona || many || appliedTemplate !== null);
   const isCreateDisabled =
     !profileName.trim() ||
-    furyBlocked ||
-    (!isFury && !creatableVersion && !latestVersion && !downloading) ||
+    !furyCatalog ||
+    !furyPersona ||
     isCreating ||
     hourlyCapReached ||
     batchRefused ||
@@ -449,8 +401,13 @@ export function CreateProfileDialog({
     : isLoadingGroups
       ? destinationGroupId
       : null;
-  const hostOs = getCurrentOS();
-  const selectedOs = wayfernConfig.os ?? hostOs;
+  const selectedPersona = furyCatalog?.personas.find(
+    (persona) => persona.id === furyPersona,
+  );
+  const selectedOs = selectedPersona ? personaOs(selectedPersona) : hostOs;
+  const osOptions = [
+    ...new Set((furyCatalog?.personas ?? []).map(personaOs)),
+  ] as WayfernOS[];
   const crossOs = selectedOs !== hostOs;
   const SelectedOsIcon = getOSIcon(selectedOs);
 
@@ -462,8 +419,7 @@ export function CreateProfileDialog({
   };
 
   const handleClose = () => {
-    versionRequestRef.current += 1;
-    browserWait.cancel();
+    catalogRequestRef.current += 1;
     setProfileName("");
     setAdvancedOpen(false);
     setSelectedProxyId(undefined);
@@ -476,10 +432,8 @@ export function CreateProfileDialog({
     setStartPages("");
     setLaunchHook("");
     setSelectedExtensionGroupId(undefined);
-    setReleaseTypes({});
-    setIsLoadingReleaseTypes(false);
-    setReleaseTypesError(false);
-    setWayfernConfig(defaultWayfernConfig());
+    setCatalogError(false);
+    setFuryPersona("");
     setEphemeral(false);
     setAppliedTemplate(null);
     setCount(1);
@@ -509,7 +463,8 @@ export function CreateProfileDialog({
       start_urls: linesFromText(startPages),
       launch_hook: launchHook.trim() || null,
       ephemeral,
-      wayfern_config: wayfernConfig,
+      wayfern_config: null,
+      fury_persona: furyPersona || null,
     };
   };
 
@@ -522,10 +477,14 @@ export function CreateProfileDialog({
         ? `vpn-${settings.vpn_id}`
         : (settings.proxy_ids?.[0] ?? settings.proxy_id ?? undefined),
     );
-    setWayfernConfig({
-      ...defaultWayfernConfig(),
-      ...(settings.wayfern_config ?? {}),
-    });
+    const templatePersona =
+      furyCatalog?.personas.find(
+        (persona) => persona.id === settings.fury_persona,
+      ) ??
+      furyCatalog?.personas.find(
+        (persona) => personaOs(persona) === settings.wayfern_config?.os,
+      );
+    if (templatePersona) setFuryPersona(templatePersona.id);
     setDnsBlocklist(settings.dns_blocklist ?? "");
     setDnsServer(settings.dns_server ?? "");
     setStartPages((settings.start_urls ?? []).join("\n"));
@@ -659,55 +618,19 @@ export function CreateProfileDialog({
       }
     }
     setPasswordError(null);
-    if (isFury && furyCatalog) {
-      await createFury(furyCatalog);
-      return;
-    }
-    if (!browserReady || !creatableVersion) {
-      browserWait.request();
-      return;
-    }
+    if (!furyCatalog) return;
     if (many || appliedTemplate) {
       await createFromSettings();
+      fetchCore(furyCatalog.version);
       return;
     }
-    setIsCreating(true);
-    const isVpnSelection = selectedProxyId?.startsWith("vpn-") ?? false;
-    try {
-      await onCreateProfile({
-        name: profileName.trim(),
-        browserStr: "wayfern",
-        version: creatableVersion,
-        releaseType: "stable",
-        proxyId: isVpnSelection ? undefined : selectedProxyId,
-        vpnId: isVpnSelection ? selectedProxyId?.slice(4) : undefined,
-        wayfernConfig,
-        groupId: groupIdForCreate,
-        extensionGroupId: selectedExtensionGroupId,
-        ephemeral,
-        dnsBlocklist: dnsBlocklist || undefined,
-        dnsServer: dnsServer.trim() || undefined,
-        startUrls: linesFromText(startPages),
-        launchHook: launchHook.trim() || undefined,
-        password: enablePassword && !ephemeral ? password : undefined,
-      });
-      handleClose();
-    } catch (error) {
-      console.error("Failed to create profile:", error);
-      void loadAllowance();
-    } finally {
-      setIsCreating(false);
-    }
-  };
-
-  const createFury = async (catalog: FuryCatalog) => {
     setIsCreating(true);
     const isVpnSelection = selectedProxyId?.startsWith("vpn-") ?? false;
     try {
       await onCreateProfile({
         name: profileName.trim(),
         browserStr: "fury",
-        version: catalog.version,
+        version: furyCatalog.version,
         releaseType: "stable",
         proxyId: isVpnSelection ? undefined : selectedProxyId,
         vpnId: isVpnSelection ? selectedProxyId?.slice(4) : undefined,
@@ -721,61 +644,25 @@ export function CreateProfileDialog({
         password: enablePassword && !ephemeral ? password : undefined,
         furyPersona,
       });
-      // The core is fetched once, in the background, so the first launch
-      // finds it on disk.
-      const fetched = downloadedVersionsMap.fury ?? [];
-      if (!fetched.includes(catalog.version) && !isBrowserDownloading("fury")) {
-        void downloadBrowser("fury", catalog.version).catch((error: unknown) =>
-          console.error("Failed to download the Fury core:", error),
-        );
-      }
+      fetchCore(furyCatalog.version);
       handleClose();
     } catch (error) {
       console.error("Failed to create profile:", error);
+      void loadAllowance();
     } finally {
       setIsCreating(false);
     }
   };
 
-  const handleDownload = async () => {
-    if (!latestVersion) return;
-    try {
-      await downloadBrowser("wayfern", latestVersion);
-    } catch (error) {
-      console.error("Failed to download Wayfern:", error);
-    }
+  /** The core is fetched once, in the background, so the first launch
+   * finds it on disk. */
+  const fetchCore = (version: string) => {
+    const fetched = downloadedVersionsMap.fury ?? [];
+    if (fetched.includes(version) || isBrowserDownloading("fury")) return;
+    void downloadBrowser("fury", version).catch((error: unknown) =>
+      console.error("Failed to download the Fury core:", error),
+    );
   };
-
-  const browserWait = useCreateWhenBrowserReady({
-    ready: browserReady,
-    downloading,
-    startDownload: () => void handleDownload(),
-    recheck: async () => (await loadDownloadedVersions("wayfern")).length,
-    create: () => void handleCreate(),
-  });
-
-  const updateWayfernConfig = useCallback(
-    (key: keyof WayfernConfig, value: unknown) => {
-      setWayfernConfig((previous) => ({ ...previous, [key]: value }));
-    },
-    [],
-  );
-
-  const chooseScreen = useCallback((screen: ScreenSize | undefined) => {
-    setWayfernConfig((previous) => {
-      if (sameScreen(previous.screen, screen)) return previous;
-      // A fingerprint made in advance has its own screen, so a new choice
-      // drops it.
-      return {
-        ...previous,
-        screen,
-        identity_id: undefined,
-        location: undefined,
-        fingerprint: undefined,
-        identity_overrides: undefined,
-      };
-    });
-  }, []);
 
   const animateEntry = motionAllowed;
   const rise = (delay: number) =>
@@ -822,7 +709,7 @@ export function CreateProfileDialog({
     <LoadingButton
       data-slot="profile-create-submit"
       onClick={handleCreate}
-      isLoading={isCreating || browserWait.waiting}
+      isLoading={isCreating}
       disabled={isCreateDisabled}
       className="h-9 rounded-md px-4 transition-[opacity,box-shadow,transform] duration-200"
     >
@@ -948,7 +835,7 @@ export function CreateProfileDialog({
                 <Command>
                   <CommandList id={osListboxId}>
                     <CommandGroup>
-                      {OS_OPTIONS.map((os) => {
+                      {osOptions.map((os) => {
                         const locked = os !== hostOs && !crossOsUnlocked;
                         const Icon = getOSIcon(os);
                         return (
@@ -957,14 +844,12 @@ export function CreateProfileDialog({
                             value={os}
                             disabled={locked}
                             onSelect={() => {
-                              setWayfernConfig((previous) => ({
-                                ...previous,
-                                os,
-                                screen:
-                                  previous.os === os
-                                    ? previous.screen
-                                    : undefined,
-                              }));
+                              const persona = furyCatalog?.personas.find(
+                                (candidate) => personaOs(candidate) === os,
+                              );
+                              if (persona && os !== selectedOs) {
+                                setFuryPersona(persona.id);
+                              }
                               setOsPopoverOpen(false);
                             }}
                           >
@@ -991,16 +876,6 @@ export function CreateProfileDialog({
                 </Command>
               </PopoverContent>
             </Popover>
-            {creatableVersion && SCREEN_CHOICE_OS.includes(selectedOs) && (
-              <ScreenPicker
-                version={creatableVersion}
-                os={selectedOs}
-                screen={wayfernConfig.screen}
-                onChange={chooseScreen}
-                disabled={isCreating}
-                animate={animateEntry}
-              />
-            )}
           </motion.div>
 
           <motion.div className="flex items-center gap-1.5" {...rise(0.04)}>
@@ -1354,32 +1229,20 @@ export function CreateProfileDialog({
             </motion.div>
           )}
 
-          {downloading || browserWait.waiting ? (
+          {downloading ? (
             <motion.p role="status" className={STATUS_CLASS} {...reveal}>
               <LuLoaderCircle
                 className="size-3.5 shrink-0 animate-spin"
                 aria-hidden="true"
               />
-              {browserWait.waiting
-                ? t("createProfile.version.createWhenReady", {
-                    browser: "Wayfern",
-                  })
-                : t("createProfile.version.downloading", {
-                    browser: "Wayfern",
-                    version: latestVersion,
-                  })}
+              {t("createProfile.version.downloading", {
+                browser: "Fury",
+                version: coreVersion,
+              })}
             </motion.p>
           ) : (
-            !creatableVersion &&
-            (isLoadingReleaseTypes ? (
-              <motion.p role="status" className={STATUS_CLASS} {...reveal}>
-                <LuLoaderCircle
-                  className="size-3.5 shrink-0 animate-spin"
-                  aria-hidden="true"
-                />
-                {t("createProfile.version.fetching")}
-              </motion.p>
-            ) : releaseTypesError ? (
+            !furyCatalog &&
+            (catalogError ? (
               <motion.div
                 role="alert"
                 className={cn(STATUS_CLASS, "bg-destructive/10 py-1.5 pr-1.5")}
@@ -1389,7 +1252,7 @@ export function CreateProfileDialog({
                   {t("createProfile.version.fetchError")}
                 </p>
                 <Button
-                  onClick={() => void loadReleaseTypes()}
+                  onClick={() => void loadCatalog()}
                   size="sm"
                   variant="soft"
                   className="h-7 rounded-md text-xs"
@@ -1397,34 +1260,14 @@ export function CreateProfileDialog({
                   {t("common.buttons.retry")}
                 </Button>
               </motion.div>
-            ) : latestVersion ? (
-              <motion.div
-                className={cn(STATUS_CLASS, "py-1.5 pr-1.5")}
-                {...reveal}
-              >
-                <p className="flex-1">
-                  {t("createProfile.version.needsDownload", {
-                    browser: "Wayfern",
-                    version: latestVersion,
-                  })}
-                </p>
-                <Button
-                  onClick={() => void handleDownload()}
-                  size="sm"
-                  className="h-7 rounded-md text-xs"
-                >
-                  {t("common.buttons.download")}
-                </Button>
-              </motion.div>
             ) : (
-              <p
-                role="status"
-                className={cn(STATUS_CLASS, "text-warning-text")}
-              >
-                {t("createProfile.platformUnavailable", {
-                  browser: "Wayfern",
-                })}
-              </p>
+              <motion.p role="status" className={STATUS_CLASS} {...reveal}>
+                <LuLoaderCircle
+                  className="size-3.5 shrink-0 animate-spin"
+                  aria-hidden="true"
+                />
+                {t("createProfile.version.fetching")}
+              </motion.p>
             ))
           )}
 
@@ -1587,36 +1430,7 @@ export function CreateProfileDialog({
                   </div>
                   <div className="space-y-4 pt-1">
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                      <div className="min-w-0 space-y-1.5">
-                        <Label
-                          htmlFor="profile-engine"
-                          className={FIELD_LABEL_CLASS}
-                        >
-                          {t("createProfile.fury.engine")}
-                        </Label>
-                        <Select
-                          value={engine}
-                          onValueChange={(value) =>
-                            setEngine(value === "fury" ? "fury" : "wayfern")
-                          }
-                          disabled={isCreating}
-                        >
-                          <SelectTrigger
-                            id="profile-engine"
-                            variant="soft"
-                            className="w-full"
-                          >
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="wayfern">Wayfern</SelectItem>
-                            <SelectItem value="fury" disabled={!furyCatalog}>
-                              {t("createProfile.fury.furyBeta")}
-                            </SelectItem>
-                          </SelectContent>
-                        </Select>
-                      </div>
-                      {isFury && furyCatalog && (
+                      {furyCatalog && (
                         <div className="min-w-0 space-y-1.5">
                           <Label
                             htmlFor="profile-fury-persona"
@@ -1651,60 +1465,12 @@ export function CreateProfileDialog({
                         </div>
                       )}
                     </div>
-                    {isFury && (
+                    {furyCatalog && (
                       <p className="text-xs text-muted-foreground">
-                        {many || appliedTemplate !== null
-                          ? t("createProfile.fury.oneAtATime")
-                          : t("createProfile.fury.description", {
-                              version: furyCatalog?.version ?? "",
-                            })}
-                      </p>
-                    )}
-                    {!isFury && creatableVersion && (
-                      <p className="text-xs text-muted-foreground">
-                        {t("createProfile.version.available", {
-                          browser: "Wayfern",
-                          version: creatableVersion,
+                        {t("createProfile.fury.description", {
+                          version: furyCatalog.version,
                         })}
                       </p>
-                    )}
-                    {!isFury &&
-                      creatableVersion &&
-                      latestVersion &&
-                      !downloadedVersions.includes(latestVersion) &&
-                      !downloading && (
-                        <div className={cn(STATUS_CLASS, "py-1.5 pr-1.5")}>
-                          <p className="flex-1">
-                            {t("createProfile.version.upgradeAvailable", {
-                              browser: "Wayfern",
-                              version: latestVersion,
-                            })}
-                          </p>
-                          <Button
-                            onClick={() => void handleDownload()}
-                            size="sm"
-                            variant="soft"
-                            className="h-7 rounded-md text-xs"
-                            disabled={isCreating}
-                          >
-                            {t("common.buttons.download")}
-                          </Button>
-                        </div>
-                      )}
-                    {!isFury && (
-                      <WayfernConfigForm
-                        className="[&_[data-slot=select-trigger]]:w-full"
-                        config={wayfernConfig}
-                        onConfigChange={updateWayfernConfig}
-                        isCreating
-                        forceAdvanced
-                        readOnly={isCreating}
-                        crossOsUnlocked={crossOsUnlocked}
-                        limitedMode={!crossOsUnlocked}
-                        osPicker={false}
-                        profileVersion={creatableVersion}
-                        profileBrowser="wayfern"
-                      />
                     )}
                   </div>
                 </div>
@@ -1803,167 +1569,6 @@ export function CreateProfileDialog({
   );
 }
 
-function sameScreen(a: ScreenSize | undefined, b: ScreenSize | undefined) {
-  return a?.width === b?.width && a?.height === b?.height;
-}
-
-/**
- * The screen of a new profile, from the sizes the browser lists for its OS.
- * Not shown when the browser has no such list.
- */
-function ScreenPicker({
-  version,
-  os,
-  screen,
-  onChange,
-  disabled,
-  animate,
-}: {
-  version: string;
-  os: WayfernOS;
-  screen: ScreenSize | undefined;
-  onChange: (screen: ScreenSize | undefined) => void;
-  disabled: boolean;
-  animate: boolean;
-}) {
-  const { t } = useTranslation();
-  const labelId = useId();
-  const valueId = useId();
-  const listboxId = useId();
-  const [open, setOpen] = useState(false);
-  const key = `${version}|${os}`;
-  // `null`: the browser lists no sizes, or could not list them.
-  const [loaded, setLoaded] = useState<{
-    key: string;
-    sizes: ScreenSize[] | null;
-  } | null>(null);
-
-  useEffect(() => {
-    let current = true;
-    invoke<ScreenSize[] | null>("get_wayfern_screen_options", { version, os })
-      .then((sizes) => {
-        if (current) setLoaded({ key: `${version}|${os}`, sizes });
-      })
-      .catch((error: unknown) => {
-        console.error("Failed to read the screen sizes:", error);
-        if (current) setLoaded({ key: `${version}|${os}`, sizes: null });
-      });
-    return () => {
-      current = false;
-    };
-  }, [version, os]);
-
-  // The browser that read the sizes waits for this dialog's creation; once
-  // the picker is gone it has nothing left to do.
-  useEffect(
-    () => () => {
-      void invoke("release_wayfern_screen_helper").catch((error: unknown) => {
-        console.error("Failed to release the screen size browser:", error);
-      });
-    },
-    [],
-  );
-
-  const sizes = loaded?.key === key ? loaded.sizes : undefined;
-  const loading = sizes === undefined;
-  const offered = !screen || !!sizes?.some((size) => sameScreen(size, screen));
-
-  // A size this browser does not list is no choice at all.
-  useEffect(() => {
-    if (!loading && !offered) onChange(undefined);
-  }, [loading, offered, onChange]);
-
-  if (sizes === null) return null;
-
-  const sizeLabel = (size: ScreenSize) =>
-    t("createProfile.screen.size", {
-      width: size.width,
-      height: size.height,
-    });
-
-  return (
-    <>
-      <span id={labelId} className="sr-only">
-        {t("createProfile.screen.label")}
-      </span>
-      <Popover open={open} onOpenChange={setOpen}>
-        <PopoverTrigger asChild>
-          <button
-            id="profile-screen"
-            type="button"
-            role="combobox"
-            aria-expanded={open}
-            aria-controls={listboxId}
-            aria-labelledby={`${labelId} ${valueId}`}
-            aria-busy={loading}
-            className={cn(optionPill(!!screen), "shrink-0")}
-            disabled={disabled || loading}
-          >
-            <PillIcon on={!!screen} animate={animate}>
-              {loading ? (
-                <LuLoaderCircle className="animate-spin motion-reduce:animate-none" />
-              ) : (
-                <LuMonitor />
-              )}
-            </PillIcon>
-            <PillLabel
-              id={valueId}
-              label={
-                screen ? sizeLabel(screen) : t("createProfile.screen.anyScreen")
-              }
-              animate={animate}
-            />
-            <LuChevronDown
-              className={cn(
-                "-mr-0.5 opacity-60 transition-transform duration-200 motion-reduce:transition-none",
-                open && "rotate-180",
-              )}
-              aria-hidden="true"
-            />
-          </button>
-        </PopoverTrigger>
-        <PopoverContent className="w-52 p-0" align="end" sideOffset={6}>
-          <Command>
-            {(sizes?.length ?? 0) > SCREEN_SEARCH_FROM && (
-              <CommandInput placeholder={t("createProfile.screen.search")} />
-            )}
-            <CommandList id={listboxId}>
-              <CommandEmpty>{t("createProfile.screen.notFound")}</CommandEmpty>
-              <CommandGroup heading={t("createProfile.screen.label")}>
-                {[undefined, ...(sizes ?? [])].map((size) => (
-                  <CommandItem
-                    key={size ? `${size.width}x${size.height}` : "any"}
-                    value={size ? `${size.width}x${size.height}` : "__any__"}
-                    keywords={[
-                      size ? sizeLabel(size) : t("createProfile.screen.any"),
-                    ]}
-                    onSelect={() => {
-                      onChange(size);
-                      setOpen(false);
-                    }}
-                  >
-                    <LuCheck
-                      className={cn(
-                        "size-4 shrink-0",
-                        sameScreen(size, screen) ? "opacity-100" : "opacity-0",
-                      )}
-                      aria-hidden="true"
-                    />
-                    <span className="truncate tabular-nums">
-                      {size ? sizeLabel(size) : t("createProfile.screen.any")}
-                    </span>
-                  </CommandItem>
-                ))}
-              </CommandGroup>
-            </CommandList>
-          </Command>
-        </PopoverContent>
-      </Popover>
-    </>
-  );
-}
-
-/** The group a list filter names, or none for "All". */
 function groupFromFilter(filter: string | undefined): string | null {
   return filter && filter !== "__all__" ? filter : null;
 }
