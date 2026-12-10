@@ -563,7 +563,7 @@ export function RailNav({
                   "animate-[wiggle_0.3s_ease-in-out]",
               )}
             >
-              <Logo className="size-5 will-change-transform" />
+              <Logo compact className="size-5 will-change-transform" />
             </span>
           </span>
         </button>
