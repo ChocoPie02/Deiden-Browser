@@ -8111,7 +8111,7 @@ mod tests {
     assert!(resolution.contains_key("match") && resolution.contains_key("matchCount"));
     assert_eq!(
       spec["components"]["schemas"]["Engine"]["enum"],
-      serde_json::json!(["wayfern", "fallback"])
+      serde_json::json!(["input", "page"])
     );
 
     // Reading a dialog is a GET that is never refused for the dialog; it is

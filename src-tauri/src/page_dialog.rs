@@ -54,10 +54,8 @@ const QUOTED_CHARS: usize = 300;
 /// Methods the browser answers by itself, so they still work while a dialog is
 /// open. Everything else waits in the page until the dialog closes.
 pub fn answered_during_dialog(method: &str) -> bool {
-  matches!(
-    method,
-    "Page.handleJavaScriptDialog" | "Page.bringToFront" | "Vellum.release"
-  ) || method.starts_with("Target.")
+  matches!(method, "Page.handleJavaScriptDialog" | "Page.bringToFront")
+    || method.starts_with("Target.")
     || method.starts_with("Browser.")
 }
 
@@ -838,11 +836,7 @@ pub(crate) mod tests {
 
   #[test]
   fn only_what_the_browser_answers_itself_passes_a_dialog() {
-    for method in [
-      "Page.handleJavaScriptDialog",
-      "Vellum.release",
-      "Target.getTargets",
-    ] {
+    for method in ["Page.handleJavaScriptDialog", "Target.getTargets"] {
       assert!(answered_during_dialog(method), "{method}");
     }
     for method in [
@@ -850,7 +844,6 @@ pub(crate) mod tests {
       "Page.enable",
       "Page.navigate",
       "Input.dispatchKeyEvent",
-      "Vellum.strike",
     ] {
       assert!(!answered_during_dialog(method), "{method}");
     }
