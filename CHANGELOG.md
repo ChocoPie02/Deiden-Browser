@@ -1,6 +1,12 @@
 # Changelog
 
 
+## v1.0.1 (2026-12-10)
+
+### Bug Fixes
+
+- release builds follow the stable update channel; v1.0.0 called itself nightly
+
 ## v1.0.0 (2026-12-10)
 
 First Deiden release, forked from Donut Browser v0.37.0. See [docs/releases/v1.0.0.md](docs/releases/v1.0.0.md).
