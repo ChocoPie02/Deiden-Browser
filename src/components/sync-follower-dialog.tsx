@@ -29,30 +29,18 @@ import {
 } from "@/components/ui/tooltip";
 import { parseBackendError, translateBackendError } from "@/lib/backend-errors";
 import { isCrossOsProfile, isSyncableProfile } from "@/lib/browser-utils";
-import type {
-  BrowserProfile,
-  SyncSessionInfo,
-  WayfernFingerprintConfig,
-} from "@/types";
+import type { BrowserProfile, SyncSessionInfo } from "@/types";
 
+/** The screen the profile's persona presents. */
 function getScreenSize(
   profile: BrowserProfile,
 ): { w: number; h: number } | null {
-  // A profile stores no device, only the user's edits, so a screen size is
-  // available only when the user pinned one.
-  const fp =
-    profile.wayfern_config?.fingerprint ??
-    profile.wayfern_config?.identity_overrides;
-  if (!fp) return null;
-  try {
-    const parsed: WayfernFingerprintConfig = JSON.parse(fp);
-    const w = parsed.screenWidth ?? parsed.windowInnerWidth;
-    const h = parsed.screenHeight ?? parsed.windowInnerHeight;
-    if (w && h) return { w, h };
-  } catch {
-    // ignore
-  }
-  return null;
+  const screen = profile.fury_config?.persona.screen as
+    | { width?: number; height?: number }
+    | undefined;
+  return screen?.width && screen.height
+    ? { w: screen.width, h: screen.height }
+    : null;
 }
 
 interface SyncFollowerDialogProps {
@@ -187,7 +175,7 @@ export function SyncFollowerDialog({
                 <div className="space-y-1 p-2">
                   {eligibleProfiles.length === 0 ? (
                     <p className="py-4 text-center text-sm text-muted-foreground">
-                      {t("profiles.synchronizer.wayfernOnly")}
+                      {t("profiles.synchronizer.furyOnly")}
                     </p>
                   ) : (
                     eligibleProfiles.map((profile) => {

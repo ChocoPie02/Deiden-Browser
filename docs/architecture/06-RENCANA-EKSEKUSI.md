@@ -16,14 +16,13 @@
 | 3 Driver CDP + secret | Selesai | `McpToolDriver`, `profile_secrets`, template/redactor |
 | 4 Toolset MCP `scripts` | Selesai | Skenario "selesai jika" belum diuji di profil nyata |
 | 5 Perluasan | Selesai | 5.1 kontrol alur + sub-flow, 5.2 batch, 5.3 rekaman → skrip, 5.4 recipe lokal |
-| 6 Fury | Sebagian | 6.0–6.7 selesai; 6.6 harness ada, test e2e Fury belum pernah jalan di Windows/macOS; 6.8 ditahan (lihat bawah); 6.9 Linux ditunda (K1) |
+| 6 Fury | Sebagian | 6.0–6.7 selesai; 6.8a–c2 selesai (profil lama dimigrasi, modul dan setelan Wayfern/Camoufox dihapus, Fury satu-satunya engine); 6.8c-3 (harness e2e ke Fury, token cloud, nama `wayfern_cdp`) berikutnya; 6.6 test e2e Fury belum pernah jalan di Windows/macOS; 6.9 Linux ditunda (K1) |
 | 7 Editor XYFlow | Selesai | 7.1 kanvas, 7.2 editor, 7.3 debug console + Record + secrets |
-| 8 Agent lokal | Direncanakan | Mesin agent sendiri (OpenAI-kompatibel/lokal dulu, Anthropic menyusul) supaya agent tasks jalan di Fury; lihat [08-AGENT-LOKAL](08-AGENT-LOKAL.md) |
+| 8 Agent lokal | Sebagian | 8.1–8.4 selesai (model OpenAI-kompatibel, mesin lokal, penyimpanan lokal + cron); 8.5 uji model nyata belum | Mesin agent sendiri (OpenAI-kompatibel/lokal dulu, Anthropic menyusul) supaya agent tasks jalan di Fury; lihat [08-AGENT-LOKAL](08-AGENT-LOKAL.md) |
 
 **Belum siap rilis:**
 - E2E native (`e2e:ui`, `e2e:integrations`, `e2e:browser`) belum dijalankan untuk Fase 5–7; kontainer pengembangan tidak punya desktop/WebDriver.
-- Fury belum diuji end-to-end di Windows lewat app (baru spike 6.0 dengan CLI). Fury belum jadi engine default.
-- 6.8 (hapus Wayfern/Camoufox) menunggu paritas Fury: element picker, `extractStructured` dan synchronizer sedang dipindah ke skrip halaman; agent tasks menunggu Fase 8 (K2).
+- Fury baru diuji sekali di Windows lewat app (launch + persona OK, layar masih bocor ukuran host, B24). Suite e2e native masih memakai fixture Wayfern sampai 6.8c-3.
 
 v2 ini lahir dari review ulang kode. Ternyata ada beberapa asumsi di blueprint Tahap 1–2 yang tidak cocok dengan kode sebenarnya. Asumsi-asumsi itu dicatat di **Register Bug & Risiko**. Fase-fasenya disusun ulang supaya pemblokir besar dikerjakan lebih dulu.
 
@@ -206,7 +205,7 @@ Rencana lengkap, tabel perubahan, register B15–B23, dan keputusan K1–K3 ada 
 - **6.5** Gate fitur per engine + padanan CDP standar untuk download, persepsi/locator, recorder/synchronizer, agent tasks (K3)
 - **6.6** Harness QA: `fingerprintjs` v5 lokal + detect-suite Fury di `e2e:browser` (`visitorId` stabil per profil, berbeda antar profil, cocok dengan persona dan proxy)
 - **6.7** UI pemilih persona + i18n; profil baru selalu Fury
-- **6.8** Migrasi profil lama, lalu hapus kode Wayfern (terms, token, downloader) dan Camoufox (K2)
+- **6.8** Migrasi profil lama, lalu hapus kode Wayfern (terms, token, downloader) dan Camoufox (K2). 6.8c-2: `wayfern_config` diganti `launch_args` + `launch_options` (blok gambar, blok WebGL, restore sesi, seed acak per launch) yang dijalankan Fury; persona dan seed baru lewat bulk edit/`update_profile_fingerprint`. WebRTC selalu `disable_non_proxied_udp` dari Fury, jadi `webrtc_mode` dihapus.
 - **6.9** Linux sesuai K1 (tidak didukung dulu sampai Windows stabil)
 
 Persona mobile (B4) dipindah ke fase terpisah memakai device Android asli.

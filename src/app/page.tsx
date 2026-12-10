@@ -76,7 +76,6 @@ import { TipsDialog } from "@/components/tips-dialog";
 import { TotpToolDialog } from "@/components/totp-code";
 import { TrashPage } from "@/components/trash-page";
 import { AutoHeight } from "@/components/ui/auto-height";
-import { WayfernConfigDialog } from "@/components/wayfern-config-dialog";
 import { WelcomeDialog } from "@/components/welcome-dialog";
 import { type WhatsNew, WhatsNewDialog } from "@/components/whats-new-dialog";
 import { WindowResizeWarningDialog } from "@/components/window-resize-warning-dialog";
@@ -148,7 +147,6 @@ import type {
   ExtensionGroup,
   PreLaunchChecks,
   SyncSettings,
-  WayfernConfig,
 } from "@/types";
 
 type GateRequest = {
@@ -196,7 +194,7 @@ function consistencyFromErrorParams(
   };
 }
 
-type BrowserTypeString = "wayfern" | "fury";
+type BrowserTypeString = "fury";
 
 interface PendingUrl {
   id: string;
@@ -517,7 +515,6 @@ export default function Home() {
   const [importProfileDialogOpen, setImportProfileDialogOpen] = useState(false);
   const [proxyManagementDialogOpen, setProxyManagementDialogOpen] =
     useState(false);
-  const [wayfernConfigDialogOpen, setWayfernConfigDialogOpen] = useState(false);
   const [groupManagementDialogOpen, setGroupManagementDialogOpen] =
     useState(false);
   const [extensionManagementDialogOpen, setExtensionManagementDialogOpen] =
@@ -558,8 +555,6 @@ export default function Home() {
   const [selectedProfiles, setSelectedProfiles] = useState<string[]>([]);
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [pendingUrls, setPendingUrls] = useState<PendingUrl[]>([]);
-  const [currentProfileForWayfernConfig, setCurrentProfileForWayfernConfig] =
-    useState<BrowserProfile | null>(null);
   const [cloneProfile, setCloneProfile] = useState<BrowserProfile | null>(null);
   const [passwordDialogProfile, setPasswordDialogProfile] =
     useState<BrowserProfile | null>(null);
@@ -1416,28 +1411,6 @@ export default function Home() {
     };
   }, [listenForUrlEvents]);
 
-  const handleConfigureWayfern = useCallback((profile: BrowserProfile) => {
-    setCurrentProfileForWayfernConfig(profile);
-    setWayfernConfigDialogOpen(true);
-  }, []);
-
-  const handleSaveWayfernConfig = useCallback(
-    async (profile: BrowserProfile, config: WayfernConfig) => {
-      try {
-        await invoke("update_wayfern_config", {
-          profileId: profile.id,
-          config,
-        });
-        // No need to manually reload - useProfileEvents will handle the update
-        setWayfernConfigDialogOpen(false);
-      } catch (err: unknown) {
-        console.error("Failed to update wayfern config:", err);
-        throw err;
-      }
-    },
-    [],
-  );
-
   const handleCreateProfile = useCallback(
     async (profileData: {
       name: string;
@@ -1446,7 +1419,6 @@ export default function Home() {
       releaseType: string;
       proxyId?: string;
       vpnId?: string;
-      wayfernConfig?: WayfernConfig;
       /** `null`: the person picked "No group" in the create dialog. */
       groupId?: string | null;
       extensionGroupId?: string;
@@ -1463,12 +1435,9 @@ export default function Home() {
           "create_browser_profile_new",
           {
             name: profileData.name,
-            browserStr: profileData.browserStr,
-            version: profileData.version,
             releaseType: profileData.releaseType,
             proxyId: profileData.proxyId,
             vpnId: profileData.vpnId,
-            wayfernConfig: profileData.wayfernConfig,
             groupId:
               profileData.groupId === null
                 ? undefined
@@ -1763,7 +1732,7 @@ export default function Home() {
       }
 
       // Show one-time warning about window resizing for fingerprinted browsers
-      if (profile.browser === "wayfern") {
+      if (profile.browser === "fury") {
         try {
           const dismissed = await invoke<boolean>(
             "get_window_resize_warning_dismissed",
@@ -2261,7 +2230,7 @@ export default function Home() {
   const handleBulkCopyCookies = useCallback(() => {
     if (selectedProfiles.length === 0) return;
     const eligibleProfiles = profiles.filter(
-      (p) => selectedProfiles.includes(p.id) && p.browser === "wayfern",
+      (p) => selectedProfiles.includes(p.id) && p.browser === "fury",
     );
     if (eligibleProfiles.length === 0) {
       showErrorToast(t("errors.cookieCopyUnsupportedBrowser"));
@@ -3217,7 +3186,6 @@ export default function Home() {
                     onCloneProfile={handleCloneProfile}
                     onDeleteProfile={handleDeleteProfile}
                     onRenameProfile={handleRenameProfile}
-                    onConfigureWayfern={handleConfigureWayfern}
                     onCopyCookiesToProfile={handleCopyCookiesToProfile}
                     onOpenCookieManagement={handleOpenCookieManagement}
                     runningProfiles={runningProfiles}
@@ -3680,21 +3648,6 @@ export default function Home() {
               void launchProfile(target);
             }
           }}
-        />
-
-        <WayfernConfigDialog
-          isOpen={wayfernConfigDialogOpen}
-          onClose={() => {
-            setWayfernConfigDialogOpen(false);
-          }}
-          profile={currentProfileForWayfernConfig}
-          onSave={handleSaveWayfernConfig}
-          isRunning={
-            currentProfileForWayfernConfig
-              ? runningProfiles.has(currentProfileForWayfernConfig.id)
-              : false
-          }
-          crossOsUnlocked={crossOsUnlocked}
         />
 
         <GroupAssignmentDialog

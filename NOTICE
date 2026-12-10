@@ -18,9 +18,6 @@ BRAND_NOTES.md.
 Third-party components that Deiden downloads, bundles or tests with,
 each under its own license:
 
-- Wayfern (https://wayfern.com): downloaded at runtime under its own terms.
-- Camoufox (https://github.com/daijro/camoufox): MPL-2.0, downloaded at
-  runtime.
 - Fury (https://github.com/furyteamtop/fury-antidetect-browser): core
   patches BSD-3-Clause, tooling AGPL-3.0-or-later, shared schema
   Apache-2.0; a pinned release is downloaded at runtime.

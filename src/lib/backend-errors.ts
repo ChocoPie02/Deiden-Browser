@@ -95,7 +95,6 @@ export type BackendErrorCode =
   | "GROUP_NOT_FOUND"
   | "GROUP_ALREADY_EXISTS"
   | "NAME_CANNOT_BE_EMPTY"
-  | "WAYFERN_VERSION_NOT_AVAILABLE"
   | "VPN_NOT_FOUND"
   | "EXTENSION_NOT_FOUND"
   | "EXTENSION_GROUP_NOT_FOUND"
@@ -117,20 +116,19 @@ export type BackendErrorCode =
   | "SYNC_LOCKED_BY_PROFILE"
   | "SYNC_NOT_CONFIGURED"
   | "FINGERPRINT_REQUIRES_PRO"
-  | "WAYFERN_LAUNCH_ARGS_REQUIRES_PRO"
-  | "WAYFERN_LAUNCH_ARG_INVALID"
-  | "WAYFERN_LAUNCH_ARG_RESERVED"
-  | "WAYFERN_LAUNCH_ARG_NOT_ALLOWED"
-  | "WAYFERN_LAUNCH_ARG_VALUE_INVALID"
-  | "WAYFERN_LAUNCH_ARGS_LIMIT"
+  | "LAUNCH_ARGS_REQUIRES_PRO"
+  | "LAUNCH_ARG_INVALID"
+  | "LAUNCH_ARG_RESERVED"
+  | "LAUNCH_ARG_NOT_ALLOWED"
+  | "LAUNCH_ARG_VALUE_INVALID"
+  | "LAUNCH_ARGS_LIMIT"
   | "PROXY_NOT_WORKING"
   | "PROXY_PAYMENT_REQUIRED"
   | "PROXY_TLS_HANDSHAKE_FAILED"
   | "VPN_NOT_WORKING"
-  | "CAMOUFOX_IMPORT_DEPRECATED"
   | "PROXY_SIDECAR_VERSION_MISMATCH"
   | "PROXY_SIDECAR_NOT_RESPONDING"
-  | "WAYFERN_NOT_RESPONDING"
+  | "BROWSER_NOT_RESPONDING"
   | "UPDATE_CHECKSUMS_UNAVAILABLE"
   | "UPDATE_CHECKSUM_MISMATCH"
   | "BROWSER_CHECKSUM_UNAVAILABLE"
@@ -157,7 +155,6 @@ export type BackendErrorCode =
   | "UNSUPPORTED_DNS_RULES_FORMAT"
   | "DNS_RULES_SAVE_FAILED"
   | "DNS_RULES_EXPORT_FAILED"
-  | "WAYFERN_TERMS_REQUIRED"
   | "API_PORT_UNAVAILABLE"
   | "MCP_AGENT_UNKNOWN"
   | "MCP_TOOLSET_UNKNOWN"
@@ -380,26 +377,12 @@ export type BackendErrorCode =
   | "FEEDBACK_LOGS_UNREADABLE"
   | "FINGERPRINT_EXIT_MISMATCH"
   // `detail` carries the browser's error for support.
-  | "WAYFERN_FINGERPRINT_APPLY_FAILED"
-  | "WAYFERN_FINGERPRINT_GENERATION_FAILED"
-  | "WAYFERN_GENERATION_LIMIT_REACHED"
   // Signing in again is the fix; `detail` names the profile's OS.
-  | "WAYFERN_CROSS_OS_REQUIRES_PLAN"
   // `detail` names the profile's OS.
-  | "WAYFERN_CROSS_OS_PRIMARY_DEVICE"
-  | "WAYFERN_IDENTITY_REFUSED"
-  | "WAYFERN_INSTANCE_LIMIT_REACHED"
   | "TOO_MANY_BROWSERS_RUNNING"
-  | "WAYFERN_PLAN_CHECK_UNAVAILABLE"
-  | "WAYFERN_CUSTOM_FINGERPRINT_REQUIRES_PLAN"
-  | "WAYFERN_GENERATION_UNAVAILABLE"
   // `retryAfterSeconds` says when creation is possible again.
   | "PROFILE_GENERATION_LIMIT_REACHED"
-  | "WAYFERN_BROWSER_BUSY"
-  | "WAYFERN_BROWSER_EXITED"
-  | "WAYFERN_SCREEN_NOT_OFFERED"
-  | "WAYFERN_SCREEN_NOT_FOUND"
-  | "WAYFERN_SCREEN_OPTIONS_FAILED"
+  | "BROWSER_EXITED"
   | "PROFILE_EXPORT_FAILED"
   | "PROFILE_EXPORT_TOO_LARGE"
   | "PROFILE_IMPORT_FAILED"
@@ -427,7 +410,6 @@ export type BackendErrorCode =
   | "BOOKMARKS_FILE_INVALID"
   | "VPN_WORKER_START_FAILED"
   | "EXIT_PROBE_FAILED"
-  | "CAMOUFOX_REMOVED"
   | "NO_E2E_PASSWORD_SET"
   | "TRASH_ENTRY_NOT_FOUND"
   | "TRASH_RESTORE_CONFLICT"
@@ -764,11 +746,6 @@ export function translateBackendError(t: TFunction, err: unknown): string {
       return t("backendErrors.groupAlreadyExists");
     case "NAME_CANNOT_BE_EMPTY":
       return t("backendErrors.nameCannotBeEmpty");
-    case "WAYFERN_VERSION_NOT_AVAILABLE":
-      return t("backendErrors.wayfernVersionNotAvailable", {
-        requested: parsed.params?.requested ?? "",
-        current: parsed.params?.current ?? "",
-      });
     case "VPN_NOT_FOUND":
       return t("backendErrors.vpnNotFound");
     case "EXTENSION_NOT_FOUND":
@@ -811,24 +788,24 @@ export function translateBackendError(t: TFunction, err: unknown): string {
       return t("backendErrors.syncNotConfigured");
     case "FINGERPRINT_REQUIRES_PRO":
       return t("backendErrors.fingerprintRequiresPro");
-    case "WAYFERN_LAUNCH_ARGS_REQUIRES_PRO":
-      return t("backendErrors.wayfernLaunchArgsRequiresPro");
-    case "WAYFERN_LAUNCH_ARG_INVALID":
-      return t("backendErrors.wayfernLaunchArgInvalid");
-    case "WAYFERN_LAUNCH_ARG_RESERVED":
-      return t("backendErrors.wayfernLaunchArgReserved", {
+    case "LAUNCH_ARGS_REQUIRES_PRO":
+      return t("backendErrors.launchArgsRequiresPro");
+    case "LAUNCH_ARG_INVALID":
+      return t("backendErrors.launchArgInvalid");
+    case "LAUNCH_ARG_RESERVED":
+      return t("backendErrors.launchArgReserved", {
         argument: parsed.params?.argument ?? "",
       });
-    case "WAYFERN_LAUNCH_ARG_NOT_ALLOWED":
-      return t("backendErrors.wayfernLaunchArgNotAllowed", {
+    case "LAUNCH_ARG_NOT_ALLOWED":
+      return t("backendErrors.launchArgNotAllowed", {
         argument: parsed.params?.argument ?? "",
       });
-    case "WAYFERN_LAUNCH_ARG_VALUE_INVALID":
-      return t("backendErrors.wayfernLaunchArgValueInvalid", {
+    case "LAUNCH_ARG_VALUE_INVALID":
+      return t("backendErrors.launchArgValueInvalid", {
         argument: parsed.params?.argument ?? "",
       });
-    case "WAYFERN_LAUNCH_ARGS_LIMIT":
-      return t("backendErrors.wayfernLaunchArgsLimit", {
+    case "LAUNCH_ARGS_LIMIT":
+      return t("backendErrors.launchArgsLimit", {
         count: parsed.params?.count ?? "",
         length: parsed.params?.length ?? "",
       });
@@ -842,16 +819,14 @@ export function translateBackendError(t: TFunction, err: unknown): string {
       });
     case "VPN_NOT_WORKING":
       return t("backendErrors.vpnNotWorking");
-    case "CAMOUFOX_IMPORT_DEPRECATED":
-      return t("backendErrors.camoufoxImportDeprecated");
     case "PROXY_SIDECAR_VERSION_MISMATCH":
       return t("backendErrors.proxySidecarVersionMismatch");
     case "PROXY_SIDECAR_NOT_RESPONDING":
       return t("backendErrors.proxySidecarNotResponding", {
         seconds: parsed.params?.seconds ?? "",
       });
-    case "WAYFERN_NOT_RESPONDING":
-      return t("backendErrors.wayfernNotResponding", {
+    case "BROWSER_NOT_RESPONDING":
+      return t("backendErrors.browserNotResponding", {
         seconds: parsed.params?.seconds ?? "",
       });
     case "UPDATE_CHECKSUMS_UNAVAILABLE":
@@ -930,8 +905,6 @@ export function translateBackendError(t: TFunction, err: unknown): string {
       return t("backendErrors.dnsRulesSaveFailed");
     case "DNS_RULES_EXPORT_FAILED":
       return t("backendErrors.dnsRulesExportFailed");
-    case "WAYFERN_TERMS_REQUIRED":
-      return t("backendErrors.wayfernTermsRequired");
     case "API_PORT_UNAVAILABLE":
       return t("backendErrors.apiPortUnavailable");
     case "MCP_REMOTE_REQUIRES_SIGN_IN":
@@ -1387,38 +1360,8 @@ export function translateBackendError(t: TFunction, err: unknown): string {
     // room for one sentence.
     case "FINGERPRINT_EXIT_MISMATCH":
       return t("backendErrors.fingerprintExitMismatch");
-    case "WAYFERN_FINGERPRINT_APPLY_FAILED":
-      return t("backendErrors.wayfernFingerprintApplyFailed", {
-        detail: parsed.params?.detail ?? "",
-      });
-    case "WAYFERN_FINGERPRINT_GENERATION_FAILED":
-      return t("backendErrors.wayfernFingerprintGenerationFailed", {
-        detail: parsed.params?.detail ?? "",
-      });
-    case "WAYFERN_GENERATION_LIMIT_REACHED":
-      return t("backendErrors.wayfernGenerationLimitReached");
-    case "WAYFERN_CROSS_OS_REQUIRES_PLAN":
-      return t("backendErrors.wayfernCrossOsRequiresPlan", {
-        detail: remoteOsLabel(parsed.params?.detail ?? ""),
-      });
-    case "WAYFERN_CROSS_OS_PRIMARY_DEVICE":
-      return t("backendErrors.wayfernCrossOsPrimaryDevice", {
-        detail: remoteOsLabel(parsed.params?.detail ?? ""),
-      });
-    case "WAYFERN_IDENTITY_REFUSED":
-      return t("backendErrors.wayfernIdentityRefused", {
-        detail: parsed.params?.detail ?? "",
-      });
-    case "WAYFERN_INSTANCE_LIMIT_REACHED":
-      return t("backendErrors.wayfernInstanceLimitReached");
     case "TOO_MANY_BROWSERS_RUNNING":
       return t("backendErrors.tooManyBrowsersRunning");
-    case "WAYFERN_PLAN_CHECK_UNAVAILABLE":
-      return t("backendErrors.wayfernPlanCheckUnavailable");
-    case "WAYFERN_CUSTOM_FINGERPRINT_REQUIRES_PLAN":
-      return t("backendErrors.wayfernCustomFingerprintRequiresPlan");
-    case "WAYFERN_GENERATION_UNAVAILABLE":
-      return t("backendErrors.wayfernGenerationUnavailable");
     case "PROFILE_GENERATION_LIMIT_REACHED": {
       const seconds = Number.parseInt(
         parsed.params?.retryAfterSeconds ?? "",
@@ -1430,18 +1373,8 @@ export function translateBackendError(t: TFunction, err: unknown): string {
           : 60,
       });
     }
-    case "WAYFERN_BROWSER_BUSY":
-      return t("backendErrors.wayfernBrowserBusy");
-    case "WAYFERN_BROWSER_EXITED":
-      return t("backendErrors.wayfernBrowserExited", {
-        detail: parsed.params?.detail ?? "",
-      });
-    case "WAYFERN_SCREEN_NOT_OFFERED":
-      return t("backendErrors.wayfernScreenNotOffered");
-    case "WAYFERN_SCREEN_NOT_FOUND":
-      return t("backendErrors.wayfernScreenNotFound");
-    case "WAYFERN_SCREEN_OPTIONS_FAILED":
-      return t("backendErrors.wayfernScreenOptionsFailed", {
+    case "BROWSER_EXITED":
+      return t("backendErrors.browserExited", {
         detail: parsed.params?.detail ?? "",
       });
     case "PROFILE_EXPORT_FAILED":
@@ -1515,8 +1448,6 @@ export function translateBackendError(t: TFunction, err: unknown): string {
       });
     case "EXIT_PROBE_FAILED":
       return t("backendErrors.exitProbeFailed");
-    case "CAMOUFOX_REMOVED":
-      return t("backendErrors.camoufoxRemoved");
     case "NO_E2E_PASSWORD_SET":
       return t("backendErrors.noE2ePasswordSet");
     case "TRASH_ENTRY_NOT_FOUND":

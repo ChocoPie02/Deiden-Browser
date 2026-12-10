@@ -40,7 +40,6 @@ type Field =
   | "bypassRules"
   | "startPages"
   | "clearOnClose"
-  | "webrtc"
   | "blockImages"
   | "blockWebgl"
   | "randomize"
@@ -131,7 +130,6 @@ export function BulkEditDialog({
   const [bypassRules, setBypassRules] = React.useState("");
   const [startPages, setStartPages] = React.useState("");
   const [clearOnClose, setClearOnClose] = React.useState(false);
-  const [webrtc, setWebrtc] = React.useState("auto");
   const [blockImages, setBlockImages] = React.useState(false);
   const [blockWebgl, setBlockWebgl] = React.useState(false);
   const [randomize, setRandomize] = React.useState(false);
@@ -150,7 +148,6 @@ export function BulkEditDialog({
     setBypassRules("");
     setStartPages("");
     setClearOnClose(false);
-    setWebrtc("auto");
     setBlockImages(false);
     setBlockWebgl(false);
     setRandomize(false);
@@ -180,7 +177,6 @@ export function BulkEditDialog({
       patch.proxy_bypass_rules = linesFromText(bypassRules);
     if (has("startPages")) patch.start_urls = linesFromText(startPages);
     if (has("clearOnClose")) patch.clear_on_close = clearOnClose;
-    if (has("webrtc")) patch.webrtc_mode = webrtc;
     if (has("blockImages")) patch.block_images = blockImages;
     if (has("blockWebgl")) patch.block_webgl = blockWebgl;
     if (has("randomize")) patch.randomize_fingerprint_on_launch = randomize;
@@ -353,25 +349,6 @@ export function BulkEditDialog({
             onToggle={toggle}
           >
             <OnOff value={clearOnClose} onChange={setClearOnClose} />
-          </Row>
-          <Row
-            field="webrtc"
-            label={t("fingerprint.webrtcModeLabel")}
-            enabled={has("webrtc")}
-            onToggle={toggle}
-          >
-            <Select value={webrtc} onValueChange={setWebrtc}>
-              <SelectTrigger variant="soft" className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {(["auto", "tcp_only", "block"] as const).map((mode) => (
-                  <SelectItem key={mode} value={mode}>
-                    {t(`fingerprint.webrtcMode.${mode}`)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
           </Row>
           <Row
             field="blockImages"

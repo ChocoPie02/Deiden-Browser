@@ -35,10 +35,11 @@ import {
   isCookieBotPlatform,
   type RemoteHoursQuota,
 } from "@/lib/cookie-bot";
+import { profileFingerprintOs } from "@/lib/fury-personas";
 import { MOTION_EASE_OUT } from "@/lib/motion";
 import type { RemoteSessionState } from "@/lib/remote-sessions";
 import { cn } from "@/lib/utils";
-import type { BrowserProfile, WayfernFingerprintConfig } from "@/types";
+import type { BrowserProfile } from "@/types";
 
 /* -------------------------------------------------------------------------- */
 /* Cadence                                                                    */
@@ -453,9 +454,9 @@ const ELIGIBLE: PreflightResult = {
   fix: null,
 };
 
-/** The OS a profile claims, from its own record then its fingerprint. */
+/** The OS a profile claims, from its own record then its persona. */
 export function resolvedOs(profile: BrowserProfile): string | null {
-  return profile.host_os ?? profile.wayfern_config?.os ?? null;
+  return profile.host_os ?? profileFingerprintOs(profile);
 }
 
 /**
@@ -556,25 +557,11 @@ export function enableProfileSync(profileId: string): Promise<void> {
 /* -------------------------------------------------------------------------- */
 
 /**
- * The profile's timezone. The run is anchored to it so a "02:00" enrolment
- * means 02:00 in the profile's timezone, not where the operator happens to be
- * sitting. Falls back to this machine's zone.
+ * The zone a run is anchored to, so a "02:00" enrolment means 02:00 where
+ * the schedule was made. A Fury profile takes its timezone from its exit at
+ * launch, which is not known here, so this is the machine's zone.
  */
-export function profileTimezone(profile: BrowserProfile): string {
-  // The location is in `location`, or inside a stored payload.
-  const raw =
-    profile.wayfern_config?.location ?? profile.wayfern_config?.fingerprint;
-  if (raw) {
-    try {
-      const parsed = JSON.parse(raw) as WayfernFingerprintConfig;
-      if (typeof parsed.timezone === "string" && parsed.timezone.length > 0) {
-        return parsed.timezone;
-      }
-    } catch {
-      // A fingerprint we cannot parse is not an error here — the local zone is
-      // a correct, if less specific, anchor.
-    }
-  }
+export function profileTimezone(_profile: BrowserProfile): string {
   return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
 }
 

@@ -261,21 +261,15 @@ pub fn profile_detail(profile: &BrowserProfile, names: &Names) -> Value {
       json!(profile.launch_hook.is_some()),
     );
     object.insert("running".into(), json!(running_state(profile, names)));
-    if let Some(Value::Object(config)) = object.get_mut("wayfern_config") {
-      for field in [
-        "fingerprint",
-        "identity_baseline",
-        "identity_overrides",
-        "persona",
-        "location",
-        "geo_proxy_signature",
-        "proxy",
-      ] {
-        config.remove(field);
-      }
-      // Shown when empty too, so a caller can read back a cleared list.
-      config.entry("launch_args").or_insert_with(|| json!([]));
-    }
+    // The persona by its id; the whole persona and the seed are device
+    // internals, read with `get_profile_fingerprint`.
+    object.remove("fury_config");
+    object.insert(
+      "fury_persona".into(),
+      json!(profile.fury_config.as_ref().map(|c| c.persona.id.clone())),
+    );
+    // Shown when empty too, so a caller can read back a cleared list.
+    object.entry("launch_args").or_insert_with(|| json!([]));
     let summary = summary(profile, names);
     for field in ["group", "status", "route"] {
       object.insert(field.into(), summary[field].clone());
@@ -425,10 +419,9 @@ mod tests {
     shop.tags = vec!["eu".into()];
     shop.note = Some("x".repeat(500));
     shop.launch_hook = Some("https://hook.example/?token=secret".into());
-    shop.wayfern_config = Some(crate::wayfern_config::WayfernConfig {
-      identity_overrides: Some("{\"a\":\"".to_string() + &"z".repeat(4000) + "\"}"),
-      ..Default::default()
-    });
+    shop.fury_config = Some(crate::fury::persona::FuryConfig::new(
+      crate::profile::fury_migration::persona_for_os(None),
+    ));
     let names = Names {
       groups: HashMap::from([("g1".into(), "Europe".into())]),
       proxies: HashMap::from([("p1".into(), "Berlin".into())]),
@@ -449,27 +442,21 @@ mod tests {
     let detail = serde_json::to_string(&profile_detail(&shop, &names)).unwrap();
     assert!(!detail.contains("secret"), "the hook URL can carry a token");
     assert!(
-      !detail.contains("zzzz"),
+      !detail.contains("\"seed\"") && !detail.contains("webgl_renderer"),
       "device internals are a separate tool"
     );
+    assert!(detail.contains("\"fury_persona\""));
     assert!(detail.contains("\"has_launch_hook\":true"));
   }
 
   #[test]
   fn the_detail_shows_launch_arguments_even_when_there_are_none() {
     let mut shop = profile("Shop");
-    shop.wayfern_config = Some(crate::wayfern_config::WayfernConfig::default());
     let names = Names::default();
+    assert_eq!(profile_detail(&shop, &names)["launch_args"], json!([]));
+    shop.launch_args = vec!["--disable-gpu".into()];
     assert_eq!(
-      profile_detail(&shop, &names)["wayfern_config"]["launch_args"],
-      json!([])
-    );
-    shop.wayfern_config = Some(crate::wayfern_config::WayfernConfig {
-      launch_args: vec!["--disable-gpu".into()],
-      ..Default::default()
-    });
-    assert_eq!(
-      profile_detail(&shop, &names)["wayfern_config"]["launch_args"],
+      profile_detail(&shop, &names)["launch_args"],
       json!(["--disable-gpu"])
     );
   }

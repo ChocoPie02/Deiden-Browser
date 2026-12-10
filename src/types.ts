@@ -21,8 +21,10 @@ export interface BrowserProfile {
   process_id?: number;
   last_launch?: number;
   release_type: string;
-  wayfern_config?: WayfernConfig; // Wayfern configuration
   fury_config?: FuryConfig;
+  /** Chromium switches added at launch, each `--name` or `--name=value`. */
+  launch_args?: string[];
+  launch_options?: LaunchOptions;
   group_id?: string; // Reference to profile group
   tags?: string[];
   note?: string; // User note
@@ -417,7 +419,8 @@ export interface TemplateSettings {
   launch_hook?: string | null;
   ephemeral?: boolean;
   clear_on_close?: boolean;
-  wayfern_config?: WayfernConfig | null;
+  launch_args?: string[];
+  launch_options?: LaunchOptions;
   /** The Fury persona new profiles take; empty: one for the OS. */
   fury_persona?: string | null;
 }
@@ -580,22 +583,7 @@ export interface AppUpdateProgress {
   message: string;
 }
 
-export type WayfernOS = "windows" | "macos" | "linux" | "android" | "ios";
-
-export type WebRtcMode = "auto" | "tcp_only" | "block";
-
-/** One row of the browser's "Fill with generated" menu. */
-export interface PersonaField {
-  id: string;
-  label: string;
-  value: string;
-}
-
-/** A claimed screen in CSS pixels. */
-export interface ScreenSize {
-  width: number;
-  height: number;
-}
+export type FingerprintOS = "windows" | "macos" | "linux" | "android" | "ios";
 
 /** A Fury persona, in the JSON shape of Fury's shared/personas files. */
 export interface FuryPersona {
@@ -609,151 +597,14 @@ export interface FuryConfig {
   seed: number;
 }
 
-export interface WayfernConfig {
-  proxy?: string;
-  /** The screen a new profile is created with. Sent only while the profile
-   * is created, never stored. */
-  screen?: ScreenSize;
-  screen_max_width?: number;
-  screen_max_height?: number;
-  screen_min_width?: number;
-  screen_min_height?: number;
-  geoip?: string | boolean; // For compatibility with shared config form
-  block_images?: boolean; // For compatibility with shared config form
-  block_webrtc?: boolean; // Legacy on/off switch; webrtc_mode wins when set
-  webrtc_mode?: WebRtcMode; // auto (default) | tcp_only | block
-  persona?: string; // JSON array of the user's edits to the persona
-  camera_file?: string; // Absolute path to a PNG still or Y4M/MJPEG clip
-  camera_crop?: string; // "x,y,width,height" in source pixels
+/** Switches a profile adds to every launch. Unset is the default of each. */
+export interface LaunchOptions {
+  /** A new seed at every launch, never stored. */
+  randomize_fingerprint_on_launch?: boolean;
+  block_images?: boolean;
   block_webgl?: boolean;
-  restore_session?: boolean; // Reopen the last session's windows and tabs on interactive launches (default true)
-  launch_args?: string[];
-  executable_path?: string;
-  fingerprint?: string; // JSON string of the complete fingerprint config
-  randomize_fingerprint_on_launch?: boolean; // Generate new fingerprint on every launch
-  os?: WayfernOS; // Operating system for fingerprint generation
-  geo_proxy_signature?: string; // Internal: routing the fingerprint's location was computed for
-  identity_id?: string; // Internal: the profile's identity id
-  identity_overrides?: string; // JSON object of the user's own edits to the device
-  location?: string; // JSON object of the exit-derived location fields (timezone, language, coordinates)
-}
-
-// Wayfern fingerprint config - matches the blob the browser accepts
-export interface WayfernFingerprintConfig {
-  // User agent and platform
-  userAgent?: string;
-  platform?: string;
-  platformVersion?: string;
-  brand?: string;
-  brandVersion?: string;
-
-  // Hardware
-  hardwareConcurrency?: number;
-  maxTouchPoints?: number;
-  deviceMemory?: number;
-
-  // Screen
-  screenWidth?: number;
-  screenHeight?: number;
-  screenAvailWidth?: number;
-  screenAvailHeight?: number;
-  screenColorDepth?: number;
-  screenPixelDepth?: number;
-  devicePixelRatio?: number;
-
-  // Window
-  windowOuterWidth?: number;
-  windowOuterHeight?: number;
-  windowInnerWidth?: number;
-  windowInnerHeight?: number;
-  screenX?: number;
-  screenY?: number;
-
-  // Language
-  language?: string;
-  languages?: string[];
-
-  // Browser features
-  doNotTrack?: string;
-  cookieEnabled?: boolean;
-  webdriver?: boolean;
-  pdfViewerEnabled?: boolean;
-
-  // WebGL
-  webglVendor?: string;
-  webglRenderer?: string;
-  webglVersion?: string;
-  webglShadingLanguageVersion?: string;
-  webglParameters?: string; // JSON string
-  webgl2Parameters?: string; // JSON string
-  webglShaderPrecisionFormats?: string; // JSON string
-  webgl2ShaderPrecisionFormats?: string; // JSON string
-
-  // Timezone and geolocation
-  timezone?: string;
-  timezoneOffset?: number;
-  latitude?: number;
-  longitude?: number;
-  accuracy?: number;
-
-  // Media queries / preferences
-  prefersReducedMotion?: boolean;
-  prefersDarkMode?: boolean;
-  prefersContrast?: string;
-  prefersReducedData?: boolean;
-
-  // Color/HDR
-  colorGamutSrgb?: boolean;
-  colorGamutP3?: boolean;
-  colorGamutRec2020?: boolean;
-  hdrSupport?: boolean;
-
-  // Audio
-  audioSampleRate?: number;
-  audioMaxChannelCount?: number;
-
-  // Storage
-  localStorage?: boolean;
-  sessionStorage?: boolean;
-  indexedDb?: boolean;
-
-  // Canvas
-  canvasNoiseSeed?: string;
-
-  // Fonts, plugins, mime types (JSON strings)
-  fonts?: string; // JSON array string
-  plugins?: string; // JSON array string
-  mimeTypes?: string; // JSON array string
-
-  // Battery (optional)
-  batteryCharging?: boolean;
-  batteryChargingTime?: number;
-  batteryDischargingTime?: number;
-  batteryLevel?: number;
-
-  // Voices
-  voices?: string; // JSON array string
-
-  // Vendor info
-  vendor?: string;
-  vendorSub?: string;
-  productSub?: string;
-
-  // Network (optional)
-  connectionEffectiveType?: string;
-  connectionDownlink?: number;
-  connectionRtt?: number;
-
-  // Performance
-  performanceMemory?: number;
-}
-
-export interface WayfernLaunchResult {
-  id: string;
-  processId?: number;
-  profilePath?: string;
-  url?: string;
-  cdp_port?: number;
+  /** Reopen the last session's windows and tabs (default true). */
+  restore_session?: boolean;
 }
 
 // Synchronizer types

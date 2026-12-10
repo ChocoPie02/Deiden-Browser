@@ -148,9 +148,12 @@ test("enum fields match a slug by prefix, so a half-typed value narrows", () => 
   assert.equal(hit("status:stopped", profile()), true);
   assert.equal(hit("os:macos", profile({ host_os: "macos" })), true);
   assert.equal(
-    hit("os:windows", profile({ wayfern_config: { os: "windows" } })),
+    hit(
+      "os:windows",
+      profile({ fury_config: { persona: { os: { ch_platform: "Windows" } } } }),
+    ),
     true,
-    "falls back to the fingerprint OS",
+    "falls back to the persona OS",
   );
   assert.equal(
     hit("dns:pro_plus", profile({ dns_blocklist: "pro_plus" })),

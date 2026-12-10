@@ -117,7 +117,7 @@ export function AboutDialog({
   const { t, i18n } = useTranslation();
   const reducedMotion = useReducedMotion();
   const [systemInfo, setSystemInfo] = useState<SystemInfo | null>(null);
-  const [wayfernVersions, setWayfernVersions] = useState<string[] | null>(null);
+  const [furyVersions, setFuryVersions] = useState<string[] | null>(null);
   const [view, setView] = useState<AboutView>("about");
   const [licenseQuery, setLicenseQuery] = useState("");
   const [check, setCheck] = useState<CheckState>("idle");
@@ -152,11 +152,11 @@ export function AboutDialog({
         setSystemInfo(null);
       });
     invoke<string[]>("get_downloaded_browser_versions", {
-      browserStr: "wayfern",
+      browserStr: "fury",
     })
-      .then(setWayfernVersions)
+      .then(setFuryVersions)
       .catch(() => {
-        setWayfernVersions([]);
+        setFuryVersions([]);
       });
   }, [isOpen]);
 
@@ -197,11 +197,11 @@ export function AboutDialog({
       `Deiden Browser ${systemInfo.app_version}`,
       `Channel: ${build.channel}`,
       `System: ${systemInfo.os} ${systemInfo.arch}`,
-      `Wayfern: ${wayfernVersions?.length ? wayfernVersions.join(", ") : "none"}`,
+      `Fury: ${furyVersions?.length ? furyVersions.join(", ") : "none"}`,
       `Portable: ${systemInfo.portable ? "yes" : "no"}`,
       `Language: ${i18n.language}`,
     ].join("\n");
-  }, [systemInfo, build, wayfernVersions, i18n.language]);
+  }, [systemInfo, build, furyVersions, i18n.language]);
 
   const copyDetails = useCallback(async () => {
     try {
@@ -405,10 +405,10 @@ export function AboutDialog({
                     {t("about.diagnostics.title")}
                   </SectionLabel>
                   <dl className="mt-2 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-xs">
-                    <DiagnosticRow label="Wayfern">
-                      {wayfernVersions &&
-                        (wayfernVersions.length > 0
-                          ? wayfernVersions.join(", ")
+                    <DiagnosticRow label="Fury">
+                      {furyVersions &&
+                        (furyVersions.length > 0
+                          ? furyVersions.join(", ")
                           : t("about.diagnostics.notInstalled"))}
                     </DiagnosticRow>
                     <DiagnosticRow label={t("about.portable")}>

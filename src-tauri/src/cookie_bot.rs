@@ -1606,10 +1606,9 @@ mod tests {
 
   fn profile_in_zone(zone: &str) -> BrowserProfile {
     let mut profile = eligible_profile();
-    profile.wayfern_config = Some(crate::wayfern_config::WayfernConfig {
-      fingerprint: Some(serde_json::json!({ "timezone": zone, "language": "de-DE" }).to_string()),
-      ..Default::default()
-    });
+    profile.proxy_id = None;
+    profile.vpn_id = Some(format!("vpn-cookie-bot-{zone}"));
+    crate::fingerprint_consistency::remember_exit_timezone(&profile, zone);
     profile
   }
 

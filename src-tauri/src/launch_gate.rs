@@ -276,48 +276,7 @@ pub async fn enforce_fingerprint_gate(
   upstream: Option<&crate::browser::ProxySettings>,
   gate: &FingerprintGate,
 ) -> Result<(), String> {
-  gate_exit(profile, upstream, gate).await?;
-  notice_unapplied_fingerprint_edits(profile).await;
-  Ok(())
-}
-
-/// The notice code for a launch whose profile carries its own fingerprint
-/// edits while the plan does not include them, or `None`. Informational:
-/// the launch goes on, and the edits stay stored for when the plan has them.
-fn unapplied_edits_notice(
-  profile: &BrowserProfile,
-  plan_includes_edits: bool,
-) -> Option<&'static str> {
-  (!plan_includes_edits && has_fingerprint_edits(profile))
-    .then_some("FINGERPRINT_EDITS_NOT_APPLIED")
-}
-
-fn has_fingerprint_edits(profile: &BrowserProfile) -> bool {
-  profile.wayfern_config.as_ref().is_some_and(|config| {
-    !crate::wayfern_config::stored_object(config.identity_overrides.as_deref()).is_empty()
-  })
-}
-
-/// Tell the app once per launch that the profile starts without its own
-/// fingerprint edits. Never asks the plan for a profile with no edits.
-async fn notice_unapplied_fingerprint_edits(profile: &BrowserProfile) {
-  if !has_fingerprint_edits(profile) {
-    return;
-  }
-  let plan_includes_edits = crate::cloud_auth::CLOUD_AUTH
-    .can_use_cross_os_fingerprints()
-    .await;
-  let Some(code) = unapplied_edits_notice(profile, plan_includes_edits) else {
-    return;
-  };
-  log::info!(
-    "Launching without the profile's fingerprint edits, plan does not include them profile={}",
-    profile.id
-  );
-  let payload = serde_json::json!({ "profile_id": profile.id.to_string(), "code": code });
-  if let Err(e) = crate::events::emit("launch-notice", payload) {
-    log::warn!("Event emit failed event=launch-notice err=\"{e}\"");
-  }
+  gate_exit(profile, upstream, gate).await
 }
 
 async fn gate_exit(
@@ -594,22 +553,21 @@ mod tests {
     assert!(route_verdict(true, true, true).is_ok());
   }
 
-  fn profile_with(fingerprint: &str) -> BrowserProfile {
-    let mut profile = BrowserProfile {
+  fn profile_with(seed: u64) -> BrowserProfile {
+    BrowserProfile {
       id: uuid::Uuid::new_v4(),
       browser: "fury".into(),
+      fury_config: Some(crate::fury::persona::FuryConfig {
+        persona: crate::profile::fury_migration::persona_for_os(Some("windows")),
+        seed,
+      }),
       ..Default::default()
-    };
-    profile.wayfern_config = Some(crate::wayfern_config::WayfernConfig {
-      fingerprint: Some(fingerprint.to_string()),
-      ..Default::default()
-    });
-    profile
+    }
   }
 
   #[test]
   fn consent_token_authorizes_exactly_one_launch() {
-    let profile = profile_with(r#"{"timezone":"Europe/Berlin"}"#);
+    let profile = profile_with(7);
     let token = mint_consent(&profile, "http://gw:1");
     assert!(redeem_consent(&token, &profile, "http://gw:1").is_ok());
     // Replaying it must fail, so a leaked token cannot re-authorize.
@@ -618,18 +576,18 @@ mod tests {
 
   #[test]
   fn consent_token_is_rejected_for_a_different_profile() {
-    let profile = profile_with(r#"{"timezone":"Europe/Berlin"}"#);
-    let other = profile_with(r#"{"timezone":"Europe/Berlin"}"#);
+    let profile = profile_with(7);
+    let other = profile_with(7);
     let token = mint_consent(&profile, "http://gw:1");
     assert!(redeem_consent(&token, &other, "http://gw:1").is_err());
   }
 
   #[test]
   fn consent_token_is_rejected_after_the_fingerprint_changes() {
-    let profile = profile_with(r#"{"timezone":"Europe/Berlin"}"#);
+    let profile = profile_with(7);
     let token = mint_consent(&profile, "http://gw:1");
 
-    let mut regenerated = profile_with(r#"{"timezone":"America/New_York"}"#);
+    let mut regenerated = profile_with(8);
     regenerated.id = profile.id;
     assert!(redeem_consent(&token, &regenerated, "http://gw:1").is_err());
   }
@@ -638,21 +596,21 @@ mod tests {
   fn consent_token_is_rejected_after_the_exit_changes() {
     // The reason a bare `bypass: bool` is not enough: consent granted for one
     // proxy must not authorize a launch through another.
-    let profile = profile_with(r#"{"timezone":"Europe/Berlin"}"#);
+    let profile = profile_with(7);
     let token = mint_consent(&profile, "http://gw:1");
     assert!(redeem_consent(&token, &profile, "http://other:2").is_err());
   }
 
   #[test]
   fn an_unknown_token_is_rejected() {
-    let profile = profile_with(r#"{"timezone":"Europe/Berlin"}"#);
+    let profile = profile_with(7);
     let err = redeem_consent("deadbeef", &profile, "http://gw:1").unwrap_err();
     assert!(err.contains("LAUNCH_CONSENT_EXPIRED"), "{err}");
   }
 
   #[test]
   fn expired_tokens_are_swept_and_rejected() {
-    let profile = profile_with(r#"{"timezone":"Europe/Berlin"}"#);
+    let profile = profile_with(7);
     let token = mint_consent(&profile, "http://gw:1");
     // Back-date it past the TTL.
     {
@@ -734,69 +692,20 @@ mod tests {
   }
 
   #[test]
-  fn a_profile_that_can_verify_nothing_reports_no_pending_probe() {
-    // `exit_probe_pending` promises the user the launch "will check it while
-    // starting and stop if it doesn't match". A fingerprint with no locale at
-    // all leaves the probe nothing to compare, so that promise cannot be kept.
-    let bare = profile_with(r#"{"platform":"Win32"}"#);
-    assert!(!fingerprint_consistency::can_verify_anything(&bare));
+  fn a_fury_profile_has_nothing_to_verify_before_launch() {
+    // Fury takes the timezone and language from the exit, so a probe would
+    // compare nothing and the launch must not promise a check.
+    let profile = profile_with(7);
+    assert!(!fingerprint_consistency::can_verify_anything(&profile));
     assert_eq!(
-      fingerprint_consistency::unverifiable_dimensions(&bare),
+      fingerprint_consistency::unverifiable_dimensions(&profile),
       vec!["timezone", "language"]
     );
-
-    let located = profile_with(r#"{"timezone":"Europe/Berlin","language":"de-DE"}"#);
-    assert!(fingerprint_consistency::can_verify_anything(&located));
-    assert!(fingerprint_consistency::unverifiable_dimensions(&located).is_empty());
-  }
-
-  #[test]
-  fn a_profile_with_edits_launches_with_a_notice_without_the_plan() {
-    let mut edited = profile_with(r#"{"timezone":"Europe/Berlin"}"#);
-    if let Some(config) = edited.wayfern_config.as_mut() {
-      config.identity_id = Some("identity-1".into());
-      config.identity_overrides = Some(r#"{"hardwareConcurrency":8}"#.into());
-    }
-    assert_eq!(
-      unapplied_edits_notice(&edited, false),
-      Some("FINGERPRINT_EDITS_NOT_APPLIED")
-    );
-    assert_eq!(
-      unapplied_edits_notice(&edited, true),
-      None,
-      "a plan with fingerprint edits never sees the notice"
-    );
-  }
-
-  #[test]
-  fn a_profile_without_edits_never_gets_the_notice() {
-    let mut plain = profile_with(r#"{"timezone":"Europe/Berlin"}"#);
-    if let Some(config) = plain.wayfern_config.as_mut() {
-      config.identity_id = Some("identity-1".into());
-    }
-    assert_eq!(unapplied_edits_notice(&plain, false), None);
-
-    let mut emptied = plain.clone();
-    if let Some(config) = emptied.wayfern_config.as_mut() {
-      config.identity_overrides = Some("{}".into());
-    }
-    assert_eq!(
-      unapplied_edits_notice(&emptied, false),
-      None,
-      "an empty edit set is no edit"
-    );
-
-    let no_config = BrowserProfile {
-      id: uuid::Uuid::new_v4(),
-      browser: "fury".into(),
-      ..Default::default()
-    };
-    assert_eq!(unapplied_edits_notice(&no_config, false), None);
   }
 
   #[tokio::test]
   async fn gate_allows_a_direct_connection_without_measuring() {
-    let profile = profile_with(r#"{"timezone":"Europe/Berlin"}"#);
+    let profile = profile_with(7);
     assert!(
       enforce_fingerprint_gate(&profile, None, &FingerprintGate::Enforce)
         .await
@@ -809,7 +718,7 @@ mod tests {
     // A profile that declares no route has no upstream either — that pairing is
     // the only one the launcher can actually produce. It must return without
     // measuring anything, so this stays a pure unit test with no network.
-    let profile = profile_with(r#"{"timezone":"Europe/Berlin"}"#);
+    let profile = profile_with(7);
     assert!(
       enforce_fingerprint_gate(&profile, None, &FingerprintGate::Enforce)
         .await
@@ -823,7 +732,7 @@ mod tests {
     // exit, so consent is minted under DIRECT_EXIT_IDENTITY. If the gate then
     // redeemed against the proxy/VPN identity instead, "Launch anyway" would
     // fail forever and the profile could never be started.
-    let mut profile = profile_with(r#"{"timezone":"Europe/Berlin"}"#);
+    let mut profile = profile_with(7);
     profile.vpn_id = Some("vpn-with-no-port".into());
 
     let token = mint_consent(&profile, DIRECT_EXIT_IDENTITY);

@@ -27,7 +27,6 @@ export { getCurrentOS } from "@/lib/platform";
  */
 export function getBrowserDisplayName(browserType: string): string {
   const browserNames: Record<string, string> = {
-    wayfern: "Wayfern",
     fury: "Fury",
   };
 
@@ -41,7 +40,7 @@ export function getBrowserDisplayName(browserType: string): string {
  */
 export function getBrowserIcon(browserType: string) {
   switch (browserType) {
-    case "wayfern":
+    case "fury":
       return FaChrome;
     default:
       return FaExclamationTriangle;
@@ -56,7 +55,6 @@ export function getSourceBrowserIcon(browserType: string) {
     case "chrome-dev":
     case "chrome-canary":
     case "chromium":
-    case "wayfern":
       return FaChrome;
     case "edge":
     case "msedge":
@@ -103,33 +101,32 @@ export function getProfileNativeOs(profile: {
   return os === "macos" || os === "windows" || os === "linux" ? os : undefined;
 }
 
-/**
- * Whether a profile cannot run on this computer because a browser bound to
- * its OS created it elsewhere. Mirrors `BrowserProfile::is_cross_os`: a
- * Wayfern profile runs on every OS, so it is never cross-OS.
- */
-/** Engines the synchronizer can mirror: Chromium driven over CDP. */
+/** Engines the synchronizer can mirror: Chromium driven over CDP (Fury). */
 export function isSyncableProfile(profile: { browser: string }): boolean {
-  return profile.browser === "wayfern" || profile.browser === "fury";
+  return profile.browser === "fury";
 }
 
+/**
+ * Whether a profile cannot run on this computer because a browser bound to
+ * its OS created it elsewhere. Mirrors `BrowserProfile::is_cross_os`: a Fury
+ * profile runs on every OS, so it is never cross-OS.
+ */
 export function isCrossOsProfile(profile: {
   browser: string;
   host_os?: string;
-  wayfern_config?: { os?: string };
 }): boolean {
-  if (profile.browser === "wayfern") return false;
-  const profileOs = profile.host_os || profile.wayfern_config?.os;
+  if (profile.browser === "fury") return false;
+  const profileOs = profile.host_os;
   if (!profileOs) return false;
   return profileOs !== getCurrentOS();
 }
 
 /**
- * Whether the agent can work in this profile: a Chromium engine it drives
- * over CDP (Wayfern, or Fury with the local engine and page fallbacks).
+ * Whether the agent can work in this profile: Fury, driven over CDP with the
+ * local engine and page fallbacks.
  */
 export function isAgentProfile(profile: { browser: string }): boolean {
-  return profile.browser === "wayfern" || profile.browser === "fury";
+  return profile.browser === "fury";
 }
 
 export function getOSDisplayName(os: string): string {

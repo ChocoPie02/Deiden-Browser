@@ -247,7 +247,6 @@ mod synchronizer;
 mod system_proxy;
 pub mod traffic_stats;
 mod wayfern_cdp;
-mod wayfern_config;
 mod whats_new;
 mod window_decorations;
 // mod theme_detector; // removed: theme detection handled in webview via CSS prefers-color-scheme
@@ -301,9 +300,9 @@ use profile::manager::{
   bulk_update_profiles, check_browser_status, clone_profile, create_browser_profile_new,
   delete_profile, list_browser_profiles, list_fury_personas, rename_profile,
   update_profile_clear_on_close, update_profile_dns_blocklist, update_profile_dns_server,
-  update_profile_launch_hook, update_profile_note, update_profile_proxy,
-  update_profile_proxy_bypass_rules, update_profile_start_urls, update_profile_tags,
-  update_profile_vpn, update_profile_window_color, update_wayfern_config,
+  update_profile_launch_args, update_profile_launch_hook, update_profile_note,
+  update_profile_proxy, update_profile_proxy_bypass_rules, update_profile_start_urls,
+  update_profile_tags, update_profile_vpn, update_profile_window_color,
 };
 
 use profile::trash::{
@@ -3507,6 +3506,7 @@ pub fn run_with_builder(
       update_profile_tags,
       update_profile_note,
       update_profile_clear_on_close,
+      update_profile_launch_args,
       update_profile_launch_hook,
       update_profile_window_color,
       update_profile_proxy_bypass_rules,
@@ -3614,7 +3614,6 @@ pub fn run_with_builder(
       import_proxies_json,
       parse_txt_proxies,
       import_proxies_from_parsed,
-      update_wayfern_config,
       get_profile_groups,
       get_groups_with_profile_counts,
       create_profile_group,

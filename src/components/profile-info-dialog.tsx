@@ -40,6 +40,12 @@ import {
   LuX,
 } from "react-icons/lu";
 import { DnsServerField } from "@/components/dns-server-field";
+import {
+  type FurySettingsDraft,
+  FurySettingsForm,
+  furySettingsOf,
+  saveFurySettings,
+} from "@/components/fury-settings-form";
 import { LogViewer } from "@/components/log-viewer";
 import { NetworkRequestsPanel } from "@/components/network-requests-panel";
 import { ProfileHandoffStatus } from "@/components/profile-handoff-status";
@@ -64,7 +70,6 @@ import { ProfileLaunchActivity } from "@/components/profile-launch-activity";
 import { ProfileMetadataCard } from "@/components/profile-metadata-card";
 import { ExportProfileSection } from "@/components/profile-transfer";
 import { RestorePoints } from "@/components/restore-points";
-import { SharedFingerprintConfigForm } from "@/components/shared-fingerprint-config-form";
 import { ProfileTotpSection } from "@/components/totp-code";
 import { AnimatedSwitch } from "@/components/ui/animated-switch";
 import { Button } from "@/components/ui/button";
@@ -107,7 +112,6 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { LaunchArgumentsEditor } from "@/components/wayfern-config-form";
 import { WindowDragArea } from "@/components/window-drag-area";
 import { useInputModality } from "@/hooks/use-input-modality";
 import { useMotionAllowed } from "@/hooks/use-motion-allowed";
@@ -131,7 +135,6 @@ import type {
   ProfileGroup,
   StoredProxy,
   VpnConfig,
-  WayfernConfig,
 } from "@/types";
 
 /** What the sidebar sections and the header open. They find an action by
@@ -167,7 +170,6 @@ interface ProfileInfoDialogProps {
   vpnConfigs: VpnConfig[];
   onOpenProfileSyncDialog?: (profile: BrowserProfile) => void;
   onAssignProfilesToGroup?: (profileIds: string[]) => void;
-  onConfigureWayfern?: (profile: BrowserProfile) => void;
   onCopyCookiesToProfile?: (profile: BrowserProfile) => void;
   onOpenCookieManagement?: (profile: BrowserProfile) => void;
   onAssignExtensionGroup?: (profileIds: string[]) => void;
@@ -701,7 +703,6 @@ function ProfileInfoContents({
   vpnConfigs,
   onOpenProfileSyncDialog,
   onAssignProfilesToGroup,
-  onConfigureWayfern,
   onCopyCookiesToProfile,
   onOpenCookieManagement,
   onAssignExtensionGroup,
@@ -784,7 +785,7 @@ function ProfileInfoContents({
   if (!profile) return null;
 
   const ProfileIcon = getProfileIcon(profile);
-  const isWayfern = profile.browser === "wayfern";
+  const isFury = profile.browser === "fury";
   const isDeleteDisabled = isRunning;
 
   const proxyName = profile.proxy_id
@@ -846,17 +847,6 @@ function ProfileInfoContents({
       disabled: isDisabled,
     },
     {
-      id: "fingerprint",
-      icon: <LuFingerprint className="size-4" />,
-      label: t("profiles.actions.changeFingerprint"),
-      onClick: () => {
-        handleAction(() => onConfigureWayfern?.(profile));
-      },
-      // Viewing and editing fingerprints both require an active paid plan.
-      disabled: isDisabled || !crossOsUnlocked,
-      hidden: !isWayfern || !onConfigureWayfern,
-    },
-    {
       id: "synchronizer",
       icon: <LuUsers className="size-4" />,
       label: t("profiles.synchronizer.launchWithSync"),
@@ -874,8 +864,7 @@ function ProfileInfoContents({
         handleAction(() => onCopyCookiesToProfile?.(profile));
       },
       disabled: isDisabled,
-      hidden:
-        !isWayfern || profile.ephemeral === true || !onCopyCookiesToProfile,
+      hidden: !isFury || profile.ephemeral === true || !onCopyCookiesToProfile,
     },
     {
       id: "cookiesManage",
@@ -885,8 +874,7 @@ function ProfileInfoContents({
         handleAction(() => onOpenCookieManagement?.(profile));
       },
       disabled: isDisabled,
-      hidden:
-        !isWayfern || profile.ephemeral === true || !onOpenCookieManagement,
+      hidden: !isFury || profile.ephemeral === true || !onOpenCookieManagement,
     },
     {
       id: "saveTemplate",
@@ -1053,7 +1041,7 @@ function ProfileInfoLayout({
   // hidden outright, which left no way to discover that and read as the app
   // being broken or the plan lacking the feature. Keep them listed and explain.
   const isEphemeral = profile.ephemeral === true;
-  const isWayfernProfile = profile.browser === "wayfern";
+  const isFuryProfile = profile.browser === "fury";
 
   const deleteAction = findAction("delete");
   const fingerprintAction = findAction("fingerprint");
@@ -1096,7 +1084,7 @@ function ProfileInfoLayout({
     };
   }, [profile.id, cookiesSupported, isRunning]);
 
-  const showCookies = !!cookiesAction || (isEphemeral && isWayfernProfile);
+  const showCookies = !!cookiesAction || (isEphemeral && isFuryProfile);
   const showExtensions = !!extensionAction || isEphemeral;
   const showSync = !!syncAction || isEphemeral;
   // Nothing to carry: an ephemeral profile keeps no data between launches
@@ -1548,7 +1536,7 @@ function ProfileInfoLayout({
                     />
                   ))}
                 <div className="flex flex-col gap-5">
-                  {isWayfernProfile && (
+                  {isFuryProfile && (
                     <DebugEndpointBlock
                       profile={profile}
                       isRunning={runningHere}
@@ -1645,7 +1633,7 @@ function ProfileInfoLayout({
 
             {section === "activity" && (
               <div className="flex flex-col gap-8">
-                {isWayfernProfile && (
+                {isFuryProfile && (
                   <div className="flex flex-col gap-3">
                     <SectionHeader
                       icon={<LuActivity className="size-4" />}
@@ -2732,8 +2720,7 @@ function StorageStateBlock({
   );
 }
 
-// Inline fingerprint editor. Reuses SharedFingerprintConfigForm so the same
-// field set as the standalone dialog is available without opening a nested modal.
+// Inline editor of the profile's Fury device and launch switches.
 function FingerprintSectionInline({
   profile,
   isDisabled,
@@ -2745,21 +2732,21 @@ function FingerprintSectionInline({
   crossOsUnlocked: boolean;
   t: TFunction;
 }) {
-  const initial = JSON.stringify(profile.wayfern_config ?? {});
-  const [wayfernConfig, setWayfernConfig] = React.useState<WayfernConfig>(
-    () => profile.wayfern_config ?? {},
+  const initial = JSON.stringify(furySettingsOf(profile));
+  const [draft, setDraft] = React.useState<FurySettingsDraft>(() =>
+    furySettingsOf(profile),
   );
   const [isSaving, setIsSaving] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const { saved, flash, clear } = useSavedFlash();
-  const isWayfern = profile.browser === "wayfern";
-  const dirty = isWayfern && JSON.stringify(wayfernConfig) !== initial;
+  const isFury = profile.browser === "fury";
+  const dirty = isFury && JSON.stringify(draft) !== initial;
 
   // Keyed on the stored value, not the object: a profile list refresh hands a
-  // new object with the same config and must not wipe the draft.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `initial` is the stored config
+  // new object with the same settings and must not wipe the draft.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `initial` is the stored settings
   React.useEffect(() => {
-    setWayfernConfig(profile.wayfern_config ?? {});
+    setDraft(furySettingsOf(profile));
     setError(null);
   }, [initial]);
 
@@ -2767,10 +2754,8 @@ function FingerprintSectionInline({
     setIsSaving(true);
     setError(null);
     try {
-      await invoke("update_wayfern_config", {
-        profileId: profile.id,
-        config: wayfernConfig,
-      });
+      await saveFurySettings(profile, draft);
+      setDraft((current) => ({ ...current, newSeed: false }));
       flash();
       return true;
     } catch (e) {
@@ -2782,7 +2767,7 @@ function FingerprintSectionInline({
   };
 
   const discard = () => {
-    setWayfernConfig(profile.wayfern_config ?? {});
+    setDraft(furySettingsOf(profile));
     setError(null);
   };
 
@@ -2793,7 +2778,7 @@ function FingerprintSectionInline({
     label: t("profileInfo.sections.fingerprint"),
   });
 
-  if (!isWayfern) {
+  if (!isFury) {
     return (
       <div className="flex flex-col gap-3">
         <SectionHeader
@@ -2807,16 +2792,6 @@ function FingerprintSectionInline({
     );
   }
 
-  const onWayfernChange = (key: keyof WayfernConfig, value: unknown) => {
-    setWayfernConfig((prev) => ({ ...prev, [key]: value }));
-    setError(null);
-    clear();
-  };
-
-  const hasCustomValues = Boolean(
-    profile.wayfern_config?.identity_overrides?.trim(),
-  );
-
   return (
     <div className="flex flex-col gap-3">
       <SectionHeader
@@ -2827,45 +2802,16 @@ function FingerprintSectionInline({
         {t("profileInfo.sectionDesc.fingerprint")}
       </p>
 
-      {crossOsUnlocked ? (
-        <SharedFingerprintConfigForm
-          config={wayfernConfig}
-          onConfigChange={onWayfernChange}
-          forceAdvanced={true}
-          readOnly={isDisabled}
-          crossOsUnlocked={crossOsUnlocked}
-          limitedMode={false}
-          profileVersion={profile.version}
-          profileBrowser={profile.browser}
-          profileId={profile.id}
-          nativeOS={getProfileNativeOs(profile)}
-        />
-      ) : (
-        <>
-          <div className="flex flex-col items-center gap-3 rounded-lg bg-foreground/5 p-6 text-center">
-            <LuLock className="size-4 shrink-0 text-muted-foreground" />
-            <h3 className="text-sm font-medium text-foreground">
-              {t("profileInfo.fingerprint.lockedTitle")}
-            </h3>
-            <p className="max-w-[48ch] text-sm text-pretty text-muted-foreground">
-              {t("profileInfo.fingerprint.lockedDescription")}
-            </p>
-            {hasCustomValues && (
-              <p
-                data-slot="profile-fingerprint-overrides-kept"
-                className="max-w-[48ch] text-xs text-pretty text-muted-foreground"
-              >
-                {t("profileInfo.fingerprint.customValuesKept")}
-              </p>
-            )}
-          </div>
-          <LaunchArgumentsEditor
-            config={wayfernConfig}
-            onConfigChange={onWayfernChange}
-            readOnly={isDisabled}
-          />
-        </>
-      )}
+      <FurySettingsForm
+        draft={draft}
+        onChange={(next) => {
+          setDraft(next);
+          setError(null);
+          clear();
+        }}
+        readOnly={isDisabled}
+        editDevice={crossOsUnlocked}
+      />
 
       <DraftSaveBar
         dirty={dirty}

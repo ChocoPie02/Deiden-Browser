@@ -5102,12 +5102,12 @@ impl McpServer {
             },
             "browser": {
               "type": "string",
-              "enum": ["wayfern", "fury"],
-              "description": "Browser engine to use"
+              "enum": ["fury"],
+              "description": "Browser engine (optional; Fury is the only one)"
             },
             "fury_persona": {
               "type": "string",
-              "description": "Fury only: the built-in persona id to present (default: the first one)"
+              "description": "The built-in Fury persona id to present (default: the first one)"
             },
             "proxy_id": {
               "type": "string",
@@ -5148,7 +5148,7 @@ impl McpServer {
               "description": "Optional. DNS server the profile resolves names with, through its own proxy or VPN: https://host/path (DNS over HTTPS), tls://host[:port] (DNS over TLS), tcp://host[:port] (plain DNS) or a bare host[:port]. A bare address of a well-known public resolver such as 1.1.1.1 uses its DNS over HTTPS endpoint. If the server does not answer, connections fail instead of falling back to the proxy's resolver. Omit it to let the proxy resolve names."
             }
           },
-          "required": ["name", "browser"]
+          "required": ["name"]
         }),
       },
       McpTool {
@@ -5277,7 +5277,7 @@ impl McpServer {
             "launch_args": {
               "type": "array",
               "items": { "type": "string" },
-              "description": "Wayfern command-line switches, replacing the current ones (empty array to remove). Each string is one --name or --name=value argument, at most 64. Only supported switches are accepted (for example --disable-gpu, --mute-audio, --disable-features=Name), never one Donut manages. Needs a plan with browser automation. Takes effect at the next launch; get_profile shows them as wayfern_config.launch_args."
+              "description": "Chromium command-line switches, replacing the current ones (empty array to remove). Each string is one --name or --name=value argument, at most 64. Only supported switches are accepted (for example --disable-gpu, --mute-audio, --disable-features=Name), never one Deiden manages. Needs a plan with browser automation. Takes effect at the next launch; get_profile shows them as launch_args."
             }
           },
           "required": ["profile_id"]
@@ -5781,7 +5781,7 @@ impl McpServer {
       McpTool {
         name: "update_profile_fingerprint".to_string(),
         description:
-          "Update the fingerprint configuration for a Wayfern profile. Requires an active Pro subscription."
+          "Change a profile's Fury persona or seed, and its launch switches. Requires a plan with fingerprint editing. Takes effect at the next launch; the profile must be stopped."
             .to_string(),
         input_schema: serde_json::json!({
           "type": "object",
@@ -5790,27 +5790,29 @@ impl McpServer {
               "type": "string",
               "description": "The UUID of the profile to update"
             },
-            "fingerprint": {
+            "fury_persona": {
               "type": "string",
-              "description": "JSON string of the fingerprint configuration, or null to clear"
+              "description": "A built-in persona id (see list_fury_personas in the app or get_profile_fingerprint). A new persona comes with a new seed."
             },
-            "os": {
-              "type": "string",
-              "enum": ["windows", "macos", "linux"],
-              "description": "Operating system for fingerprint generation"
-            },
-            "restore_session": {
+            "new_seed": {
               "type": "boolean",
-              "description": "Reopen the windows and tabs of the last session on an interactive launch (default: true). Automation runs never restore."
-            },
-            "webrtc_mode": {
-              "type": "string",
-              "enum": ["auto", "tcp_only", "block"],
-              "description": "How WebRTC may reach the network: auto (default), tcp_only (publish only the proxy's exit address), or block (no ICE candidates at all)"
+              "description": "Give the profile a new seed for its persona: new canvas, WebGL and audio noise, a new device to every site"
             },
             "randomize_fingerprint_on_launch": {
               "type": "boolean",
-              "description": "Whether to generate a new fingerprint on every launch"
+              "description": "Use a new seed at every launch, never stored"
+            },
+            "restore_session": {
+              "type": "boolean",
+              "description": "Reopen the windows and tabs of the last session (default: true)"
+            },
+            "block_images": {
+              "type": "boolean",
+              "description": "Load pages without images"
+            },
+            "block_webgl": {
+              "type": "boolean",
+              "description": "Turn WebGL off"
             }
           },
           "required": ["profile_id"]
@@ -8679,37 +8681,27 @@ impl McpServer {
         message: "Missing name".to_string(),
         data: None,
       })?;
+    // Fury is the one engine; "wayfern" from older clients makes a Fury
+    // profile too.
     let browser = arguments
       .get("browser")
       .and_then(|v| v.as_str())
-      .ok_or_else(|| McpError {
-        code: -32602,
-        message: "Missing browser".to_string(),
-        data: None,
-      })?;
-
-    let is_fury = browser == "fury";
-    if browser != "wayfern" && !is_fury {
+      .unwrap_or("fury");
+    if browser != "wayfern" && browser != "fury" {
       return Err(McpError {
         code: -32602,
-        message: "browser must be 'wayfern' or 'fury'".to_string(),
+        message: "browser must be 'fury'".to_string(),
         data: None,
       });
     }
-    let fury_config = if is_fury {
-      Some(
-        crate::profile::manager::fury_config_for(
-          arguments.get("fury_persona").and_then(|v| v.as_str()),
-        )
-        .map_err(|e| McpError {
-          code: -32602,
-          message: e,
-          data: None,
-        })?,
-      )
-    } else {
-      None
-    };
+    let fury_config = crate::profile::manager::fury_config_for(
+      arguments.get("fury_persona").and_then(|v| v.as_str()),
+    )
+    .map_err(|e| McpError {
+      code: -32602,
+      message: e,
+      data: None,
+    })?;
 
     let proxy_id = arguments
       .get("proxy_id")
@@ -8731,20 +8723,6 @@ impl McpServer {
           .collect()
       })
     });
-
-    // Pick the latest downloaded version for this browser; Fury runs its
-    // pinned core, downloaded below when missing.
-    let registry = crate::downloaded_browsers_registry::DownloadedBrowsersRegistry::instance();
-    let mut versions = registry.get_downloaded_versions(browser);
-    versions.sort_by(|a, b| crate::api_client::compare_versions(b, a));
-    let latest = versions.into_iter().next();
-    if !is_fury && latest.is_none() {
-      return Err(McpError {
-        code: -32000,
-        message: format!("No downloaded version found for {browser}. Download it first."),
-        data: None,
-      });
-    }
 
     // The guard is dropped before the await below. Binding `app_handle` as a
     // REFERENCE out of `inner` keeps the engine's single global mutex locked
@@ -8779,16 +8757,13 @@ impl McpServer {
         data: None,
       });
     }
-    let version = match (is_fury, latest) {
-      (true, _) => crate::profile::manager::ready_fury_core(&app_handle)
-        .await
-        .map_err(|e| McpError {
-          code: -32000,
-          message: format!("Fury core download failed: {e}"),
-          data: None,
-        })?,
-      (false, latest) => latest.unwrap_or_default(),
-    };
+    crate::profile::manager::ready_fury_core(&app_handle)
+      .await
+      .map_err(|e| McpError {
+        code: -32000,
+        message: format!("Fury core download failed: {e}"),
+        data: None,
+      })?;
     let start_urls = arguments
       .get("start_urls")
       .and_then(|v| v.as_array())
@@ -8821,12 +8796,11 @@ impl McpServer {
       .create_profile_with_group(
         &app_handle,
         name,
-        browser,
-        &version,
         "stable",
         proxy_id,
         None,
-        None,
+        Some(fury_config),
+        Vec::new(),
         group_id,
         ephemeral,
         None,
@@ -8849,15 +8823,6 @@ impl McpServer {
           data: None,
         }
       })?;
-
-    if let Some(config) = fury_config {
-      profile =
-        crate::profile::manager::attach_fury_config(&profile, config).map_err(|e| McpError {
-          code: -32000,
-          message: format!("Profile created but its persona was not saved: {e}"),
-          data: None,
-        })?;
-    }
 
     if temporary {
       profile = ProfileManager::instance()
@@ -10678,115 +10643,33 @@ impl McpServer {
         data: None,
       })?;
 
-    let fingerprint = arguments.get("fingerprint").and_then(|v| v.as_str());
-    let os = arguments.get("os").and_then(|v| v.as_str());
-    let restore_session = arguments
-      .get("restore_session")
-      .and_then(serde_json::Value::as_bool);
-    let webrtc_mode = match arguments.get("webrtc_mode").and_then(|v| v.as_str()) {
-      Some(mode) if crate::wayfern_config::WebRtcMode::parse(mode).is_some() => {
-        Some(mode.to_string())
-      }
-      Some(mode) => {
-        return Err(McpError {
-          code: -32602,
-          message: format!("Unknown webrtc_mode {mode:?}; expected auto, tcp_only or block"),
-          data: None,
-        })
-      }
-      None => None,
+    let flag = |key: &str| arguments.get(key).and_then(serde_json::Value::as_bool);
+    let patch = crate::profile::patch::ProfilePatch {
+      fury_persona: arguments
+        .get("fury_persona")
+        .and_then(|v| v.as_str())
+        .map(str::to_string),
+      new_device: flag("new_seed").unwrap_or(false),
+      randomize_fingerprint_on_launch: flag("randomize_fingerprint_on_launch"),
+      restore_session: flag("restore_session"),
+      block_images: flag("block_images"),
+      block_webgl: flag("block_webgl"),
+      ..Default::default()
     };
-    let randomize = arguments
-      .get("randomize_fingerprint_on_launch")
-      .and_then(|v| v.as_bool());
-
-    if let Some(os_val) = os {
-      if !CLOUD_AUTH.is_fingerprint_os_allowed(Some(os_val)).await {
-        return Err(McpError {
-          code: -32000,
-          message: format!(
-            "OS spoofing to '{}' requires an active Pro subscription",
-            os_val
-          ),
-          data: None,
-        });
-      }
-    }
-
-    let profiles = ProfileManager::instance()
-      .list_profiles()
+    let profile = ProfileManager::instance()
+      .find_profile(profile_id)
       .map_err(|e| McpError {
         code: -32000,
-        message: format!("Failed to list profiles: {e}"),
+        message: format!("Profile not found: {e}"),
         data: None,
       })?;
-
-    let profile = profiles
-      .iter()
-      .find(|p| p.id.to_string() == profile_id)
-      .ok_or_else(|| McpError {
-        code: -32000,
-        message: format!("Profile not found: {profile_id}"),
+    ProfileManager::instance()
+      .apply_patch(&[profile_id.to_string()], patch)
+      .map_err(|e| McpError {
+        code: -32602,
+        message: format!("Failed to update the fingerprint: {e}"),
         data: None,
       })?;
-
-    // The guard is dropped before the await below. Binding `app_handle` as a
-    // REFERENCE out of `inner` keeps the engine's single global mutex locked
-    // for the whole operation — and `handle_message` needs that same mutex to
-    // validate the session on every request, and to serve `initialize`. So a
-    // launch that takes twenty seconds froze every other MCP message on this
-    // desktop for twenty seconds: the agent's own follow-up calls, a second
-    // agent, the website console, and even a brand-new client trying to open a
-    // session. The batch handlers already clone-and-drop for exactly this
-    // reason; the single-profile ones did not.
-    let app_handle = {
-      let inner = self.inner.lock().await;
-      inner
-        .app_handle
-        .as_ref()
-        .ok_or_else(|| McpError {
-          code: -32000,
-          message: "MCP server not properly initialized".to_string(),
-          data: None,
-        })?
-        .clone()
-    };
-
-    match profile.browser.as_str() {
-      "wayfern" => {
-        let mut config = profile.wayfern_config.as_ref().cloned().unwrap_or_default();
-        if let Some(fp) = fingerprint {
-          config.fingerprint = Some(fp.to_string());
-        }
-        if let Some(os_val) = os {
-          config.os = Some(os_val.to_string());
-        }
-        if let Some(r) = randomize {
-          config.randomize_fingerprint_on_launch = Some(r);
-        }
-        if let Some(restore) = restore_session {
-          config.restore_session = Some(restore);
-        }
-        if let Some(mode) = webrtc_mode {
-          config.webrtc_mode = Some(mode);
-        }
-        ProfileManager::instance()
-          .update_wayfern_config(app_handle.clone(), profile_id, config)
-          .await
-          .map_err(|e| McpError {
-            code: -32000,
-            message: format!("Failed to update wayfern config: {e}"),
-            data: None,
-          })?;
-      }
-      _ => {
-        return Err(McpError {
-          code: -32000,
-          message: "MCP only supports Wayfern profiles".to_string(),
-          data: None,
-        })
-      }
-    }
 
     Ok(serde_json::json!({
       "content": [{
@@ -16052,19 +15935,19 @@ mod tests {
       .find(|tool| tool["name"] == "update_profile_fingerprint")
       .expect("update_profile_fingerprint is advertised");
     let properties = &update["inputSchema"]["properties"];
-    for field in ["restore_session", "webrtc_mode"] {
+    for field in [
+      "fury_persona",
+      "new_seed",
+      "restore_session",
+      "block_images",
+      "block_webgl",
+    ] {
       assert!(
         properties.get(field).is_some(),
-        "{field} must be settable through the tool that owns the Wayfern config"
+        "{field} must be settable through the tool that owns the device"
       );
     }
-    assert_eq!(
-      properties["webrtc_mode"]["enum"],
-      serde_json::json!(["auto", "tcp_only", "block"]),
-      "the modes offered must be the modes the launcher understands"
-    );
-    // A mode the launcher would silently read as `auto` is refused instead.
-    assert!(crate::wayfern_config::WebRtcMode::parse("sideways").is_none());
+    assert!(properties.get("webrtc_mode").is_none());
   }
 
   #[tokio::test]

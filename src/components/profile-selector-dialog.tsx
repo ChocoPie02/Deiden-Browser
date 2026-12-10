@@ -40,6 +40,7 @@ import { useProxyEvents } from "@/hooks/use-proxy-events";
 import { useVpnEvents } from "@/hooks/use-vpn-events";
 import { translateBackendError } from "@/lib/backend-errors";
 import { getOSDisplayName, getOSIcon } from "@/lib/browser-utils";
+import { profileFingerprintOs } from "@/lib/fury-personas";
 import { MOTION_SPRING } from "@/lib/motion";
 import { paletteScore } from "@/lib/palette-search";
 import { showErrorToast } from "@/lib/toast-utils";
@@ -348,7 +349,7 @@ export function ProfileSelectorDialog({
                       : browserState.getProfileTooltipContent(profile);
                     const route = routeOf(profile);
                     const group = groupOf(profile);
-                    const os = profile.wayfern_config?.os ?? profile.host_os;
+                    const os = profileFingerprintOs(profile) ?? profile.host_os;
                     const OsIcon = os ? getOSIcon(os) : null;
                     return (
                       <CommandItem

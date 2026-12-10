@@ -141,7 +141,7 @@ fn log_err(err: &str, profile: &BrowserProfile) -> String {
 }
 
 /// Outcomes the person meets as a dialog or a notice, not a fault.
-const LAUNCH_BLOCK_CODES: [&str; 13] = [
+const LAUNCH_BLOCK_CODES: [&str; 11] = [
   "FINGERPRINT_EXIT_MISMATCH",
   "LAUNCH_CONSENT_EXPIRED",
   "PROFILE_RUNNING",
@@ -153,8 +153,6 @@ const LAUNCH_BLOCK_CODES: [&str; 13] = [
   "PROFILE_ROUTE_REQUIRED",
   "PROFILE_ROUTE_UNAVAILABLE",
   "LAUNCH_CANCELLED",
-  "WAYFERN_CROSS_OS_REQUIRES_PLAN",
-  "WAYFERN_CROSS_OS_PRIMARY_DEVICE",
 ];
 
 /// One line per failed launch. A coded error logs its code and detail only:

@@ -85,9 +85,10 @@ fn persona_missing() -> String {
 /// automation path in Deiden drives the browser through it.
 pub async fn launch(request: FuryLaunch<'_>) -> Result<BrowserLaunchResult, String> {
   let profile = request.profile;
-  let config = profile.fury_config.as_ref().ok_or_else(persona_missing)?;
+  let stored = profile.fury_config.as_ref().ok_or_else(persona_missing)?;
+  let config = launch::launch_config(stored, &profile.launch_options);
   let ctx = launch::profile_context(request.exit);
-  let core = launch::core_config(config, &ctx, request.exit.ip.as_deref())?;
+  let core = launch::core_config(&config, &ctx, request.exit.ip.as_deref())?;
 
   let port = match request.remote_debugging_port {
     Some(port) => port,
@@ -111,9 +112,8 @@ pub async fn launch(request: FuryLaunch<'_>) -> Result<BrowserLaunchResult, Stri
   let mut args = launch::build_args(&spec, &core);
   // The person's own switches, checked against the launch-arg whitelist when
   // they were saved.
-  if let Some(custom) = profile.wayfern_config.as_ref().map(|c| &c.launch_args) {
-    apply_launch_args(&mut args, custom);
-  }
+  launch::apply_launch_options(&mut args, &profile.launch_options);
+  apply_launch_args(&mut args, &profile.launch_args);
   crate::cookie_health::log_before_launch(&profile.id.to_string(), Path::new(request.profile_path));
 
   let (command, carrier) = launch::command(request.executable, &args, &core)?;

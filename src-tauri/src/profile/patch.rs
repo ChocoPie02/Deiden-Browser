@@ -48,15 +48,17 @@ pub struct ProfilePatch {
   pub clear_on_close: Option<bool>,
   #[serde(default)]
   pub randomize_fingerprint_on_launch: Option<bool>,
-  #[serde(default, deserialize_with = "present")]
-  pub webrtc_mode: Option<Option<String>>,
   #[serde(default)]
   pub block_images: Option<bool>,
   #[serde(default)]
   pub block_webgl: Option<bool>,
   #[serde(default)]
   pub restore_session: Option<bool>,
-  /// Drop the stored device, so the next launch generates a new one.
+  /// A built-in Fury persona id. A profile that changes persona gets a new
+  /// seed with it.
+  #[serde(default)]
+  pub fury_persona: Option<String>,
+  /// A new seed for the profile's persona: a new device.
   #[serde(default)]
   pub new_device: bool,
 }
@@ -128,17 +130,10 @@ impl ProfilePatch {
     if let Some(hook) = self.launch_hook.take() {
       self.launch_hook = Some(super::manager::validate_launch_hook(hook.as_deref())?);
     }
-    if let Some(mode) = self.webrtc_mode.take() {
-      let mode = match trimmed(mode) {
-        None => None,
-        Some(mode) => Some(
-          crate::wayfern_config::WebRtcMode::parse(&mode)
-            .ok_or_else(|| code("WEBRTC_MODE_INVALID"))?
-            .switch_value()
-            .to_string(),
-        ),
-      };
-      self.webrtc_mode = Some(mode);
+    if let Some(id) = self.fury_persona.take() {
+      let id = id.trim().to_string();
+      super::manager::fury_config_for(Some(&id))?;
+      self.fury_persona = Some(id);
     }
     if let Some(rules) = self.proxy_bypass_rules.take() {
       self.proxy_bypass_rules = Some(crate::bypass_rules::checked(rules)?);
@@ -207,36 +202,30 @@ impl ProfilePatch {
       profile.clear_on_close = clear && !profile.ephemeral && !profile.password_protected;
     }
 
-    let touches_device = self.randomize_fingerprint_on_launch.is_some()
-      || self.webrtc_mode.is_some()
-      || self.block_images.is_some()
-      || self.block_webgl.is_some()
-      || self.restore_session.is_some()
-      || self.new_device;
-    if touches_device {
-      let config = profile.wayfern_config.get_or_insert_with(Default::default);
-      if let Some(randomize) = self.randomize_fingerprint_on_launch {
-        config.randomize_fingerprint_on_launch = Some(randomize);
+    let options = &mut profile.launch_options;
+    if let Some(randomize) = self.randomize_fingerprint_on_launch {
+      options.randomize_fingerprint_on_launch = Some(randomize);
+    }
+    if let Some(block) = self.block_images {
+      options.block_images = Some(block);
+    }
+    if let Some(block) = self.block_webgl {
+      options.block_webgl = Some(block);
+    }
+    if let Some(restore) = self.restore_session {
+      options.restore_session = Some(restore);
+    }
+    if let Some(id) = &self.fury_persona {
+      let current = profile.fury_config.as_ref().map(|c| c.persona.id.as_str());
+      if current != Some(id.as_str()) {
+        if let Some(persona) = crate::fury::persona::builtin_persona(id) {
+          profile.fury_config = Some(crate::fury::persona::FuryConfig::new(persona));
+        }
       }
-      if let Some(mode) = &self.webrtc_mode {
-        config.webrtc_mode = mode.clone();
-        // The legacy switch would otherwise still read as `block`.
-        config.block_webrtc = None;
-      }
-      if let Some(block) = self.block_images {
-        config.block_images = Some(block);
-      }
-      if let Some(block) = self.block_webgl {
-        config.block_webgl = Some(block);
-      }
-      if let Some(restore) = self.restore_session {
-        config.restore_session = Some(restore);
-      }
-      if self.new_device {
-        config.fingerprint = None;
-        config.identity_id = None;
-        config.identity_baseline = None;
-        config.identity_overrides = None;
+    }
+    if self.new_device {
+      if let Some(config) = profile.fury_config.as_mut() {
+        *config = crate::fury::persona::FuryConfig::new(config.persona.clone());
       }
     }
 
@@ -289,7 +278,7 @@ mod tests {
       tags_add: vec!["new".into(), "keep".into()],
       tags_remove: vec!["drop".into()],
       note: Some(None),
-      webrtc_mode: Some(Some("block".into())),
+      block_images: Some(true),
       ..Default::default()
     };
     assert!(change.apply_to(&mut profile));
@@ -300,15 +289,7 @@ mod tests {
       Some("light"),
       "not named, so kept"
     );
-    assert_eq!(
-      profile
-        .wayfern_config
-        .as_ref()
-        .unwrap()
-        .webrtc_mode
-        .as_deref(),
-      Some("block")
-    );
+    assert_eq!(profile.launch_options.block_images, Some(true));
     assert!(
       !change.apply_to(&mut profile),
       "applying twice changes nothing"
@@ -316,15 +297,11 @@ mod tests {
   }
 
   #[test]
-  fn a_new_device_drops_the_stored_identity_and_nothing_else() {
+  fn a_new_device_is_a_new_seed_for_the_same_persona() {
+    let config =
+      crate::fury::persona::FuryConfig::new(crate::profile::fury_migration::persona_for_os(None));
     let mut profile = BrowserProfile {
-      wayfern_config: Some(crate::wayfern_config::WayfernConfig {
-        identity_id: Some("id".into()),
-        identity_overrides: Some("{}".into()),
-        location: Some("{\"timezone\":\"Europe/Berlin\"}".into()),
-        os: Some("windows".into()),
-        ..Default::default()
-      }),
+      fury_config: Some(config.clone()),
       ..Default::default()
     };
     assert!(ProfilePatch {
@@ -332,18 +309,9 @@ mod tests {
       ..Default::default()
     }
     .apply_to(&mut profile));
-    let config = profile.wayfern_config.unwrap();
-    assert_eq!(config.identity_id, None);
-    assert_eq!(config.identity_overrides, None);
-    assert_eq!(
-      config.os.as_deref(),
-      Some("windows"),
-      "the claimed OS stays"
-    );
-    assert!(
-      config.location.is_some(),
-      "the location belongs to the route"
-    );
+    let renewed = profile.fury_config.unwrap();
+    assert_eq!(renewed.persona, config.persona);
+    assert_ne!(renewed.seed, config.seed);
   }
 
   #[test]

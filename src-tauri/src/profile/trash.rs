@@ -569,7 +569,6 @@ pub async fn empty_trash() -> Result<usize, String> {
 #[cfg(test)]
 mod tests {
   use super::*;
-  use crate::wayfern_config::WayfernConfig;
   use tempfile::TempDir;
 
   const NOW: u64 = 1_700_000_000;
@@ -585,12 +584,11 @@ mod tests {
       group_id: Some("group-1".to_string()),
       tags: vec!["shop".to_string(), "eu".to_string()],
       release_type: "stable".to_string(),
-      wayfern_config: Some(WayfernConfig {
-        identity_id: Some("identity-42".to_string()),
-        identity_overrides: Some(r#"{"userAgent":"custom"}"#.to_string()),
-        location: Some(r#"{"timezone":"Europe/Berlin"}"#.to_string()),
-        ..WayfernConfig::default()
+      fury_config: Some(crate::fury::persona::FuryConfig {
+        persona: crate::profile::fury_migration::persona_for_os(Some("windows")),
+        seed: 42,
       }),
+      launch_args: vec!["--mute-audio".to_string()],
       updated_at: Some(NOW - 1000),
       ..BrowserProfile::default()
     }
@@ -675,16 +673,8 @@ mod tests {
     assert_eq!(restored.group_id.as_deref(), Some("group-1"));
     assert_eq!(restored.tags, vec!["shop", "eu"]);
     assert_eq!(restored.updated_at, Some(NOW + 60));
-    let config = restored.wayfern_config.as_ref().unwrap();
-    assert_eq!(config.identity_id.as_deref(), Some("identity-42"));
-    assert_eq!(
-      config.identity_overrides.as_deref(),
-      Some(r#"{"userAgent":"custom"}"#)
-    );
-    assert_eq!(
-      config.location.as_deref(),
-      Some(r#"{"timezone":"Europe/Berlin"}"#)
-    );
+    assert_eq!(restored.fury_config.as_ref().unwrap().seed, 42);
+    assert_eq!(restored.launch_args, ["--mute-audio"]);
 
     assert!(!entry_dir.exists(), "the trash entry must be gone");
     assert!(uuid_dir.join("metadata.json").is_file());
