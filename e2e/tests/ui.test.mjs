@@ -7518,6 +7518,50 @@ test("the Server page connects the device's own server, and a leftover cloud ses
   });
 });
 
+function agentUser(agent) {
+  return {
+    logged_in_at: new Date().toISOString(),
+    user: {
+      id: "ui-agent",
+      email: "agent@example.test",
+      plan: "free",
+      planPeriod: null,
+      subscriptionStatus: "inactive",
+      profileLimit: 3,
+      cloudProfilesUsed: 0,
+      proxyBandwidthLimitMb: 0,
+      proxyBandwidthUsedMb: 0,
+      proxyBandwidthExtraMb: 0,
+      isPrimaryDevice: true,
+      entitlements: {
+        active: false,
+        browserAutomation: false,
+        crossOsFingerprints: false,
+        cloudBackup: false,
+        teamCollaboration: false,
+        profileLimit: 3,
+        requestsPerHour: 0,
+        ...(agent ? { agent: true } : {}),
+      },
+    },
+  };
+}
+
+async function signInWithAgent(app, cloudUser) {
+  await stubCommand(app, "cloud_get_user", cloudUser);
+  await app.invoke("plugin:event|emit", {
+    event: "cloud-auth-changed",
+    payload: null,
+  });
+}
+
+async function agentCallCount(app, command) {
+  return app.execute(
+    "return (window.__donutStubbedCalls ?? []).filter((c) => c.command === arguments[0]).length;",
+    [command],
+  );
+}
+
 test("signed out with no model of its own, the agent renders nothing and asks nothing", async () => {
   await withApp("ui-agent-off", async (app) => {
     for (const name of ["Off One", "Off Two"]) {
