@@ -9,8 +9,8 @@ program files. The data, cache and logs folders (profiles, logins, settings)
 do not change. When a file cannot be replaced, the old files are put back.
 
 .PARAMETER Path
-The portable folder: the one with Donut.exe and the .portable file, or the
-folder that holds Donut-Portable. Without it, the script uses its own folder
+The portable folder: the one with Deiden.exe and the .portable file, or the
+folder that holds Deiden-Portable. Without it, the script uses its own folder
 when that is a portable folder, else it asks.
 
 .PARAMETER Channel
@@ -20,7 +20,7 @@ stable or nightly. By default, the channel of the installed version.
 Installs the newest release also when the folder already has it.
 
 .EXAMPLE
-powershell -NoProfile -ExecutionPolicy Bypass -File update-portable.ps1 -Path "D:\Donut-Portable"
+powershell -NoProfile -ExecutionPolicy Bypass -File update-portable.ps1 -Path "D:\Deiden-Portable"
 #>
 [CmdletBinding()]
 param(
@@ -34,7 +34,7 @@ $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
-$Releases = @('https://api.deiden.example/api/app-releases', 'https://api.github.com/repos/donutbrowser/donutbrowser/releases?per_page=20')
+$Releases = @('https://api.github.com/repos/ChocoPie02/Deiden-Browser/releases?per_page=20')
 $Sidecars = @('donut-proxy.exe', 'xray.exe', 'donut-daemon.exe')
 $Kept = @('data', 'cache', 'logs', '.update')
 
@@ -50,7 +50,7 @@ function Fail([string]$Message) {
 function Find-PortableFolder([string]$Candidate) {
   if (-not $Candidate) { return $null }
   $Candidate = $Candidate.Trim().Trim('"')
-  foreach ($dir in @($Candidate, (Join-Path $Candidate 'Donut-Portable'))) {
+  foreach ($dir in @($Candidate, (Join-Path $Candidate 'Deiden-Portable'))) {
     if (Test-Path -LiteralPath (Join-Path $dir '.portable') -PathType Leaf) {
       return (Resolve-Path -LiteralPath $dir).ProviderPath
     }
@@ -62,7 +62,7 @@ function Read-Folder {
   try {
     Add-Type -AssemblyName System.Windows.Forms
     $dialog = New-Object System.Windows.Forms.FolderBrowserDialog
-    $dialog.Description = 'Select the portable Deiden Browser folder (the one with Donut.exe)'
+    $dialog.Description = 'Select the portable Deiden Browser folder (the one with Deiden.exe)'
     if ($dialog.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) { return $dialog.SelectedPath }
     return $null
   } catch {
@@ -84,7 +84,7 @@ function Get-LoggedVersion([string]$Folder) {
 function Get-Releases {
   foreach ($url in $Releases) {
     try {
-      $list = Invoke-RestMethod -Uri $url -UseBasicParsing -TimeoutSec 30 -Headers @{ 'User-Agent' = 'donut-portable-update' }
+      $list = Invoke-RestMethod -Uri $url -UseBasicParsing -TimeoutSec 30 -Headers @{ 'User-Agent' = 'deiden-portable-update' }
       if ($list) { return @($list) }
     } catch {
       Write-Host "Could not read $url : $($_.Exception.Message)"
@@ -121,12 +121,12 @@ function Update-PortableFolder {
     $Path = Read-Folder
     $folder = Find-PortableFolder $Path
   }
-  if (-not $folder) { Fail "No portable Deiden Browser folder at '$Path'. Select the folder with Donut.exe and the .portable file." }
+  if (-not $folder) { Fail "No portable Deiden Browser folder at '$Path'. Select the folder with Deiden.exe and the .portable file." }
 
-  $exe = Join-Path $folder 'Donut.exe'
+  $exe = Join-Path $folder 'Deiden.exe'
   if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) {
     $others = @(Get-ChildItem -LiteralPath $folder -Filter '*.exe' | Where-Object { $Sidecars -notcontains $_.Name.ToLower() })
-    if ($others.Count -ne 1) { Fail "Donut.exe is not in '$folder'." }
+    if ($others.Count -ne 1) { Fail "Deiden.exe is not in '$folder'." }
     $exe = $others[0].FullName
   }
 
@@ -205,8 +205,8 @@ function Update-PortableFolder {
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     [IO.Compression.ZipFile]::ExtractToDirectory($zip, $staged)
     $package = $staged
-    if (-not (Test-Path -LiteralPath (Join-Path $package 'Donut.exe'))) { $package = Join-Path $staged 'Donut-Portable' }
-    if (-not (Test-Path -LiteralPath (Join-Path $package 'Donut.exe'))) { Fail "$($zipAsset.name) has no Donut.exe. Nothing was changed." }
+    if (-not (Test-Path -LiteralPath (Join-Path $package 'Deiden.exe'))) { $package = Join-Path $staged 'Deiden-Portable' }
+    if (-not (Test-Path -LiteralPath (Join-Path $package 'Deiden.exe'))) { Fail "$($zipAsset.name) has no Deiden.exe. Nothing was changed." }
 
     # --- replace the program files --------------------------------------------
 
@@ -219,7 +219,7 @@ function Update-PortableFolder {
     try {
       foreach ($relative in $files) {
         $targetRelative = $relative
-        if ($relative -eq 'Donut.exe') { $targetRelative = Split-Path -Leaf $exe }
+        if ($relative -eq 'Deiden.exe') { $targetRelative = Split-Path -Leaf $exe }
         $target = Join-Path $folder $targetRelative
         $aside = $null
         if (Test-Path -LiteralPath $target) {

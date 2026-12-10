@@ -22,7 +22,7 @@ const UPDATE_DIR: &str = ".update";
 const STAGED_DIR: &str = "staged";
 const OLD_DIR: &str = "old";
 /// The main executable's name in the ZIP.
-const PACKAGE_EXE: &str = "Donut.exe";
+const PACKAGE_EXE: &str = "Deiden.exe";
 /// What the portable folder keeps across updates.
 const KEPT: [&str; 4] = ["data", "cache", "logs", UPDATE_DIR];
 /// An antivirus scan holds a new file for a moment after it is written.
@@ -30,7 +30,7 @@ const RENAME_ATTEMPTS: u32 = 20;
 const RENAME_PAUSE: Duration = Duration::from_millis(250);
 
 /// The portable ZIP for `arch` among a release's assets:
-/// `Donut_<version>_x64-portable.zip`, or `Donut_x64-portable.zip` for a
+/// `Deiden_<version>_x64-portable.zip`, or `Deiden_x64-portable.zip` for a
 /// nightly.
 pub fn asset_url(assets: &[AppReleaseAsset], arch: &str) -> Option<String> {
   let suffix = format!("_{arch}-portable.zip");
@@ -60,7 +60,7 @@ pub async fn stage(
   package_root(&staged).ok_or_else(|| format!("The portable ZIP has no {PACKAGE_EXE}").into())
 }
 
-/// The ZIP holds one `Donut-Portable` folder; files at the top count too.
+/// The ZIP holds one `Deiden-Portable` folder; files at the top count too.
 fn package_root(staged: &Path) -> Option<PathBuf> {
   if staged.join(PACKAGE_EXE).is_file() {
     return Some(staged.to_path_buf());
@@ -73,7 +73,7 @@ fn package_root(staged: &Path) -> Option<PathBuf> {
 }
 
 /// Moves every file of `package` into `install_dir`. The file it replaces
-/// moves into `.update/old` first. The package's `Donut.exe` takes
+/// moves into `.update/old` first. The package's `Deiden.exe` takes
 /// `exe_name`, the name of the running executable. When a move fails, the
 /// moves before it are undone. Returns the number of files replaced.
 pub fn apply(package: &Path, install_dir: &Path, exe_name: &OsStr) -> io::Result<usize> {
@@ -224,14 +224,14 @@ mod tests {
   /// A portable folder at version 1 with data, and version 2 staged.
   fn folder() -> (tempfile::TempDir, PathBuf, PathBuf) {
     let tmp = tempfile::tempdir().unwrap();
-    let install = tmp.path().join("Donut-Portable");
-    write(&install.join("Donut.exe"), "app 1");
+    let install = tmp.path().join("Deiden-Portable");
+    write(&install.join("Deiden.exe"), "app 1");
     write(&install.join("donut-proxy.exe"), "proxy 1");
     write(&install.join(".portable"), "");
     write(&install.join("data/profiles/a/Cookies"), "login");
     write(&install.join("logs/DeidenBrowser.log"), "log");
-    let package = update_dir(&install).join("staged/Donut-Portable");
-    write(&package.join("Donut.exe"), "app 2");
+    let package = update_dir(&install).join("staged/Deiden-Portable");
+    write(&package.join("Deiden.exe"), "app 2");
     write(&package.join("donut-proxy.exe"), "proxy 2");
     write(&package.join("xray.exe"), "xray 2");
     write(&package.join("licenses/Xray-core-LICENSE.txt"), "license 2");
@@ -242,21 +242,21 @@ mod tests {
   #[test]
   fn picks_the_portable_zip_of_a_stable_or_nightly_release() {
     let stable = [
-      asset("Donut_0.36.0_x64-setup.exe"),
-      asset("Donut_0.36.0_x64-portable.zip"),
+      asset("Deiden_0.36.0_x64-setup.exe"),
+      asset("Deiden_0.36.0_x64-portable.zip"),
       asset("SHA256SUMS.txt"),
     ];
     assert_eq!(
       asset_url(&stable, "x64").as_deref(),
-      Some("https://example.invalid/Donut_0.36.0_x64-portable.zip")
+      Some("https://example.invalid/Deiden_0.36.0_x64-portable.zip")
     );
     let nightly = [
-      asset("Donut_nightly_x64-setup.exe"),
-      asset("Donut_x64-portable.zip"),
+      asset("Deiden_nightly_x64-setup.exe"),
+      asset("Deiden_x64-portable.zip"),
     ];
     assert_eq!(
       asset_url(&nightly, "x64").as_deref(),
-      Some("https://example.invalid/Donut_x64-portable.zip")
+      Some("https://example.invalid/Deiden_x64-portable.zip")
     );
     assert_eq!(asset_url(&stable, "aarch64"), None);
   }
@@ -274,10 +274,10 @@ mod tests {
   fn replaces_the_program_and_keeps_the_data() {
     let (_tmp, install, package) = folder();
     assert_eq!(
-      apply(&package, &install, OsStr::new("Donut.exe")).unwrap(),
+      apply(&package, &install, OsStr::new("Deiden.exe")).unwrap(),
       5
     );
-    assert_eq!(read(&install.join("Donut.exe")), "app 2");
+    assert_eq!(read(&install.join("Deiden.exe")), "app 2");
     assert_eq!(read(&install.join("donut-proxy.exe")), "proxy 2");
     assert_eq!(read(&install.join("xray.exe")), "xray 2");
     assert_eq!(
@@ -287,7 +287,7 @@ mod tests {
     assert_eq!(read(&install.join("data/profiles/a/Cookies")), "login");
     assert_eq!(read(&install.join("logs/DeidenBrowser.log")), "log");
     let old = update_dir(&install).join(OLD_DIR);
-    assert_eq!(read(&old.join("Donut.exe")), "app 1");
+    assert_eq!(read(&old.join("Deiden.exe")), "app 1");
     assert_eq!(read(&old.join("donut-proxy.exe")), "proxy 1");
 
     clean_up(&install);
@@ -298,10 +298,10 @@ mod tests {
   #[test]
   fn a_renamed_executable_keeps_its_name() {
     let (_tmp, install, package) = folder();
-    fs::rename(install.join("Donut.exe"), install.join("Work.exe")).unwrap();
+    fs::rename(install.join("Deiden.exe"), install.join("Work.exe")).unwrap();
     apply(&package, &install, OsStr::new("Work.exe")).unwrap();
     assert_eq!(read(&install.join("Work.exe")), "app 2");
-    assert!(!install.join("Donut.exe").exists());
+    assert!(!install.join("Deiden.exe").exists());
   }
 
   #[test]
@@ -309,7 +309,7 @@ mod tests {
     let (_tmp, install, package) = folder();
     write(&package.join("data/profiles/a/Cookies"), "empty");
     write(&package.join("logs/DeidenBrowser.log"), "empty");
-    apply(&package, &install, OsStr::new("Donut.exe")).unwrap();
+    apply(&package, &install, OsStr::new("Deiden.exe")).unwrap();
     assert_eq!(read(&install.join("data/profiles/a/Cookies")), "login");
     assert_eq!(read(&install.join("logs/DeidenBrowser.log")), "log");
   }
@@ -318,10 +318,10 @@ mod tests {
   fn a_failed_move_restores_the_old_version() {
     let (_tmp, install, package) = folder();
     // A file where the package has a folder: the license cannot move in,
-    // after Donut.exe and donut-proxy.exe did.
+    // after Deiden.exe and donut-proxy.exe did.
     write(&install.join("licenses"), "in the way");
-    assert!(apply(&package, &install, OsStr::new("Donut.exe")).is_err());
-    assert_eq!(read(&install.join("Donut.exe")), "app 1");
+    assert!(apply(&package, &install, OsStr::new("Deiden.exe")).is_err());
+    assert_eq!(read(&install.join("Deiden.exe")), "app 1");
     assert_eq!(read(&install.join("donut-proxy.exe")), "proxy 1");
     assert_eq!(read(&install.join("licenses")), "in the way");
     assert!(!install.join("xray.exe").exists());
@@ -336,16 +336,16 @@ mod tests {
     let (_tmp, install, package) = folder();
     let system = std::env::var_os("SystemRoot").unwrap();
     let ping = PathBuf::from(system).join("System32").join("PING.EXE");
-    fs::copy(&ping, install.join("Donut.exe")).unwrap();
-    let mut running = std::process::Command::new(install.join("Donut.exe"))
+    fs::copy(&ping, install.join("Deiden.exe")).unwrap();
+    let mut running = std::process::Command::new(install.join("Deiden.exe"))
       .args(["-n", "30", "127.0.0.1"])
       .stdout(std::process::Stdio::null())
       .spawn()
       .unwrap();
-    let result = apply(&package, &install, OsStr::new("Donut.exe"));
+    let result = apply(&package, &install, OsStr::new("Deiden.exe"));
     let _ = running.kill();
     let _ = running.wait();
     result.unwrap();
-    assert_eq!(read(&install.join("Donut.exe")), "app 2");
+    assert_eq!(read(&install.join("Deiden.exe")), "app 2");
   }
 }

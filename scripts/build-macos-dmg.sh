@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
-# Builds the macOS disk image from a built (and, in CI, notarized) Donut.app,
+# Builds the macOS disk image from a built (and, in CI, notarized) Deiden.app,
 # with the background and the Finder layout in packaging/macos.
 #
-#   scripts/build-macos-dmg.sh <Donut.app> <output.dmg>
+#   scripts/build-macos-dmg.sh <Deiden.app> <output.dmg>
 #
 # When APPLE_SIGNING_IDENTITY is set, the image is signed with it.
 # PYTHON selects the interpreter (3.10 or newer); the default is python3.
 set -euo pipefail
 
 if [[ $# -ne 2 ]]; then
-  echo "usage: $0 <Donut.app> <output.dmg>" >&2
+  echo "usage: $0 <Deiden.app> <output.dmg>" >&2
   exit 2
 fi
 
@@ -36,7 +36,7 @@ PIP_DISABLE_PIP_VERSION_CHECK=1 "$work/venv/bin/pip" install --quiet \
   -D app="$app" \
   -D background="$assets/dmg-background.png" \
   -D volume_icon="$root/src-tauri/icons/icon.icns" \
-  "Donut" "$dmg"
+  "Deiden" "$dmg"
 
 if [[ -n "${APPLE_SIGNING_IDENTITY:-}" ]]; then
   codesign --force --sign "$APPLE_SIGNING_IDENTITY" --timestamp "$dmg"
