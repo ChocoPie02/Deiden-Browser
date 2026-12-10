@@ -110,10 +110,11 @@ self-hosted backend (not included in this fork — the Donut backend is propriet
 
 ### 4. What you still need to do manually
 
-1. **Logos & icons**. `src-tauri/icons/*.png`, `*.ico`, `*.icns`, `assets/logo.png`,
-   `assets/donut-preview.png`, `public/clips/*.webp` still contain the original
-   Donut artwork. Replace with your own Deiden logo before shipping. The Tauri
-   bundler just copies these files, so swapping the PNGs is enough.
+1. **Logos & icons**. Done: the Deiden mark (a D drawn as fingerprint ridges)
+   lives in `assets/brand/*.svg`; `python3 scripts/brand/generate_icons.py`
+   writes every icon from it (`src-tauri/icons/**`, `assets/logo.png`, the
+   tray icon). `public/clips/*.webp` still show the old rail logo until the
+   clips are recorded again (`pnpm clips`).
 2. **Trademark review**. `Deiden` is a placeholder — run a trademark/domain
    check per `replica-brand` skill before using it commercially.
 3. **Re-init git**. `rm -rf .git && git init` to start fresh history.
