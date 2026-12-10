@@ -52,7 +52,7 @@ const SYSTEM_PROMPT = `You review translations for Donut Browser, a desktop app 
 Report only real problems that a native speaker would fix:
 - the meaning differs from the English, or part of the English is missing
 - the text is in the wrong language or script for its locale
-- the text was left in English although the language would translate it. Brand and product names (Donut, Donut Browser, Wayfern, Chromium, Chrome, Firefox), protocol and format names (HTTP, HTTPS, SOCKS5, WireGuard, VLESS, Xray, JSON, CSV, CDP), API, MCP, URL, ID and keyboard keys may stay in English.
+- the text was left in English although the language would translate it. Brand and product names (Deiden, Deiden Browser, Fury, Chromium, Chrome, Firefox), protocol and format names (HTTP, HTTPS, SOCKS5, WireGuard, VLESS, Xray, JSON, CSV, CDP), API, MCP, URL, ID and keyboard keys may stay in English.
 - an interpolation placeholder such as {{name}} was changed, translated or dropped, or markup such as <1>...</1> was broken
 - grammar so broken that it confuses a user
 

@@ -15,7 +15,7 @@
     <p>
       Deiden Browser manages any number of isolated browser profiles. Each profile
       keeps its own fingerprint, cookies, extensions and data, and runs on
-      Wayfern, a Chromium-based engine that Deiden downloads on first use.
+      Fury, a Chromium-based engine that Deiden downloads on first use.
     </p>
     <ul>
       <li>Per-profile HTTP, HTTPS, SOCKS4 and SOCKS5 proxies, and WireGuard configs</li>
