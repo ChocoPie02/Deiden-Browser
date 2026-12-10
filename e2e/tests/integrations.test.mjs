@@ -915,180 +915,172 @@ test("MCP tools keep statuses, templates and storage state, and say what cloud s
 });
 
 test("MCP update_profile stores launch arguments and refuses arguments it does not take", async () => {
-  await withTermsApp(
-    "integrations-mcp-launch-args",
-    async (app) => {
-      const settings = await app.invoke("get_app_settings");
-      const saved = await app.invoke("save_app_settings", {
-        settings: {
-          ...settings,
-          api_enabled: true,
-          api_port: 0,
-          api_token: null,
-          onboarding_completed: true,
+  await withTermsApp("integrations-mcp-launch-args", async (app) => {
+    const settings = await app.invoke("get_app_settings");
+    const saved = await app.invoke("save_app_settings", {
+      settings: {
+        ...settings,
+        api_enabled: true,
+        api_port: 0,
+        api_token: null,
+        onboarding_completed: true,
+      },
+    });
+    const port = await app.invoke("start_api_server", { port: 0 });
+    const profile = await app.invoke("create_browser_profile_new", {
+      name: "MCP Launch Arguments",
+      browserStr: "wayfern",
+      version: TEST_BROWSER_VERSION,
+      releaseType: "stable",
+      proxyId: null,
+      vpnId: null,
+      wayfernConfig: { identity_id: TEST_IDENTITY_ID },
+      groupId: null,
+      ephemeral: false,
+      dnsBlocklist: null,
+      launchHook: null,
+    });
+    const { tool, toolJson, toolError } = await mcpClient(
+      `http://127.0.0.1:${port}`,
+      saved.api_token,
+      profile.id,
+    );
+    const metadata = path.join(
+      app.dataRoot,
+      "data",
+      "profiles",
+      profile.id,
+      "metadata.json",
+    );
+    const stored = async () => JSON.parse(await readFile(metadata, "utf8"));
+
+    const unknown = await toolError("update_profile", {
+      name: "Renamed",
+      launch_arguments: ["--disable-gpu"],
+    });
+    assert.equal(unknown.code, -32602);
+    assert.match(unknown.message, /launch_arguments/);
+    assert.match(unknown.message, /launch_args/);
+    assert.equal((await stored()).name, "MCP Launch Arguments");
+
+    const custom = ["--disable-gpu", "--mute-audio"];
+    await tool("update_profile", {
+      launch_args: ["  --disable-gpu ", "", custom[1]],
+    });
+    assert.deepEqual((await stored()).wayfern_config.launch_args, custom);
+    assert.deepEqual(
+      (await toolJson("get_profile")).wayfern_config.launch_args,
+      custom,
+    );
+
+    const reserved = await toolError("update_profile", {
+      name: "Renamed",
+      launch_args: ["--user-data-dir=/tmp/other"],
+    });
+    assert.equal(reserved.data.code, "WAYFERN_LAUNCH_ARG_RESERVED");
+    const kept = await stored();
+    assert.equal(kept.name, "MCP Launch Arguments");
+    assert.deepEqual(kept.wayfern_config.launch_args, custom);
+
+    await tool("update_profile", { launch_args: [] });
+    assert.deepEqual((await stored()).wayfern_config.launch_args ?? [], []);
+    assert.deepEqual(
+      (await toolJson("get_profile")).wayfern_config.launch_args,
+      [],
+    );
+
+    const rest = await jsonRequest(
+      `http://127.0.0.1:${port}/v1/profiles/${profile.id}`,
+      {
+        method: "PUT",
+        token: saved.api_token,
+        body: { launch_args: custom },
+      },
+    );
+    assert.equal(rest.response.status, 200);
+    assert.deepEqual((await stored()).wayfern_config.launch_args, custom);
+    const refused = await jsonRequest(
+      `http://127.0.0.1:${port}/v1/profiles/${profile.id}`,
+      {
+        method: "PUT",
+        token: saved.api_token,
+        body: {
+          name: "Renamed",
+          launch_args: ["--renderer-cmd-prefix=/tmp/x"],
         },
-      });
-      const port = await app.invoke("start_api_server", { port: 0 });
-      const profile = await app.invoke("create_browser_profile_new", {
-        name: "MCP Launch Arguments",
-        browserStr: "wayfern",
-        version: TEST_BROWSER_VERSION,
-        releaseType: "stable",
-        proxyId: null,
-        vpnId: null,
-        wayfernConfig: { identity_id: TEST_IDENTITY_ID },
-        groupId: null,
-        ephemeral: false,
-        dnsBlocklist: null,
-        launchHook: null,
-      });
-      const { tool, toolJson, toolError } = await mcpClient(
-        `http://127.0.0.1:${port}`,
-        saved.api_token,
-        profile.id,
-      );
-      const metadata = path.join(
-        app.dataRoot,
-        "data",
-        "profiles",
-        profile.id,
-        "metadata.json",
-      );
-      const stored = async () => JSON.parse(await readFile(metadata, "utf8"));
-
-      const unknown = await toolError("update_profile", {
-        name: "Renamed",
-        launch_arguments: ["--disable-gpu"],
-      });
-      assert.equal(unknown.code, -32602);
-      assert.match(unknown.message, /launch_arguments/);
-      assert.match(unknown.message, /launch_args/);
-      assert.equal((await stored()).name, "MCP Launch Arguments");
-
-      const custom = ["--disable-gpu", "--mute-audio"];
-      await tool("update_profile", {
-        launch_args: ["  --disable-gpu ", "", custom[1]],
-      });
-      assert.deepEqual((await stored()).wayfern_config.launch_args, custom);
-      assert.deepEqual(
-        (await toolJson("get_profile")).wayfern_config.launch_args,
-        custom,
-      );
-
-      const reserved = await toolError("update_profile", {
-        name: "Renamed",
-        launch_args: ["--user-data-dir=/tmp/other"],
-      });
-      assert.equal(reserved.data.code, "WAYFERN_LAUNCH_ARG_RESERVED");
-      const kept = await stored();
-      assert.equal(kept.name, "MCP Launch Arguments");
-      assert.deepEqual(kept.wayfern_config.launch_args, custom);
-
-      await tool("update_profile", { launch_args: [] });
-      assert.deepEqual((await stored()).wayfern_config.launch_args ?? [], []);
-      assert.deepEqual(
-        (await toolJson("get_profile")).wayfern_config.launch_args,
-        [],
-      );
-
-      const rest = await jsonRequest(
-        `http://127.0.0.1:${port}/v1/profiles/${profile.id}`,
-        {
-          method: "PUT",
-          token: saved.api_token,
-          body: { launch_args: custom },
-        },
-      );
-      assert.equal(rest.response.status, 200);
-      assert.deepEqual((await stored()).wayfern_config.launch_args, custom);
-      const refused = await jsonRequest(
-        `http://127.0.0.1:${port}/v1/profiles/${profile.id}`,
-        {
-          method: "PUT",
-          token: saved.api_token,
-          body: {
-            name: "Renamed",
-            launch_args: ["--renderer-cmd-prefix=/tmp/x"],
-          },
-        },
-      );
-      assert.equal(refused.response.status, 400);
-      assert.equal((await stored()).name, "MCP Launch Arguments");
-    },
-    { extraEnv: { WAYFERN_TEST_TOKEN: "e2e-local-launch-args" } },
-  );
+      },
+    );
+    assert.equal(refused.response.status, 400);
+    assert.equal((await stored()).name, "MCP Launch Arguments");
+  });
 });
 
 test("MCP extension tools answer with content", async () => {
-  await withTermsApp(
-    "integrations-mcp-extensions",
-    async (app) => {
-      const settings = await app.invoke("get_app_settings");
-      const saved = await app.invoke("save_app_settings", {
-        settings: {
-          ...settings,
-          api_enabled: true,
-          api_port: 0,
-          api_token: null,
-          onboarding_completed: true,
-        },
-      });
-      const port = await app.invoke("start_api_server", { port: 0 });
-      const profile = await app.invoke("create_browser_profile_new", {
-        name: "MCP Extensions",
-        browserStr: "wayfern",
-        version: TEST_BROWSER_VERSION,
-        releaseType: "stable",
-        proxyId: null,
-        vpnId: null,
-        wayfernConfig: { identity_id: TEST_IDENTITY_ID },
-        groupId: null,
-        ephemeral: false,
-        dnsBlocklist: null,
-        launchHook: null,
-      });
-      const { tool, toolJson } = await mcpClient(
-        `http://127.0.0.1:${port}`,
-        saved.api_token,
-        profile.id,
-      );
+  await withTermsApp("integrations-mcp-extensions", async (app) => {
+    const settings = await app.invoke("get_app_settings");
+    const saved = await app.invoke("save_app_settings", {
+      settings: {
+        ...settings,
+        api_enabled: true,
+        api_port: 0,
+        api_token: null,
+        onboarding_completed: true,
+      },
+    });
+    const port = await app.invoke("start_api_server", { port: 0 });
+    const profile = await app.invoke("create_browser_profile_new", {
+      name: "MCP Extensions",
+      browserStr: "wayfern",
+      version: TEST_BROWSER_VERSION,
+      releaseType: "stable",
+      proxyId: null,
+      vpnId: null,
+      wayfernConfig: { identity_id: TEST_IDENTITY_ID },
+      groupId: null,
+      ephemeral: false,
+      dnsBlocklist: null,
+      launchHook: null,
+    });
+    const { tool, toolJson } = await mcpClient(
+      `http://127.0.0.1:${port}`,
+      saved.api_token,
+      profile.id,
+    );
 
-      assert.deepEqual(await toolJson("list_extensions"), []);
-      const group = await toolJson("create_extension_group", { name: "Shop" });
-      assert.equal(group.name, "Shop");
-      assert.deepEqual(
-        (await toolJson("list_extension_groups")).map((g) => g.id),
-        [group.id],
-      );
-      const renamed = await toolJson("update_extension_group", {
-        group_id: group.id,
-        name: "Shop EU",
-      });
-      assert.equal(renamed.name, "Shop EU");
-      assert.match(
-        (
-          await tool("assign_extension_group_to_profile", {
-            extension_group_id: group.id,
-          })
-        ).text,
-        /assigned/,
-      );
-      assert.match(
-        (
-          await tool("assign_extension_group_to_profile", {
-            extension_group_id: "",
-          })
-        ).text,
-        /removed/,
-      );
-      assert.match(
-        (await tool("delete_extension_group", { group_id: group.id })).text,
-        /deleted/,
-      );
-      assert.deepEqual(await toolJson("list_extension_groups"), []);
-    },
-    { extraEnv: { WAYFERN_TEST_TOKEN: "e2e-local-extension-tools" } },
-  );
+    assert.deepEqual(await toolJson("list_extensions"), []);
+    const group = await toolJson("create_extension_group", { name: "Shop" });
+    assert.equal(group.name, "Shop");
+    assert.deepEqual(
+      (await toolJson("list_extension_groups")).map((g) => g.id),
+      [group.id],
+    );
+    const renamed = await toolJson("update_extension_group", {
+      group_id: group.id,
+      name: "Shop EU",
+    });
+    assert.equal(renamed.name, "Shop EU");
+    assert.match(
+      (
+        await tool("assign_extension_group_to_profile", {
+          extension_group_id: group.id,
+        })
+      ).text,
+      /assigned/,
+    );
+    assert.match(
+      (
+        await tool("assign_extension_group_to_profile", {
+          extension_group_id: "",
+        })
+      ).text,
+      /removed/,
+    );
+    assert.match(
+      (await tool("delete_extension_group", { group_id: group.id })).text,
+      /deleted/,
+    );
+    assert.deepEqual(await toolJson("list_extension_groups"), []);
+  });
 });
 
 test("an agent's feedback goes anonymously and its reply says no answer will come", async () => {
@@ -2490,7 +2482,6 @@ test("REST browser automation requests hit the shared automation rate limit", as
     {
       extraEnv: {
         DONUT_E2E_REQUESTS_PER_HOUR: "2",
-        WAYFERN_TEST_TOKEN: "donut-e2e-rate-limit",
       },
     },
   );
@@ -2502,7 +2493,6 @@ test("offline cloud, update, team-lock, trial, and synchronizer contracts are de
     async (app) => {
       assert.equal(await app.invoke("cloud_get_user"), null);
       assert.equal(await app.invoke("cloud_get_proxy_usage"), null);
-      assert.ok(await app.invoke("cloud_get_wayfern_token"));
       assert.deepEqual(await app.invoke("get_team_locks"), []);
       assert.equal(
         await app.invoke("get_team_lock_status", {
@@ -2596,18 +2586,6 @@ test("offline cloud, update, team-lock, trial, and synchronizer contracts are de
           isp: null,
         },
       );
-      await assertContract(app, "cloud_refresh_wayfern_token", {
-        // Compared against the value the harness injected, not matched
-        // against a shape: equality proves the command reached the token and
-        // returned it.
-        answers: (token) =>
-          assert.equal(
-            String(token),
-            process.env.WAYFERN_TEST_TOKEN,
-            "the command must return the token it was given, not a different value",
-          ),
-      });
-
       await assertContract(app, "trigger_manual_version_update", {
         answers: (report) => {
           assert.ok(

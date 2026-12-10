@@ -7315,122 +7315,118 @@ test("a languages edit typed one key at a time is kept and saved", async () => {
 });
 
 test("Pro users can edit and save launch arguments in each profile", async () => {
-  await withApp(
-    "ui-launch-args",
-    async (app) => {
-      const profile = await createUiProfile(app, "Profile Launch Arguments");
-      await app.waitForText(profile.name);
-      const openEditor = async () => {
-        await app.clickSelector(
-          `[data-slot="profile-inspect-trigger"][data-profile-id="${profile.id}"]`,
-        );
-        await app.clickSelector(
-          '[data-slot="profile-info-section"][data-section="fingerprint"]',
-        );
-        await app.waitForText(en.fingerprint.launchArgs);
-      };
+  await withApp("ui-launch-args", async (app) => {
+    const profile = await createUiProfile(app, "Profile Launch Arguments");
+    await app.waitForText(profile.name);
+    const openEditor = async () => {
+      await app.clickSelector(
+        `[data-slot="profile-inspect-trigger"][data-profile-id="${profile.id}"]`,
+      );
+      await app.clickSelector(
+        '[data-slot="profile-info-section"][data-section="fingerprint"]',
+      );
+      await app.waitForText(en.fingerprint.launchArgs);
+    };
+    await openEditor();
+    assert.equal(
+      await app.execute(
+        'return document.querySelector("#wayfern-launch-args").disabled;',
+      ),
+      true,
+    );
+    await app.clickSelector('[data-slot="profile-info-close"]');
+    try {
+      await stubCommand(app, "cloud_get_user", {
+        logged_in_at: "2020-01-01T00:00:00Z",
+        user: {
+          id: "launch-args-pro",
+          email: "launch-args@example.test",
+          plan: "pro",
+          planPeriod: "monthly",
+          subscriptionStatus: "active",
+          profileLimit: 50,
+          isPrimaryDevice: true,
+        },
+      });
+      await app.invoke("plugin:event|emit", {
+        event: "cloud-auth-changed",
+        payload: null,
+      });
       await openEditor();
+      await app.waitFor(
+        () =>
+          app.execute(
+            'return !document.querySelector("#wayfern-launch-args").disabled;',
+          ),
+        { description: "Pro launch arguments editor" },
+      );
+      const input = "--disable-gpu\n--renderer-process-limit=4";
+      await app.fillSelector("#wayfern-launch-args", input);
       assert.equal(
         await app.execute(
-          'return document.querySelector("#wayfern-launch-args").disabled;',
+          'return document.querySelector("#wayfern-launch-args").value;',
         ),
-        true,
+        input,
+      );
+      await app.capture("launch-arguments-pro");
+      await app.clickText(en.common.buttons.save, { exact: true });
+      await app.waitFor(
+        async () =>
+          (await app.invoke("list_browser_profiles"))[0].wayfern_config
+            .launch_args?.length === 2,
+        { description: "saved launch arguments" },
+      );
+      // Saving keeps the panel open, with the saved value in the editor.
+      assert.equal(
+        await app.execute(
+          'return document.querySelector("#wayfern-launch-args").value;',
+        ),
+        input,
+      );
+      await app.fillSelector(
+        "#wayfern-launch-args",
+        "--user-data-dir=/tmp/other",
+      );
+      await app.clickText(en.common.buttons.save, { exact: true });
+      await app.waitForText(
+        en.backendErrors.wayfernLaunchArgReserved.replace(
+          "{{argument}}",
+          "--user-data-dir",
+        ),
+      );
+      assert.deepEqual(
+        (await app.invoke("list_browser_profiles"))[0].wayfern_config
+          .launch_args,
+        input.split("\n"),
       );
       await app.clickSelector('[data-slot="profile-info-close"]');
-      try {
-        await stubCommand(app, "cloud_get_user", {
-          logged_in_at: "2020-01-01T00:00:00Z",
-          user: {
-            id: "launch-args-pro",
-            email: "launch-args@example.test",
-            plan: "pro",
-            planPeriod: "monthly",
-            subscriptionStatus: "active",
-            profileLimit: 50,
-            isPrimaryDevice: true,
-          },
-        });
-        await app.invoke("plugin:event|emit", {
-          event: "cloud-auth-changed",
-          payload: null,
-        });
-        await openEditor();
-        await app.waitFor(
-          () =>
-            app.execute(
-              'return !document.querySelector("#wayfern-launch-args").disabled;',
-            ),
-          { description: "Pro launch arguments editor" },
-        );
-        const input = "--disable-gpu\n--renderer-process-limit=4";
-        await app.fillSelector("#wayfern-launch-args", input);
-        assert.equal(
-          await app.execute(
-            'return document.querySelector("#wayfern-launch-args").value;',
+      // The refused draft is still unsaved, so closing asks first.
+      await app.clickSelector('[data-slot="leave-prompt-discard"]');
+      await restoreStubs(app);
+      await app.invoke("plugin:event|emit", {
+        event: "cloud-auth-changed",
+        payload: null,
+      });
+      await openEditor();
+      await app.waitFor(
+        () =>
+          app.execute(
+            'return document.querySelector("#wayfern-launch-args").disabled;',
           ),
-          input,
-        );
-        await app.capture("launch-arguments-pro");
-        await app.clickText(en.common.buttons.save, { exact: true });
-        await app.waitFor(
-          async () =>
-            (await app.invoke("list_browser_profiles"))[0].wayfern_config
-              .launch_args?.length === 2,
-          { description: "saved launch arguments" },
-        );
-        // Saving keeps the panel open, with the saved value in the editor.
-        assert.equal(
-          await app.execute(
-            'return document.querySelector("#wayfern-launch-args").value;',
-          ),
-          input,
-        );
-        await app.fillSelector(
-          "#wayfern-launch-args",
-          "--user-data-dir=/tmp/other",
-        );
-        await app.clickText(en.common.buttons.save, { exact: true });
-        await app.waitForText(
-          en.backendErrors.wayfernLaunchArgReserved.replace(
-            "{{argument}}",
-            "--user-data-dir",
-          ),
-        );
-        assert.deepEqual(
-          (await app.invoke("list_browser_profiles"))[0].wayfern_config
-            .launch_args,
-          input.split("\n"),
-        );
-        await app.clickSelector('[data-slot="profile-info-close"]');
-        // The refused draft is still unsaved, so closing asks first.
-        await app.clickSelector('[data-slot="leave-prompt-discard"]');
-        await restoreStubs(app);
-        await app.invoke("plugin:event|emit", {
-          event: "cloud-auth-changed",
-          payload: null,
-        });
-        await openEditor();
-        await app.waitFor(
-          () =>
-            app.execute(
-              'return document.querySelector("#wayfern-launch-args").disabled;',
-            ),
-          { description: "launch arguments locked after sign out" },
-        );
-        await app.clickText(en.common.buttons.clear, { exact: true });
-        await app.clickText(en.common.buttons.save, { exact: true });
-        await app.waitFor(
-          async () =>
-            !(await app.invoke("list_browser_profiles"))[0].wayfern_config
-              .launch_args?.length,
-          { description: "cleared launch arguments" },
-        );
-      } finally {
-        await restoreStubs(app);
-      }
-    },
-    { extraEnv: { WAYFERN_TEST_TOKEN: "e2e-local-launch-args" } },
-  );
+        { description: "launch arguments locked after sign out" },
+      );
+      await app.clickText(en.common.buttons.clear, { exact: true });
+      await app.clickText(en.common.buttons.save, { exact: true });
+      await app.waitFor(
+        async () =>
+          !(await app.invoke("list_browser_profiles"))[0].wayfern_config
+            .launch_args?.length,
+        { description: "cleared launch arguments" },
+      );
+    } finally {
+      await restoreStubs(app);
+    }
+  });
 });
 
 test("the create dialog keeps its footer still and never offers more profiles than one batch makes", async () => {

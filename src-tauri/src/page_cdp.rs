@@ -49,13 +49,13 @@ impl Engine {
   }
 }
 
-/// What went wrong with a Wayfern command, beyond the transport.
+/// What went wrong with a page command, beyond the transport.
 ///
 /// The locator failures are deliberately their own variants: the browser
 /// encodes the candidates in its error message, and a caller that only sees
 /// "CDP error" cannot show a user what was matched.
 #[derive(Debug)]
-pub enum WayfernError {
+pub enum PageError {
   /// The connection layer failed, or the browser answered with an error
   /// object this module does not interpret further.
   Cdp(CdpError),
@@ -69,7 +69,7 @@ pub enum WayfernError {
   Malformed(String),
 }
 
-impl std::fmt::Display for WayfernError {
+impl std::fmt::Display for PageError {
   fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
     match self {
       Self::Cdp(e) => write!(f, "{e}"),
@@ -83,7 +83,7 @@ impl std::fmt::Display for WayfernError {
   }
 }
 
-impl From<CdpError> for WayfernError {
+impl From<CdpError> for PageError {
   fn from(error: CdpError) -> Self {
     Self::Cdp(error)
   }
@@ -351,7 +351,7 @@ pub struct PerceptionStats {
   /// Frames whose renderer did not answer within the budget.
   pub frames_failed: u64,
   /// Frames whose renderer stopped at the node ceiling or its time, so their
-  /// trees end there. Older Wayfern builds do not count them and report 0.
+  /// trees end there. An engine that does not count them reports 0.
   #[serde(default)]
   pub frames_truncated: u64,
 }
@@ -472,13 +472,13 @@ pub struct PickedElement {
 /// the wrong id is a silent wrong answer, so the socket hands out the ids. The
 /// socket is the page's pooled one ([`cdp_target::lease`]): the page stays the
 /// one the agent drives between its commands.
-pub struct WayfernSession {
+pub struct PageSession {
   socket: PooledConnection,
 }
 
-impl WayfernSession {
+impl PageSession {
   /// Open a page session on `target`.
-  pub async fn open(target: &CdpTarget) -> Result<Self, WayfernError> {
+  pub async fn open(target: &CdpTarget) -> Result<Self, PageError> {
     Ok(Self {
       socket: cdp_target::lease(target).await?,
     })
@@ -492,7 +492,7 @@ impl WayfernSession {
   /// answers after events the caller must handle first (a navigation that a
   /// paused request holds). Its reply, when it comes, is skipped like any
   /// message that is not awaited.
-  pub async fn send(&mut self, method: &str, params: Value) -> Result<u64, WayfernError> {
+  pub async fn send(&mut self, method: &str, params: Value) -> Result<u64, PageError> {
     let id = self.allocate_id();
     self
       .socket
@@ -503,7 +503,7 @@ impl WayfernSession {
   }
 
   /// Send `method` and wait for its reply within the ordinary budget.
-  pub async fn call(&mut self, method: &str, params: Value) -> Result<Value, WayfernError> {
+  pub async fn call(&mut self, method: &str, params: Value) -> Result<Value, PageError> {
     self
       .call_with_timeout(method, params, COMMAND_TIMEOUT)
       .await
@@ -515,7 +515,7 @@ impl WayfernSession {
     method: &str,
     params: Value,
     timeout: Duration,
-  ) -> Result<Value, WayfernError> {
+  ) -> Result<Value, PageError> {
     let id = self.allocate_id();
     self
       .socket
@@ -536,7 +536,7 @@ impl WayfernSession {
     method: &str,
     params: Value,
     timeout: Duration,
-  ) -> Result<(Value, bool), WayfernError> {
+  ) -> Result<(Value, bool), PageError> {
     use crate::navigation_watch::{main_frame_of, NavigationWatch};
     let main_frame = self
       .call("Page.getFrameTree", serde_json::json!({}))
@@ -620,7 +620,7 @@ impl WayfernSession {
     &mut self,
     events: &[&str],
     timeout: Duration,
-  ) -> Result<Option<(String, Value)>, WayfernError> {
+  ) -> Result<Option<(String, Value)>, PageError> {
     let deadline = tokio::time::Instant::now() + timeout;
     loop {
       let remaining = deadline.saturating_duration_since(tokio::time::Instant::now());
@@ -682,14 +682,14 @@ pub struct ViewportTarget {
 }
 
 /// The layout viewport's size in CSS pixels.
-pub async fn layout_viewport(session: &mut WayfernSession) -> Result<(f64, f64), WayfernError> {
+pub async fn layout_viewport(session: &mut PageSession) -> Result<(f64, f64), PageError> {
   let metrics = session
     .call("Page.getLayoutMetrics", serde_json::json!({}))
     .await?;
   let viewport = metrics
     .get("cssLayoutViewport")
     .or_else(|| metrics.get("layoutViewport"))
-    .ok_or_else(|| WayfernError::Malformed("getLayoutMetrics has no layout viewport".into()))?;
+    .ok_or_else(|| PageError::Malformed("getLayoutMetrics has no layout viewport".into()))?;
   let width = viewport
     .get("clientWidth")
     .and_then(Value::as_f64)
@@ -703,9 +703,9 @@ pub async fn layout_viewport(session: &mut WayfernSession) -> Result<(f64, f64),
 
 /// Scroll a node into view and answer where to strike it.
 pub async fn viewport_target(
-  session: &mut WayfernSession,
+  session: &mut PageSession,
   backend_node_id: i64,
-) -> Result<ViewportTarget, WayfernError> {
+) -> Result<ViewportTarget, PageError> {
   // A node that cannot be scrolled (already visible in a non-scrolling
   // container, say) still has quads; only the quads decide.
   let _ = session
@@ -724,13 +724,13 @@ pub async fn viewport_target(
   let quads = quads
     .get("quads")
     .and_then(Value::as_array)
-    .ok_or_else(|| WayfernError::Malformed("getContentQuads answered no quads".into()))?;
+    .ok_or_else(|| PageError::Malformed("getContentQuads answered no quads".into()))?;
   quads
     .iter()
     .filter_map(|quad| quad_target(quad, viewport_width, viewport_height))
     .next()
     .ok_or_else(|| {
-      WayfernError::NotVisible(
+      PageError::NotVisible(
         "The element has no visible box to click or type into; it may be hidden or clipped. Open, expand or scroll to the part of the page that shows it."
           .into(),
       )
@@ -799,7 +799,7 @@ pub fn glide_origin(target: &ViewportTarget, viewport: (f64, f64)) -> (f64, f64)
 /// (`Input.dispatchMouseEvent`), moved along eased paths and pressed with a
 /// human dwell.
 pub mod vellum {
-  use super::{WayfernError, WayfernSession};
+  use super::{PageError, PageSession};
   use futures_util::future::BoxFuture;
   use serde::{Deserialize, Serialize};
   use serde_json::Value;
@@ -895,10 +895,10 @@ pub mod vellum {
 
   /// Create a pointer at (`x`, `y`) in viewport CSS pixels.
   pub async fn acquire(
-    session: &mut WayfernSession,
+    session: &mut PageSession,
     x: f64,
     y: f64,
-  ) -> Result<VellumPointer, WayfernError> {
+  ) -> Result<VellumPointer, PageError> {
     let state = State { x, y, held: None };
     session
       .call(
@@ -913,12 +913,12 @@ pub mod vellum {
 
   /// Move the pointer to (`x`, `y`) along an eased path.
   pub async fn glide(
-    session: &mut WayfernSession,
+    session: &mut PageSession,
     pointer: &VellumPointer,
     x: f64,
     y: f64,
     _width: Option<f64>,
-  ) -> Result<Glide, WayfernError> {
+  ) -> Result<Glide, PageError> {
     let from = pointer.state();
     let started = Instant::now();
     let samples = glide_samples((x - from.x).hypot(y - from.y));
@@ -950,11 +950,11 @@ pub mod vellum {
   /// Press where the pointer is and hold it for a human dwell, then return
   /// the release, for the caller to send.
   async fn press(
-    session: &mut WayfernSession,
+    session: &mut PageSession,
     state: &State,
     button: Option<&str>,
     click_count: Option<u32>,
-  ) -> Result<(Value, f64), WayfernError> {
+  ) -> Result<(Value, f64), PageError> {
     let button = button.unwrap_or("left");
     let count = click_count.unwrap_or(1).max(1);
     let dwell_ms = dwell_ms();
@@ -980,11 +980,11 @@ pub mod vellum {
 
   /// Press and release where the pointer is.
   pub async fn strike(
-    session: &mut WayfernSession,
+    session: &mut PageSession,
     pointer: &VellumPointer,
     button: Option<&str>,
     click_count: Option<u32>,
-  ) -> Result<Strike, WayfernError> {
+  ) -> Result<Strike, PageError> {
     let (release, dwell_ms) = press(session, &pointer.state(), button, click_count).await?;
     session.call("Input.dispatchMouseEvent", release).await?;
     Ok(Strike { dwell_ms })
@@ -995,12 +995,12 @@ pub mod vellum {
   /// `Page.enable` must already be on, or the load event is never delivered.
   /// Returns the strike and whether a load was seen.
   pub async fn strike_awaiting_load(
-    session: &mut WayfernSession,
+    session: &mut PageSession,
     pointer: &VellumPointer,
     button: Option<&str>,
     click_count: Option<u32>,
     load_timeout: Duration,
-  ) -> Result<(Strike, bool), WayfernError> {
+  ) -> Result<(Strike, bool), PageError> {
     let (release, dwell_ms) = press(session, &pointer.state(), button, click_count).await?;
     let (_, navigated) = session
       .call_then_await_navigation("Input.dispatchMouseEvent", release, load_timeout)
@@ -1011,10 +1011,10 @@ pub mod vellum {
   /// Press `button` (left by default) where the pointer is and keep it down.
   /// Glides made while it is down carry it.
   pub async fn clasp(
-    session: &mut WayfernSession,
+    session: &mut PageSession,
     pointer: &VellumPointer,
     button: Option<&str>,
-  ) -> Result<(), WayfernError> {
+  ) -> Result<(), PageError> {
     let button = button.unwrap_or("left").to_string();
     session
       .call(
@@ -1029,10 +1029,10 @@ pub mod vellum {
   /// Let go of the held button where the pointer is, then wait up to
   /// `load_timeout` for a page load. Returns whether a load was seen.
   pub async fn unclasp_awaiting_load(
-    session: &mut WayfernSession,
+    session: &mut PageSession,
     pointer: &VellumPointer,
     load_timeout: Duration,
-  ) -> Result<bool, WayfernError> {
+  ) -> Result<bool, PageError> {
     let state = pointer.state();
     let button = state.held.clone().unwrap_or_else(|| "left".to_string());
     pointer.update(|s| s.held = None);
@@ -1048,10 +1048,7 @@ pub mod vellum {
 
   /// Let the pointer go: a button still down is released, so the page is not
   /// left mid-drag.
-  pub async fn release(
-    session: &mut WayfernSession,
-    pointer: VellumPointer,
-  ) -> Result<(), WayfernError> {
+  pub async fn release(session: &mut PageSession, pointer: VellumPointer) -> Result<(), PageError> {
     let state = pointer.state();
     if let Some(button) = state.held.as_deref() {
       session
@@ -1067,14 +1064,14 @@ pub mod vellum {
   /// Run `steps` against a freshly acquired pointer and release it afterwards,
   /// whether the steps succeeded or not.
   pub async fn with_pointer<T, E, F>(
-    session: &mut WayfernSession,
+    session: &mut PageSession,
     x: f64,
     y: f64,
     steps: F,
   ) -> Result<T, E>
   where
-    E: From<WayfernError>,
-    F: for<'a> FnOnce(&'a mut WayfernSession, &'a VellumPointer) -> BoxFuture<'a, Result<T, E>>,
+    E: From<PageError>,
+    F: for<'a> FnOnce(&'a mut PageSession, &'a VellumPointer) -> BoxFuture<'a, Result<T, E>>,
   {
     let pointer = acquire(session, x, y).await?;
     let outcome = steps(session, &pointer).await;
@@ -1536,7 +1533,7 @@ mod tests {
   // --- Against a fake browser ----------------------------------------------
   //
   // Everything above is pure. What follows drives the wrappers against the
-  // fake Wayfern socket in `test_support`, because the properties that
+  // fake browser socket in `test_support`, because the properties that
   // matter, the frames actually put on the wire and the release that has to
   // follow a failed strike, only show up when something answers.
   use super::test_support::{fake_browser, Fake};
@@ -1564,7 +1561,7 @@ mod tests {
   #[tokio::test]
   async fn a_drag_holds_the_button_and_a_release_lets_go() {
     let (target, frames) = fake_browser(Fake::Cooperative).await;
-    let mut session = WayfernSession::open(&target).await.unwrap();
+    let mut session = PageSession::open(&target).await.unwrap();
 
     vellum::with_pointer(&mut session, 10.0, 10.0, |s, p| {
       Box::pin(async move {
@@ -1572,7 +1569,7 @@ mod tests {
         vellum::glide(s, p, 100.0, 10.0, None).await?;
         vellum::unclasp_awaiting_load(s, p, Duration::from_millis(50)).await?;
         vellum::clasp(s, p, None).await?;
-        Ok::<_, WayfernError>(())
+        Ok::<_, PageError>(())
       })
     })
     .await
@@ -1606,13 +1603,13 @@ mod tests {
   #[tokio::test]
   async fn a_gesture_is_sent_as_standard_mouse_events() {
     let (target, frames) = fake_browser(Fake::Cooperative).await;
-    let mut session = WayfernSession::open(&target).await.unwrap();
+    let mut session = PageSession::open(&target).await.unwrap();
 
     let (glide, strike) = vellum::with_pointer(&mut session, 5.0, 6.0, |s, p| {
       Box::pin(async move {
         let glide = vellum::glide(s, p, 140.0, 215.0, Some(30.0)).await?;
         let strike = vellum::strike(s, p, None, Some(2)).await?;
-        Ok::<_, WayfernError>((glide, strike))
+        Ok::<_, PageError>((glide, strike))
       })
     })
     .await

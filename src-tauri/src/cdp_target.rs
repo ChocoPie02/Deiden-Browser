@@ -428,7 +428,7 @@ pub struct CdpConnection {
   /// Whether every command sent left nothing on the session that a later
   /// command on this socket could trip on ([`leaves_no_state`]).
   stateless: bool,
-  /// When this socket last sent a command that makes Wayfern hold the page
+  /// When this socket last sent a command that makes Fury hold the page
   /// as the one an agent drives ([`drives_page`]).
   drove_at: Option<tokio::time::Instant>,
 }
@@ -779,7 +779,7 @@ const SETUP_REPLY_WAIT: Duration = Duration::from_secs(5);
 /// A page socket kept open between commands, for the next one to the same
 /// page.
 ///
-/// Wayfern keeps a page an agent acts on a foreground page, visible and
+/// Fury keeps a page an agent acts on a foreground page, visible and
 /// focused, while the CDP session that acted on it last is open. When that
 /// session closes, the page gets a real tab switch's events: blur, then hidden.
 /// A socket per command released the page after every click, and a menu that

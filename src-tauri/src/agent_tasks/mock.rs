@@ -1,4 +1,4 @@
-//! A stand-in for Wayfern's agent engine and the cloud agent routes, for the
+//! A stand-in for a browser-side agent engine and the cloud agent routes, for the
 //! native E2E suites only. On when the e2e build runs under automation with
 //! `DONUT_E2E_AGENT_ENGINE=mock`. It grants the entitlement, answers the CDP
 //! surface of the contract with a scripted task, and keeps routines and runs
@@ -10,9 +10,9 @@
 //! ending: some fail, one in nine asks, the rest finish, and `[markdown]`
 //! answers with a formatted result.
 //!
-//! `Wayfern.agentMessage` continues the last task with a shorter script whose
+//! `Agent.message` continues the last task with a shorter script whose
 //! steps and credits go on from where the task was. A message with `[old]`
-//! answers as a Wayfern without the method, one with `[replaced]` as an
+//! answers as an engine without the method, one with `[replaced]` as an
 //! engine that no longer knows the task.
 //!
 //! Routines: a scheduled one with `[soon]` in its prompt is due a few seconds
@@ -63,7 +63,7 @@ pub fn token() -> AgentToken {
 
 static ROUTINES: Mutex<Vec<Routine>> = Mutex::new(Vec::new());
 static RUNS: Mutex<Vec<(String, RoutineRun)>> = Mutex::new(Vec::new());
-/// Host calls waiting for `Wayfern.agentHostReply`, by call id.
+/// Host calls waiting for `Agent.hostReply`, by call id.
 static HOST_WAITS: Mutex<Option<HashMap<String, oneshot::Sender<Value>>>> = Mutex::new(None);
 /// How many `[mixed]` tasks started, so each one gets its own script.
 static MIXED: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
@@ -600,9 +600,9 @@ async fn pump(profile_id: String, mut rx: mpsc::Receiver<Request>) {
         .to_string()
     };
     let reply = match request.method.as_str() {
-      "Wayfern.agentConfigure" => Ok(json!({})),
-      "Wayfern.agentStart" if running.is_some() => Err(EngineError::Coded("AGENT_BUSY".into())),
-      "Wayfern.agentStart" => {
+      "Agent.configure" => Ok(json!({})),
+      "Agent.start" if running.is_some() => Err(EngineError::Coded("AGENT_BUSY".into())),
+      "Agent.start" => {
         let (tx, rx) = mpsc::unbounded_channel();
         control = Some(tx);
         last_task = Some(param("taskId"));
@@ -616,15 +616,15 @@ async fn pump(profile_id: String, mut rx: mpsc::Receiver<Request>) {
         tokio::spawn(script(profile_id.clone(), params, rx));
         Ok(json!({ "taskId": request.params.get("taskId").cloned().unwrap_or(Value::Null) }))
       }
-      "Wayfern.agentMessage" if param("text").contains("[old]") => Err(EngineError::Unsupported),
-      "Wayfern.agentMessage"
+      "Agent.message" if param("text").contains("[old]") => Err(EngineError::Unsupported),
+      "Agent.message"
         if param("text").contains("[replaced]")
           || last_task.as_deref() != Some(param("taskId").as_str()) =>
       {
         Err(EngineError::Coded("AGENT_TASK_UNKNOWN".into()))
       }
-      "Wayfern.agentMessage" if running.is_some() => Err(EngineError::Coded("AGENT_BUSY".into())),
-      "Wayfern.agentMessage" => {
+      "Agent.message" if running.is_some() => Err(EngineError::Coded("AGENT_BUSY".into())),
+      "Agent.message" => {
         let (tx, rx) = mpsc::unbounded_channel();
         control = Some(tx);
         let mut params = json!({
@@ -640,7 +640,7 @@ async fn pump(profile_id: String, mut rx: mpsc::Receiver<Request>) {
         tokio::spawn(script(profile_id.clone(), params, rx));
         Ok(json!({}))
       }
-      "Wayfern.agentHostReply" => {
+      "Agent.hostReply" => {
         let waiting = HOST_WAITS
           .lock()
           .unwrap_or_else(|p| p.into_inner())
@@ -654,11 +654,11 @@ async fn pump(profile_id: String, mut rx: mpsc::Receiver<Request>) {
           None => Err(EngineError::Coded("AGENT_CALL_UNKNOWN".into())),
         }
       }
-      "Wayfern.agentControl" | "Wayfern.agentAnswer" => match running {
+      "Agent.control" | "Agent.answer" => match running {
         None => Err(EngineError::Coded("AGENT_TASK_NOT_FOUND".into())),
         Some(tx) => {
           let params = &request.params;
-          let message = if request.method == "Wayfern.agentAnswer" {
+          let message = if request.method == "Agent.answer" {
             Control::Answer(params.get("approve").and_then(Value::as_bool) == Some(true))
           } else {
             match params.get("action").and_then(Value::as_str) {
@@ -791,7 +791,7 @@ async fn script(profile_id: String, params: Value, mut control: mpsc::UnboundedR
     if let Some(error) = error {
       payload["error"] = Value::from(error);
     }
-    emit("Wayfern.agentFinished", payload);
+    emit("Agent.finished", payload);
   };
   let mut index = if follow_up {
     1_000 * (1 + FOLLOW_UPS.fetch_add(1, std::sync::atomic::Ordering::Relaxed))
@@ -825,7 +825,7 @@ async fn script(profile_id: String, params: Value, mut control: mpsc::UnboundedR
           Some(Control::Pause) => paused = true,
           Some(Control::Resume) => paused = false,
           Some(Control::Steer(message)) => {
-            emit("Wayfern.agentStep", json!({ "index": index, "kind": "observe", "text": format!("Noted: {message}") }));
+            emit("Agent.step", json!({ "index": index, "kind": "observe", "text": format!("Noted: {message}") }));
             index += 1;
           }
           Some(Control::Answer(_)) => {}
@@ -838,7 +838,7 @@ async fn script(profile_id: String, params: Value, mut control: mpsc::UnboundedR
       step["url"] = start_url.clone();
       step["tool"] = Value::from("navigate");
     }
-    emit("Wayfern.agentStep", step);
+    emit("Agent.step", step);
     if *kind == "act" {
       ACTIONS
         .lock()
@@ -847,13 +847,13 @@ async fn script(profile_id: String, params: Value, mut control: mpsc::UnboundedR
     }
     index += 1;
     credits += 7;
-    emit("Wayfern.agentCredits", json!({ "creditsUsed": credits }));
+    emit("Agent.credits", json!({ "creditsUsed": credits }));
     if position == 2 && fails && !follow_up {
       return finish("failed", credits, None, Some("The page did not load"));
     }
     if position == 3 && asks && !follow_up {
       emit(
-        "Wayfern.agentApproval",
+        "Agent.approval",
         json!({ "approvalId": format!("{task_id}-a1"), "question": "Submit the search form on this page?" }),
       );
       loop {
@@ -961,21 +961,18 @@ impl HostScript {
 
   fn step(&mut self, kind: &str, text: &str) {
     self.emit(
-      "Wayfern.agentStep",
+      "Agent.step",
       json!({ "index": self.index, "kind": kind, "text": text }),
     );
     self.index += 1;
     self.credits += 7;
-    self.emit(
-      "Wayfern.agentCredits",
-      json!({ "creditsUsed": self.credits }),
-    );
+    self.emit("Agent.credits", json!({ "creditsUsed": self.credits }));
   }
 
   fn finish(&self, status: &str, result: &str) {
     remember_spent(&self.task_id, self.credits);
     self.emit(
-      "Wayfern.agentFinished",
+      "Agent.finished",
       json!({ "status": status, "creditsUsed": self.credits, "result": result }),
     );
   }
@@ -989,7 +986,7 @@ impl HostScript {
       .get_or_insert_with(HashMap::new)
       .insert(call_id.clone(), tx);
     self.emit(
-      "Wayfern.agentHostCall",
+      "Agent.hostCall",
       json!({ "callId": call_id, "method": method, "params": params }),
     );
     loop {

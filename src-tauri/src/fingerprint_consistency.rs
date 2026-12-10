@@ -400,7 +400,7 @@ async fn measure_exit(
 }
 
 /// The exit IP of the profile's route for a launch: the cached one while it
-/// is fresh, else measured now. Wayfern reports it as the browser's public
+/// is fresh, else measured now. Fury reports it as the browser's public
 /// WebRTC address, so every launch needs it, whether the app, the API or MCP
 /// started it. `None` for a direct route, and for an exit that did not answer
 /// in time: the launch goes on without it.

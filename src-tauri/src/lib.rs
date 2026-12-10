@@ -213,6 +213,7 @@ mod log_redaction;
 pub mod log_streak;
 mod log_viewer;
 pub mod mcp_stdio;
+mod page_cdp;
 mod platform_browser;
 mod portable_update;
 mod process_report;
@@ -246,7 +247,6 @@ pub mod sync;
 mod synchronizer;
 mod system_proxy;
 pub mod traffic_stats;
-mod wayfern_cdp;
 mod whats_new;
 mod window_decorations;
 // mod theme_detector; // removed: theme detection handled in webview via CSS prefers-color-scheme
@@ -3429,12 +3429,7 @@ pub fn run_with_builder(
       // Start cloud auth background refresh loop
       let app_handle_cloud = app.handle().clone();
       tauri::async_runtime::spawn(async move {
-        // On startup, refresh sync token, proxy config, and wayfern token in
-        // PARALLEL. Previously they were awaited sequentially, so the wayfern
-        // token request didn't even start until the earlier two API calls had
-        // finished. Wayfern launch can race with this task — a few seconds of
-        // serialized API calls translates directly into a slow first launch
-        // because launch_wayfern blocks waiting for the token to land.
+        // On startup, refresh the sync token and proxy config in parallel.
         // api_call_with_retry handles 401/refresh internally — no direct
         // refresh_access_token call needed.
         if cloud_auth::CLOUD_AUTH.is_logged_in().await {
@@ -3445,10 +3440,7 @@ pub fn run_with_builder(
           let proxy_fut = async {
             cloud_auth::CLOUD_AUTH.sync_cloud_proxy().await;
           };
-          let wayfern_fut = async {
-            let _ = cloud_auth::CLOUD_AUTH.request_wayfern_token().await;
-          };
-          tokio::join!(sync_token_fut, proxy_fut, wayfern_fut);
+          tokio::join!(sync_token_fut, proxy_fut);
 
           // Subscribe to remote-session transitions. Started here rather than
           // unconditionally because a signed-out desktop has nothing to stream
@@ -3798,8 +3790,6 @@ pub fn run_with_builder(
       cloud_auth::cloud_get_countries,
       cloud_auth::create_cloud_location_proxy,
       cloud_auth::restart_sync_service,
-      cloud_auth::cloud_get_wayfern_token,
-      cloud_auth::cloud_refresh_wayfern_token,
       // Team lock commands
       team_lock::get_team_locks,
       team_lock::get_team_lock_status,
@@ -4108,8 +4098,6 @@ mod tests {
       "get_vpn_config",
       "list_active_vpn_connections",
       "get_team_lock_status",
-      "cloud_get_wayfern_token",
-      "cloud_refresh_wayfern_token",
       "lock_profile",
       // The credential's revoke-and-clear, exercised by the integrations E2E
       // suite; the Integrations page mints and rotates but has no Forget

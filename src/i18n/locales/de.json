@@ -3190,10 +3190,6 @@
     },
     "progress": "Fortschritt der Einrichtung"
   },
-  "wayfernBlocked": {
-    "title": "Nicht Ihr Hauptgerät",
-    "description": "Browser-Automatisierung und Profile für ein anderes Betriebssystem laufen nur auf Ihrem Hauptgerät. Melden Sie sich auf Ihren anderen Computern von Deiden Browser ab und versuchen Sie es dann erneut."
-  },
   "profileGenerationLimit": {
     "title": "Profillimit erreicht",
     "description": "Das Limit Ihres Tarifs für neue Profile ist erreicht. Sie können bald wieder Profile erstellen. Ihr Konto ist nicht gesperrt."

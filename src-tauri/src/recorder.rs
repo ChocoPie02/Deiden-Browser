@@ -20,7 +20,7 @@ use serde_json::{json, Value};
 use std::sync::Arc;
 use tokio::sync::Mutex as AsyncMutex;
 
-use crate::wayfern_cdp::WayfernSession;
+use crate::page_cdp::PageSession;
 
 /// Emitted as each step is recognised, so the UI can show the recipe growing.
 pub const EVENT_RECORDED_STEP: &str = "recipe-recording-step";
@@ -163,7 +163,7 @@ pub fn navigate_step(url: &str) -> Option<Value> {
 
 /// Ask the page what sits at a viewport point, and describe it well enough to
 /// build a target from.
-async fn describe_point(session: &mut WayfernSession, x: f64, y: f64) -> Option<Value> {
+async fn describe_point(session: &mut PageSession, x: f64, y: f64) -> Option<Value> {
   let node = session
     .call(
       "DOM.getNodeForLocation",
@@ -271,7 +271,7 @@ pub async fn start_recipe_recording(
   let target = crate::cdp_target::resolve(&profile)
     .await
     .map_err(|_| crate::backend_error("PROFILE_NOT_RUNNING"))?;
-  let mut session = WayfernSession::open(&target)
+  let mut session = PageSession::open(&target)
     .await
     .map_err(|e| crate::backend_error_with_detail("RECORDING_FAILED", e.to_string()))?;
 
@@ -311,7 +311,7 @@ pub async fn start_recipe_recording(
 /// Read captured input until the recording is stopped or the browser goes.
 async fn read_events(
   app_handle: tauri::AppHandle,
-  mut session: WayfernSession,
+  mut session: PageSession,
   page_capture: PageCapture,
   mut cancel: tokio::sync::oneshot::Receiver<()>,
 ) {
@@ -352,7 +352,7 @@ async fn read_events(
 
 async fn handle_event(
   app_handle: &tauri::AppHandle,
-  session: &mut WayfernSession,
+  session: &mut PageSession,
   method: &str,
   params: &Value,
 ) {
@@ -468,7 +468,7 @@ impl PageCapture {
     PAGE_CAPTURE_JS.replace("__BINDING__", binding)
   }
 
-  async fn enable(session: &mut WayfernSession) -> Result<Self, crate::wayfern_cdp::WayfernError> {
+  async fn enable(session: &mut PageSession) -> Result<Self, crate::page_cdp::PageError> {
     let binding = format!("__d{:016x}", rand::random::<u64>());
     session.call("Runtime.enable", json!({})).await?;
     session
@@ -505,7 +505,7 @@ impl PageCapture {
     .then_some(event)
   }
 
-  async fn disable(&self, session: &mut WayfernSession) {
+  async fn disable(&self, session: &mut PageSession) {
     if let Some(id) = &self.script_id {
       let _ = session
         .call(

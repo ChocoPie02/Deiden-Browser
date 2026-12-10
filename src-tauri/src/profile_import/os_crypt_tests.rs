@@ -289,7 +289,7 @@ fn peanuts_fallback_recovers_the_record() {
 }
 
 /// Load the host-format key into a keyring under the host tag, for tests
-/// that need to verify what we wrote is what Wayfern will read.
+/// that need to verify what we wrote is what Fury will read.
 fn install_host_key(keyring: &mut SourceKeyring, contents: &[u8]) {
   #[cfg(target_os = "windows")]
   {

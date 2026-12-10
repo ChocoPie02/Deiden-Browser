@@ -818,9 +818,9 @@ mod tests {
   }
 
   #[test]
-  fn test_check_profile_update_picks_newer_wayfern_version() {
+  fn test_check_profile_update_picks_newer_fury_version() {
     let updater = AutoUpdater::instance();
-    let profile = create_test_profile("test", "wayfern", "138.0.7204.49");
+    let profile = create_test_profile("test", "fury", "138.0.7204.49");
     let versions = vec![
       create_test_version_info("138.0.7204.50"),
       create_test_version_info("138.0.7204.48"),
@@ -834,7 +834,7 @@ mod tests {
   #[test]
   fn test_check_profile_update_no_update_available() {
     let updater = AutoUpdater::instance();
-    let profile = create_test_profile("test", "wayfern", "138.0.7204.50");
+    let profile = create_test_profile("test", "fury", "138.0.7204.50");
     let versions = vec![
       create_test_version_info("138.0.7204.49"),
       create_test_version_info("138.0.7204.50"),
@@ -849,16 +849,16 @@ mod tests {
     let updater = AutoUpdater::instance();
     let notifications = vec![
       UpdateNotification {
-        id: "wayfern_138.0.7204.49_to_138.0.7204.50_profile1".to_string(),
-        browser: "wayfern".to_string(),
+        id: "fury_138.0.7204.49_to_138.0.7204.50_profile1".to_string(),
+        browser: "fury".to_string(),
         current_version: "138.0.7204.49".to_string(),
         new_version: "138.0.7204.50".to_string(),
         affected_profiles: vec!["profile1".to_string()],
         timestamp: 1000,
       },
       UpdateNotification {
-        id: "wayfern_138.0.7204.49_to_138.0.7204.50_profile2".to_string(),
-        browser: "wayfern".to_string(),
+        id: "fury_138.0.7204.49_to_138.0.7204.50_profile2".to_string(),
+        browser: "fury".to_string(),
         current_version: "138.0.7204.49".to_string(),
         new_version: "138.0.7204.50".to_string(),
         affected_profiles: vec!["profile2".to_string()],
@@ -1028,8 +1028,8 @@ mod tests {
   #[test]
   fn an_update_waits_only_while_its_profile_runs_the_old_version() {
     let update = |from: &str, to: &str| UpdateNotification {
-      id: format!("wayfern_{from}_to_{to}"),
-      browser: "wayfern".to_string(),
+      id: format!("fury_{from}_to_{to}"),
+      browser: "fury".to_string(),
       current_version: from.to_string(),
       new_version: to.to_string(),
       affected_profiles: vec!["Profile".to_string()],
@@ -1040,7 +1040,7 @@ mod tests {
       update("156.0.8078.84", "156.0.8078.85"),
       update("156.0.8078.86", "158.0.8127.37"),
     ];
-    let running = [("wayfern".to_string(), "156.0.8078.86".to_string())];
+    let running = [("fury".to_string(), "156.0.8078.86".to_string())];
     assert_eq!(super::drop_untakeable_updates(&mut updates, &running), 2);
     assert_eq!(updates.len(), 1);
     assert_eq!(updates[0].new_version, "158.0.8127.37");

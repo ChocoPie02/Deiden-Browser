@@ -197,8 +197,8 @@ fn facts(
     .load_settings()
     .map(|s| s.disable_auto_updates)
     .unwrap_or(false);
-  let wayfern = crate::downloaded_browsers_registry::DownloadedBrowsersRegistry::instance()
-    .get_downloaded_versions("wayfern");
+  let fury = crate::downloaded_browsers_registry::DownloadedBrowsersRegistry::instance()
+    .get_downloaded_versions("fury");
 
   let running = |p: &crate::profile::BrowserProfile| {
     p.process_id
@@ -215,7 +215,7 @@ fn facts(
     if auto_updates_disabled { "off" } else { "on" },
   );
   let _ = writeln!(out, "{}", account_line(account, sync));
-  let _ = writeln!(out, "wayfern_installed=[{}]", wayfern.join(" "));
+  let _ = writeln!(out, "fury_installed=[{}]", fury.join(" "));
   let _ = writeln!(
     out,
     "profiles={} running={} ephemeral={} with_proxy={} with_vpn={} proxies={} vpns={} groups={}",

@@ -295,7 +295,7 @@ pub fn log_before_launch(profile_id: &str, profile_data_dir: &Path) {
     ),
     Err(_) => KeyChange::First,
   };
-  let cookies_path = crate::cookie_manager::CookieManager::wayfern_cookie_path(profile_data_dir);
+  let cookies_path = crate::cookie_manager::CookieManager::chromium_cookie_path(profile_data_dir);
   let usable_key = contents.as_deref().filter(|_| key != KeyFile::Blank);
   let store = cookies_path
     .exists()

@@ -1,6 +1,6 @@
 //! Agent chats: a conversation with the engine in one profile's browser. The
 //! first message starts a task; a later one goes to the same task with
-//! `Wayfern.agentMessage`, so the engine keeps what it learnt. A message sent
+//! `Agent.message`, so the engine keeps what it learnt. A message sent
 //! while a turn runs steers it. An engine without `agentMessage`, or one that
 //! no longer knows the task, gets a new task in the same chat.
 //!
@@ -332,7 +332,7 @@ pub enum FollowUp {
 pub fn follow_up_plan(outcome: &Result<Value, EngineError>) -> FollowUp {
   match outcome {
     Ok(_) => FollowUp::Continued,
-    // An older Wayfern has no agentMessage.
+    // An older engine has no `Agent.message`.
     Err(EngineError::Unsupported) => FollowUp::StartFresh,
     // Another task replaced this one, or the engine let it go.
     Err(EngineError::Coded(code))
@@ -687,10 +687,7 @@ async fn run_turn(chat_id: String, turn_id: String) {
       // The cloud keeps a task's settings for a day; a chat may outlast it.
       super::options::send(task_id, &profile_id, &options).await?;
       let reply = link
-        .call(
-          "Wayfern.agentMessage",
-          json!({ "taskId": task_id, "text": text }),
-        )
+        .call("Agent.message", json!({ "taskId": task_id, "text": text }))
         .await;
       match follow_up_plan(&reply) {
         FollowUp::Continued => return Ok((TurnKind::FollowUp, link, task_id.clone())),
@@ -713,7 +710,7 @@ async fn run_turn(chat_id: String, turn_id: String) {
     };
     let start = briefing::prepare(&task_id, &profile, &words, site.as_deref(), &brief).await?;
     if let Err(e) = link
-      .call("Wayfern.agentStart", start_params(&task_id, &start))
+      .call("Agent.start", start_params(&task_id, &start))
       .await
     {
       // No answer is not a no: the engine may have the task.
@@ -729,7 +726,7 @@ async fn run_turn(chat_id: String, turn_id: String) {
     Ok((kind, link, task_id)) => {
       for message in mark_running(&chat_id, &turn_id) {
         let steer = json!({ "taskId": task_id, "action": "steer", "message": message });
-        if let Err(e) = link.call("Wayfern.agentControl", steer).await {
+        if let Err(e) = link.call("Agent.control", steer).await {
           log::warn!(
             "Agent chat steer not delivered chat={chat_id} err={}",
             error_code(&e.code())
@@ -922,7 +919,7 @@ pub async fn send_agent_chat_message(chat_id: String, text: String) -> Result<Ch
       let (link, task_id) = running_turn(&chat_id)?;
       link
         .call(
-          "Wayfern.agentControl",
+          "Agent.control",
           json!({ "taskId": task_id, "action": "steer", "message": message }),
         )
         .await
@@ -975,7 +972,7 @@ pub async fn control_agent_chat(chat_id: String, action: String) -> Result<(), S
   };
   match link
     .call(
-      "Wayfern.agentControl",
+      "Agent.control",
       json!({ "taskId": task_id, "action": action }),
     )
     .await
@@ -1010,7 +1007,7 @@ pub async fn answer_agent_chat_approval(
     params["text"] = Value::from(super::checked_steer(Some(text))?);
   }
   link
-    .call("Wayfern.agentAnswer", params)
+    .call("Agent.answer", params)
     .await
     .map_err(|e| e.code())?;
   let mut store = chats();

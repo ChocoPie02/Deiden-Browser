@@ -1790,7 +1790,7 @@ impl ProfileManager {
       return self.check_cdp_browser_status(&app_handle, profile).await;
     }
 
-    // For non-wayfern browsers, use the existing PID-based logic
+    // For browsers not driven over CDP, use the PID-based logic
     let inner_profile = profile.clone();
     // Only command lines are read below.
     let system = crate::proxy_storage::process_table(
@@ -1833,8 +1833,8 @@ impl ProfileManager {
           // Check if this is the right browser executable first
           let exe_name = process.name().to_string_lossy().to_lowercase();
           let is_correct_browser = match profile.browser.as_str() {
-            "wayfern" => {
-              exe_name.contains("wayfern")
+            "fury" => {
+              exe_name.contains("fury")
                 || exe_name.contains("chromium")
                 || exe_name.contains("chrome")
             }
@@ -1948,9 +1948,9 @@ impl ProfileManager {
       crate::ephemeral_dirs::get_effective_profile_path(profile, &profiles_dir);
     let profile_path_str = profile_data_path.to_string_lossy();
 
-    // Check if there's a running Wayfern instance for this profile
+    // Check if there's a running browser for this profile
     match manager.find_by_profile(&profile_path_str).await {
-      Some(wayfern_process) => {
+      Some(running) => {
         // Found a running instance, update profile with process info if changed
         let profiles_dir = self.get_profiles_dir();
         let profile_uuid_dir = profiles_dir.join(profile.id.to_string());
@@ -1964,15 +1964,15 @@ impl ProfileManager {
             None => profile.clone(),
           };
 
-          if latest.process_id != wayfern_process.processId {
+          if latest.process_id != running.processId {
             let old_pid = latest.process_id;
-            latest.process_id = wayfern_process.processId;
+            latest.process_id = running.processId;
             if let Err(e) = self.save_profile(&latest) {
               log::warn!("Profile pid save failed profile={} err=\"{e}\"", latest.id);
             }
             // Same contract as the Camoufox path: the worker reaps itself off
             // the identity on disk, so a PID change must reach disk too.
-            match (old_pid, wayfern_process.processId) {
+            match (old_pid, running.processId) {
               (Some(prev), Some(new)) => {
                 let _ = crate::proxy_manager::PROXY_MANAGER.update_proxy_pid(prev, new);
               }
@@ -1991,7 +1991,7 @@ impl ProfileManager {
             log::info!(
               "Browser pid recorded profile={} pid={} old_pid={}",
               latest.id,
-              wayfern_process
+              running
                 .processId
                 .map_or_else(|| "-".to_string(), |p| p.to_string()),
               old_pid.map_or_else(|| "-".to_string(), |p| p.to_string())

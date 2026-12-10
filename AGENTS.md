@@ -72,18 +72,19 @@ donutbrowser/
 │   │   ├── mcp_server_script_tools.rs # MCP `scripts` toolset: local scripts (script_builder/) written, validated and debug-run by an AI
 │   │   ├── mcp_toolsets.rs          # Optional MCP toolsets: which tools a client lists (core + opt-in sets)
 │   │   ├── mcp_views.rs             # Compact MCP views: profile summaries, downloads, filters, paging, size caps
-│   │   ├── cdp_target.rs            # CDP sockets to a local page or a cloud relay; agent commands to a page (a cloud session's: its pinned tab) share one pooled socket, since closing the socket that acted last makes Wayfern blur and hide the page
+│   │   ├── cdp_target.rs            # CDP sockets to a local page or a cloud relay; agent commands to a page (a cloud session's: its pinned tab) share one pooled socket, since closing the socket that acted last can blur and hide the page
+│   │   ├── page_cdp.rs              # The agent's page tools over CDP (perception, locators, extraction, element picker) and a pointer from standard input events
 │   │   ├── navigation_watch.rs      # Whether a CDP action navigated, so a click waits only for a load that comes
 │   │   ├── page_dialog.rs           # Native dialogs on agent-driven pages: a Page-enabled socket per local page, one relay socket per cloud session that pins the page its tools drive, DIALOG_OPEN fail fast, answers
 │   │   ├── network_capture.rs       # MCP network capture: one browser-level socket per profile, in memory, credentials redacted
-│   │   ├── standard_downloads.rs    # Downloads of a browser without Wayfern's download domain (Fury): Browser.download* events, in memory, cancel
+│   │   ├── standard_downloads.rs    # Downloads of the profile's browser: Browser.download* events, in memory, cancel
 │   │   ├── agent_uploads.rs         # Files an agent sends to file_upload, kept until the browser stops
 │   │   ├── mcp_stdio.rs             # stdio bridge to the local /mcp endpoint (bin/deiden_mcp.rs, the `deiden-mcp` binary)
 │   │   ├── mcp_remote.rs            # Remote MCP bridge: outbound websocket to Deiden cloud (Enterprise remote control)
 │   │   ├── mcp_integrations.rs      # 20-client MCP installer: local /mcp (API token) or remote endpoint, format-preserving JSONC/TOML edits
 │   │   ├── automation_rate_limiter.rs # Shared REST/MCP automation quota
 │   │   ├── agent_console.rs         # The person's side of connected MCP agents: activity, questions, notes, take-over, pause
-│   │   ├── agent_tasks/             # Agent tasks and routines (hidden unless the `agent` entitlement): Wayfern engine over CDP or the local engine on the person's own model (llm.rs, local_engine.rs; local_store.rs keeps routines, runs and playbooks on the device, cron.rs fires them), multi-profile batches, agent token, cloud runs (reports.rs: in order, retried), schedule.rs: claims due routine fires while the app is open
+│   │   ├── agent_tasks/             # Agent tasks and routines (hidden unless the `agent` entitlement): the local engine on the person's own model, speaking the `Agent.*` protocol (llm.rs, local_engine.rs; local_store.rs keeps routines, runs and playbooks on the device, cron.rs fires them), multi-profile batches, agent token, cloud runs (reports.rs: in order, retried), schedule.rs: claims due routine fires while the app is open
 │   │   ├── recipes.rs               # Thin client for cloud recipes; storage and replay stay in the cloud
 │   │   ├── agent_schedules.rs       # Thin client for scheduled recipes (paid plans; the cloud checks the plan)
 │   │   ├── cloud_api.rs             # Signed-in JSON calls to Deiden cloud, with token refresh and error codes

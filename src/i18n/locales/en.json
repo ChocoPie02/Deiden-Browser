@@ -3190,10 +3190,6 @@
     },
     "progress": "Setup progress"
   },
-  "wayfernBlocked": {
-    "title": "Not your primary device",
-    "description": "Browser automation and profiles for another operating system run only on your primary device. Sign out of Deiden Browser on your other computers, then try again."
-  },
   "profileGenerationLimit": {
     "title": "Profile limit reached",
     "description": "Your plan's limit for new profiles is reached. You can create profiles again soon. Your account is not blocked."

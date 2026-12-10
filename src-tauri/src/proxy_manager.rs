@@ -2195,7 +2195,7 @@ impl ProxyManager {
     dns_allowlist_mode: bool,
     dns_server: Option<&str>,
     record_domains: bool,
-    // Protocol the local worker serves the browser: "socks5" (Wayfern). Reflected in
+    // Protocol the local worker serves the browser: "socks5" (Fury). Reflected in
     // the returned ProxySettings.proxy_type so the caller formats the right local proxy URL scheme.
     local_protocol: &str,
   ) -> Result<ProxySettings, String> {

@@ -277,7 +277,7 @@ impl CookieManager {
   /// Once that checkpoint exists, Chromium on every OS keeps using `Network/`;
   /// without it, other OSes use `Default/`, and Windows migrates a
   /// `Default/Cookies` it finds on the next launch.
-  pub(crate) fn wayfern_cookie_path(profile_data_path: &Path) -> PathBuf {
+  pub(crate) fn chromium_cookie_path(profile_data_path: &Path) -> PathBuf {
     let default_dir = profile_data_path.join("Default");
     let network_dir = default_dir.join("Network");
     let migrated = network_dir.join("Cookies");
@@ -297,7 +297,7 @@ impl CookieManager {
 
     match profile.browser.as_str() {
       "fury" => {
-        let path = Self::wayfern_cookie_path(&profile_data_path);
+        let path = Self::chromium_cookie_path(&profile_data_path);
         if path.exists() {
           Ok(path)
         } else {
@@ -323,7 +323,7 @@ impl CookieManager {
 
     match profile.browser.as_str() {
       "fury" => {
-        let path = Self::wayfern_cookie_path(&profile_data_path);
+        let path = Self::chromium_cookie_path(&profile_data_path);
         if !path.exists() {
           Self::create_empty_chrome_cookies_db(&path)?;
         }
@@ -341,7 +341,7 @@ impl CookieManager {
   /// Schema matches what recent Chromium versions write on first launch:
   /// the `cookies` table, the `meta` table with version info, and the
   /// `host_key/top_frame_site_key/name/path` unique index. Chromium's cookie
-  /// store migration code will upgrade this forward when Wayfern first
+  /// store migration code will upgrade this forward when Fury first
   /// launches the profile.
   fn create_empty_chrome_cookies_db(path: &Path) -> Result<(), String> {
     if let Some(parent) = path.parent() {
@@ -403,7 +403,7 @@ impl CookieManager {
     (unix_time + Self::WINDOWS_EPOCH_DIFF) * 1_000_000
   }
 
-  /// Read cookies from a Chrome/Wayfern profile.
+  /// Read cookies from a Chromium profile.
   /// Handles encrypted cookies by decrypting encrypted_value using the profile's encryption key.
   fn read_chrome_cookies(
     db_path: &Path,
@@ -466,13 +466,13 @@ impl CookieManager {
     Ok(cookies)
   }
 
-  /// Write cookies to a Chrome/Wayfern profile.
+  /// Write cookies to a Chromium profile.
   ///
   /// Always writes values as plaintext in the `value` column with an empty
   /// `encrypted_value`. Chromium reads plaintext on a per-row basis when
   /// `encrypted_value` is empty, so this mixes cleanly with any pre-existing
   /// encrypted cookies in the database. We avoid encrypting on write because
-  /// the os_crypt key derivation between Wayfern's runtime and an external
+  /// the os_crypt key derivation between Fury's runtime and an external
   /// writer is not guaranteed to match, and a ciphertext Chromium can't
   /// decrypt silently produces an empty cookie value at runtime.
   ///
@@ -751,7 +751,7 @@ impl CookieManager {
     // so its absence there says nothing.
     if profile.browser == "fury"
       && !profile.password_protected
-      && !Self::wayfern_cookie_path(&profile.get_profile_data_path(&profiles_dir)).exists()
+      && !Self::chromium_cookie_path(&profile.get_profile_data_path(&profiles_dir)).exists()
     {
       return Ok(CookieStats {
         profile_id: profile_id.to_string(),
@@ -2039,7 +2039,7 @@ mod tests {
     let network_dir = default_dir.join("Network");
 
     // Nothing on disk: the host's own location.
-    let fresh = CookieManager::wayfern_cookie_path(dir.path());
+    let fresh = CookieManager::chromium_cookie_path(dir.path());
     if cfg!(target_os = "windows") {
       assert_eq!(fresh, network_dir.join("Cookies"));
     } else {
@@ -2050,7 +2050,7 @@ mod tests {
     std::fs::create_dir_all(&default_dir).unwrap();
     std::fs::write(default_dir.join("Cookies"), b"db").unwrap();
     assert_eq!(
-      CookieManager::wayfern_cookie_path(dir.path()),
+      CookieManager::chromium_cookie_path(dir.path()),
       default_dir.join("Cookies")
     );
 
@@ -2059,12 +2059,12 @@ mod tests {
     std::fs::write(network_dir.join("Cookies"), b"db").unwrap();
     std::fs::write(network_dir.join("NetworkDataMigrated"), b"").unwrap();
     assert_eq!(
-      CookieManager::wayfern_cookie_path(dir.path()),
+      CookieManager::chromium_cookie_path(dir.path()),
       network_dir.join("Cookies")
     );
   }
 
-  /// Regression: a brand-new Wayfern profile has no `Default/Cookies` file
+  /// Regression: a brand-new Fury profile has no `Default/Cookies` file
   /// yet (Chromium only writes it on first launch). Copying/importing into
   /// such a profile must create the file on demand.
   #[test]

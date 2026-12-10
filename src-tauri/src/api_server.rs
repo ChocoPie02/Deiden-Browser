@@ -992,22 +992,22 @@ struct ImportProxiesResponse {
     crate::profile_importer::ProfileImportItemResult,
     crate::profile_importer::ProfileImportBatchResult,
     crate::profile_import::report::ProfileImportReport,
-    crate::wayfern_cdp::Engine,
-    crate::wayfern_cdp::LocatorAttribute,
-    crate::wayfern_cdp::LocatorDescription,
-    crate::wayfern_cdp::LocatorBounds,
-    crate::wayfern_cdp::LocatorCandidate,
-    crate::wayfern_cdp::LocatorResolution,
-    crate::wayfern_cdp::PerceptionRequest,
-    crate::wayfern_cdp::PerceptionNode,
-    crate::wayfern_cdp::PerceptionFrame,
-    crate::wayfern_cdp::PerceptionStats,
-    crate::wayfern_cdp::PerceptionPage,
-    crate::wayfern_cdp::ExtractionField,
-    crate::wayfern_cdp::ExtractionRequest,
-    crate::wayfern_cdp::ExtractionRow,
-    crate::wayfern_cdp::Extraction,
-    crate::wayfern_cdp::PickedElement,
+    crate::page_cdp::Engine,
+    crate::page_cdp::LocatorAttribute,
+    crate::page_cdp::LocatorDescription,
+    crate::page_cdp::LocatorBounds,
+    crate::page_cdp::LocatorCandidate,
+    crate::page_cdp::LocatorResolution,
+    crate::page_cdp::PerceptionRequest,
+    crate::page_cdp::PerceptionNode,
+    crate::page_cdp::PerceptionFrame,
+    crate::page_cdp::PerceptionStats,
+    crate::page_cdp::PerceptionPage,
+    crate::page_cdp::ExtractionField,
+    crate::page_cdp::ExtractionRequest,
+    crate::page_cdp::ExtractionRow,
+    crate::page_cdp::Extraction,
+    crate::page_cdp::PickedElement,
     crate::mcp_server::AgentResolveRequest,
     crate::mcp_server::AgentClickRequest,
     crate::mcp_server::AgentClick,
@@ -2600,7 +2600,7 @@ async fn get_templates() -> Json<Vec<crate::profile_templates::ProfileTemplate>>
   path = "/v1/templates",
   request_body = TemplateRequest,
   responses(
-    (status = 200, description = "Template created. Device fields in `wayfern_config` are dropped: every profile made from it gets its own device", body = crate::profile_templates::ProfileTemplate),
+    (status = 200, description = "Template created. Every profile made from it gets its own device (a new seed)", body = crate::profile_templates::ProfileTemplate),
     (status = 400, description = "Empty, too long or duplicate name, an invalid value, both a proxy and a VPN, or 100 templates already"),
     (status = 401, description = "Unauthorized"),
     (status = 404, description = "A status, group or extension group does not exist")
@@ -2677,7 +2677,7 @@ async fn delete_template(Path(id): Path<String>) -> Result<StatusCode, (StatusCo
   ),
   request_body = CreateFromTemplateRequest,
   responses(
-    (status = 200, description = "Profiles made with the newest downloaded Wayfern, each with its own device. When `error` is set, creation stopped early and `profiles` lists what was made", body = ApiBulkCreateResponse),
+    (status = 200, description = "Profiles made with the newest downloaded Fury core, each with its own device. When `error` is set, creation stopped early and `profiles` lists what was made", body = ApiBulkCreateResponse),
     (status = 400, description = "Count outside 1 to 100, empty name, a name in use, or a proxy or VPN that does not work"),
     (status = 401, description = "Unauthorized"),
     (status = 402, description = "The template's fingerprint OS needs a paid plan"),
@@ -5559,10 +5559,10 @@ async fn agent_target_for(
     .into_iter()
     .find(|p| p.id.to_string() == id)
     .ok_or((StatusCode::NOT_FOUND, "profile not found".to_string()))?;
-  if profile.browser != "wayfern" && profile.browser != "fury" {
+  if profile.browser != "fury" {
     return Err((
       StatusCode::BAD_REQUEST,
-      "the agent endpoints drive Wayfern and Fury profiles only".to_string(),
+      "the agent endpoints drive Fury profiles only".to_string(),
     ));
   }
 
@@ -5592,26 +5592,11 @@ fn resolve_error_response(error: crate::cdp_target::ResolveError) -> (StatusCode
 /// The body is the same `{"code": ..., ...}` envelope the MCP transport puts
 /// in its error `data`, plus `message`, so a locator that matched three
 /// buttons hands a REST client the same candidate list an agent gets.
-/// An agent call's answer. A payment refusal carries the most specific reason
-/// known.
+/// An agent call's answer.
 async fn agent_reply<T>(
-  id: &str,
   result: Result<T, crate::mcp_server::AgentError>,
 ) -> Result<Json<T>, (StatusCode, String)> {
-  use crate::mcp_server::AgentError;
-  match result {
-    Ok(value) => Ok(Json(value)),
-    Err(AgentError::PaymentRequired(message)) => {
-      let reason = match crate::cloud_auth::CLOUD_AUTH.wayfern_device_refusal() {
-        Some(device) => Some(device),
-        None => crate::mcp_server::stale_plan_token_refusal(Some(id)).await,
-      };
-      Err(agent_error_response(AgentError::PaymentRequired(
-        reason.unwrap_or(message),
-      )))
-    }
-    Err(error) => Err(agent_error_response(error)),
-  }
+  result.map(Json).map_err(agent_error_response)
 }
 
 fn agent_error_response(error: crate::mcp_server::AgentError) -> (StatusCode, String) {
@@ -5654,9 +5639,9 @@ fn agent_error_response(error: crate::mcp_server::AgentError) -> (StatusCode, St
   params(
     ("id" = String, Path, description = "Profile ID")
   ),
-  request_body = crate::wayfern_cdp::PerceptionRequest,
+  request_body = crate::page_cdp::PerceptionRequest,
   responses(
-    (status = 200, description = "The page as the agent sees it: nodes, frames, text, stats, and a cursor when truncated. Node keys are the browser's own camelCase; `engine` says whether the browser or the DOM fallback answered", body = crate::wayfern_cdp::PerceptionPage),
+    (status = 200, description = "The page as the agent sees it: nodes, frames, text, stats, and a cursor when truncated. Node keys are the browser's own camelCase; `engine` says whether the browser or the DOM fallback answered", body = crate::page_cdp::PerceptionPage),
     (status = 400, description = "Malformed request, or a cursor on a profile whose browser cannot paginate"),
     (status = 401, description = "Unauthorized"),
     (status = 402, description = "Active paid plan with browser automation required"),
@@ -5673,10 +5658,10 @@ fn agent_error_response(error: crate::mcp_server::AgentError) -> (StatusCode, St
 )]
 async fn agent_perceive_api(
   Path(id): Path<String>,
-  Json(request): Json<crate::wayfern_cdp::PerceptionRequest>,
-) -> Result<Json<crate::wayfern_cdp::PerceptionPage>, (StatusCode, String)> {
+  Json(request): Json<crate::page_cdp::PerceptionRequest>,
+) -> Result<Json<crate::page_cdp::PerceptionPage>, (StatusCode, String)> {
   let ctx = agent_context_for(&id).await?;
-  agent_reply(&id, crate::mcp_server::agent_perceive(&ctx, &request).await).await
+  agent_reply(crate::mcp_server::agent_perceive(&ctx, &request).await).await
 }
 
 #[utoipa::path(
@@ -5687,7 +5672,7 @@ async fn agent_perceive_api(
   ),
   request_body = crate::mcp_server::AgentResolveRequest,
   responses(
-    (status = 200, description = "Exactly one element matched; `match` describes it", body = crate::wayfern_cdp::LocatorResolution),
+    (status = 200, description = "Exactly one element matched; `match` describes it", body = crate::page_cdp::LocatorResolution),
     (status = 400, description = "Malformed locator, no element matched (`code` LOCATOR_NO_MATCH), or several did (`code` LOCATOR_AMBIGUOUS, with `candidates`)"),
     (status = 401, description = "Unauthorized"),
     (status = 402, description = "Active paid plan with browser automation required"),
@@ -5705,13 +5690,9 @@ async fn agent_perceive_api(
 async fn agent_resolve_locator_api(
   Path(id): Path<String>,
   Json(request): Json<crate::mcp_server::AgentResolveRequest>,
-) -> Result<Json<crate::wayfern_cdp::LocatorResolution>, (StatusCode, String)> {
+) -> Result<Json<crate::page_cdp::LocatorResolution>, (StatusCode, String)> {
   let ctx = agent_context_for(&id).await?;
-  agent_reply(
-    &id,
-    crate::mcp_server::agent_resolve_locator(&ctx, &request).await,
-  )
-  .await
+  agent_reply(crate::mcp_server::agent_resolve_locator(&ctx, &request).await).await
 }
 
 #[utoipa::path(
@@ -5742,11 +5723,7 @@ async fn agent_click_api(
   Json(request): Json<crate::mcp_server::AgentClickRequest>,
 ) -> Result<Json<crate::mcp_server::AgentClick>, (StatusCode, String)> {
   let ctx = agent_context_for(&id).await?;
-  agent_reply(
-    &id,
-    crate::mcp_server::agent_click_locator(&ctx, &request).await,
-  )
-  .await
+  agent_reply(crate::mcp_server::agent_click_locator(&ctx, &request).await).await
 }
 
 #[utoipa::path(
@@ -5777,7 +5754,7 @@ async fn agent_hold_api(
   Json(request): Json<crate::mcp_server::AgentHoldRequest>,
 ) -> Result<Json<crate::mcp_server::AgentHold>, (StatusCode, String)> {
   let ctx = agent_context_for(&id).await?;
-  agent_reply(&id, crate::mcp_server::agent_hold(&ctx, &request).await).await
+  agent_reply(crate::mcp_server::agent_hold(&ctx, &request).await).await
 }
 
 #[utoipa::path(
@@ -5809,7 +5786,6 @@ async fn agent_type_api(
 ) -> Result<Json<crate::mcp_server::AgentTyping>, (StatusCode, String)> {
   let ctx = agent_context_for(&id).await?;
   agent_reply(
-    &id,
     crate::mcp_server::agent_type_locator(&ctx, &request, crate::mcp_server::MAX_TYPING_SECONDS)
       .await,
   )
@@ -5822,9 +5798,9 @@ async fn agent_type_api(
   params(
     ("id" = String, Path, description = "Profile ID")
   ),
-  request_body = crate::wayfern_cdp::ExtractionRequest,
+  request_body = crate::page_cdp::ExtractionRequest,
   responses(
-    (status = 200, description = "The rows read, and why reading stopped. A missing container is a result with `stopReason` no-container, not an error", body = crate::wayfern_cdp::Extraction),
+    (status = 200, description = "The rows read, and why reading stopped. A missing container is a result with `stopReason` no-container, not an error", body = crate::page_cdp::Extraction),
     (status = 400, description = "Malformed request"),
     (status = 401, description = "Unauthorized"),
     (status = 402, description = "Active paid plan with browser automation required"),
@@ -5841,10 +5817,10 @@ async fn agent_type_api(
 )]
 async fn agent_extract_api(
   Path(id): Path<String>,
-  Json(request): Json<crate::wayfern_cdp::ExtractionRequest>,
-) -> Result<Json<crate::wayfern_cdp::Extraction>, (StatusCode, String)> {
+  Json(request): Json<crate::page_cdp::ExtractionRequest>,
+) -> Result<Json<crate::page_cdp::Extraction>, (StatusCode, String)> {
   let ctx = agent_context_for(&id).await?;
-  agent_reply(&id, crate::mcp_server::agent_extract(&ctx, &request).await).await
+  agent_reply(crate::mcp_server::agent_extract(&ctx, &request).await).await
 }
 
 #[utoipa::path(
@@ -5855,7 +5831,7 @@ async fn agent_extract_api(
   ),
   request_body = crate::mcp_server::AgentPickRequest,
   responses(
-    (status = 200, description = "The user clicked an element; `locator` is the smallest description that resolves to it", body = crate::wayfern_cdp::PickedElement),
+    (status = 200, description = "The user clicked an element; `locator` is the smallest description that resolves to it", body = crate::page_cdp::PickedElement),
     (status = 400, description = "Malformed request"),
     (status = 401, description = "Unauthorized"),
     (status = 402, description = "Active paid plan with browser automation required"),
@@ -5874,17 +5850,13 @@ async fn agent_extract_api(
 async fn agent_pick_api(
   Path(id): Path<String>,
   Json(request): Json<crate::mcp_server::AgentPickRequest>,
-) -> Result<Json<crate::wayfern_cdp::PickedElement>, (StatusCode, String)> {
+) -> Result<Json<crate::page_cdp::PickedElement>, (StatusCode, String)> {
   let ctx = agent_context_for(&id).await?;
   let timeout_ms = request
     .timeout_ms
     .unwrap_or(crate::mcp_server::DEFAULT_PICK_TIMEOUT_MS)
     .clamp(1_000, crate::mcp_server::MAX_PICK_TIMEOUT_MS);
-  agent_reply(
-    &id,
-    crate::mcp_server::agent_pick_element(&ctx, timeout_ms).await,
-  )
-  .await
+  agent_reply(crate::mcp_server::agent_pick_element(&ctx, timeout_ms).await).await
 }
 
 #[utoipa::path(
@@ -5911,7 +5883,7 @@ async fn agent_dialog_api(
   Path(id): Path<String>,
 ) -> Result<Json<crate::mcp_server::PageDialog>, (StatusCode, String)> {
   let ctx = agent_target_for(&id).await?;
-  agent_reply(&id, crate::mcp_server::agent_dialog(&ctx.target).await).await
+  agent_reply(crate::mcp_server::agent_dialog(&ctx.target).await).await
 }
 
 #[utoipa::path(
@@ -5950,11 +5922,7 @@ async fn agent_handle_dialog_api(
     ));
   }
   let ctx = agent_target_for(&id).await?;
-  agent_reply(
-    &id,
-    crate::mcp_server::agent_handle_dialog(&ctx.target, &request).await,
-  )
-  .await
+  agent_reply(crate::mcp_server::agent_handle_dialog(&ctx.target, &request).await).await
 }
 
 #[cfg(test)]
@@ -6116,7 +6084,7 @@ mod tests {
       "windows"
     };
     let foreign = profile_with(SyncMode::Regular, Some(other));
-    // A Wayfern profile from another OS runs locally too, and remotely.
+    // A Fury profile from another OS runs locally too, and remotely.
     assert!(!foreign.is_cross_os());
     assert!(remote_launch_profile_rules(&foreign, false).is_ok());
 
@@ -6173,7 +6141,7 @@ mod tests {
 
   // `host_os` reports where the profile was created; `is_cross_os` reports
   // whether that stops it from launching here, which it never does for a
-  // Wayfern profile.
+  // Fury profile.
   #[test]
   fn api_profile_reports_its_operating_system() {
     let host = crate::profile::types::get_host_os();

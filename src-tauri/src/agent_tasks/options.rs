@@ -1,7 +1,7 @@
 //! How a task runs beyond its words: the effort (which model the gateway
 //! picks), the pace (a human's pauses between steps) and the daily action
 //! caps. The engine sends none of this; Donut tells the cloud before every
-//! `Wayfern.agentStart`, by task, and the gateway reads it by the task id.
+//! `Agent.start`, by task, and the gateway reads it by the task id.
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};

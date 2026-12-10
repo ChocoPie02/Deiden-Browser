@@ -2820,122 +2820,114 @@ test("proxies distribute one to one, and group bookmarks reach the profile's Boo
 });
 
 test("custom launch arguments require Pro and can be cleared after access ends", async () => {
-  await withApp(
-    "entities-launch-args-free",
-    async (app) => {
-      const profile = await createProfile(app, "Free Launch Arguments");
-      const error = await app.invokeError("update_profile_launch_args", {
-        profileId: profile.id,
-        launchArgs: ["--disable-gpu"],
-      });
-      assert.match(error, /"code":"LAUNCH_ARGS_REQUIRES_PRO"/);
-      assert.deepEqual(
-        (await app.invoke("list_browser_profiles"))[0].launch_args ?? [],
-        [],
-      );
-      const createError = await app.invokeError("create_browser_profile_new", {
-        name: "Refused Launch Arguments",
-        releaseType: "stable",
-        launchArgs: ["--disable-gpu"],
-      });
-      assert.match(createError, /"code":"LAUNCH_ARGS_REQUIRES_PRO"/);
-      assert.equal((await app.invoke("list_browser_profiles")).length, 1);
+  await withApp("entities-launch-args-free", async (app) => {
+    const profile = await createProfile(app, "Free Launch Arguments");
+    const error = await app.invokeError("update_profile_launch_args", {
+      profileId: profile.id,
+      launchArgs: ["--disable-gpu"],
+    });
+    assert.match(error, /"code":"LAUNCH_ARGS_REQUIRES_PRO"/);
+    assert.deepEqual(
+      (await app.invoke("list_browser_profiles"))[0].launch_args ?? [],
+      [],
+    );
+    const createError = await app.invokeError("create_browser_profile_new", {
+      name: "Refused Launch Arguments",
+      releaseType: "stable",
+      launchArgs: ["--disable-gpu"],
+    });
+    assert.match(createError, /"code":"LAUNCH_ARGS_REQUIRES_PRO"/);
+    assert.equal((await app.invoke("list_browser_profiles")).length, 1);
 
-      const metadata = path.join(
-        app.dataRoot,
-        "data",
-        "profiles",
-        profile.id,
-        "metadata.json",
-      );
-      const stored = JSON.parse(await readFile(metadata, "utf8"));
-      stored.launch_args = ["--disable-gpu"];
-      stored.updated_at = 1;
-      await writeFile(metadata, JSON.stringify(stored));
-      await app.invoke("update_profile_launch_args", {
-        profileId: profile.id,
-        launchArgs: [],
-      });
-      const cleared = (await app.invoke("list_browser_profiles"))[0];
-      assert.deepEqual(cleared.launch_args ?? [], []);
-      assert.ok(cleared.updated_at > 1);
-      assert.deepEqual(cleared.fury_config, profile.fury_config);
-    },
-    { extraEnv: { WAYFERN_TEST_TOKEN: "" } },
-  );
+    const metadata = path.join(
+      app.dataRoot,
+      "data",
+      "profiles",
+      profile.id,
+      "metadata.json",
+    );
+    const stored = JSON.parse(await readFile(metadata, "utf8"));
+    stored.launch_args = ["--disable-gpu"];
+    stored.updated_at = 1;
+    await writeFile(metadata, JSON.stringify(stored));
+    await app.invoke("update_profile_launch_args", {
+      profileId: profile.id,
+      launchArgs: [],
+    });
+    const cleared = (await app.invoke("list_browser_profiles"))[0];
+    assert.deepEqual(cleared.launch_args ?? [], []);
+    assert.ok(cleared.updated_at > 1);
+    assert.deepEqual(cleared.fury_config, profile.fury_config);
+  });
 });
 
 test("Pro launch arguments persist, clone, validate, and update the edit time", async () => {
-  await withApp(
-    "entities-launch-args-pro",
-    async (app) => {
-      const profile = await createProfile(app, "Pro Launch Arguments");
-      const metadata = path.join(
-        app.dataRoot,
-        "data",
-        "profiles",
-        profile.id,
-        "metadata.json",
-      );
-      const stored = JSON.parse(await readFile(metadata, "utf8"));
-      stored.updated_at = 1;
-      await writeFile(metadata, JSON.stringify(stored));
-      const custom = [
-        "--disable-gpu",
-        "--autoplay-policy=no-user-gesture-required",
-      ];
-      await app.invoke("update_profile_launch_args", {
-        profileId: profile.id,
-        launchArgs: ["  --disable-gpu  ", "", custom[1]],
-      });
-      const saved = JSON.parse(await readFile(metadata, "utf8"));
-      assert.deepEqual(saved.launch_args, custom);
-      assert.ok(saved.updated_at > 1);
-      const cloned = await app.invoke("clone_profile", {
-        profileId: profile.id,
-        name: "Cloned Launch Arguments",
-      });
-      assert.deepEqual(cloned.launch_args, custom);
-      saved.updated_at = 2;
-      await writeFile(metadata, JSON.stringify(saved));
-      await app.invoke("update_profile_launch_args", {
-        profileId: profile.id,
-        launchArgs: saved.launch_args,
-      });
-      assert.equal(JSON.parse(await readFile(metadata, "utf8")).updated_at, 2);
-      for (const [arg, code] of [
-        ["--user-data-dir=/tmp/other", "LAUNCH_ARG_RESERVED"],
-        ["--window-size 800,600", "LAUNCH_ARG_INVALID"],
-        ["--renderer-cmd-prefix=/tmp/x", "LAUNCH_ARG_NOT_ALLOWED"],
-        ["--renderer-process-limit=999", "LAUNCH_ARG_VALUE_INVALID"],
-      ]) {
-        assert.match(
-          await app.invokeError("update_profile_launch_args", {
-            profileId: profile.id,
-            launchArgs: [arg],
-          }),
-          new RegExp(`"code":"${code}"`),
-        );
-        assert.deepEqual(
-          JSON.parse(await readFile(metadata, "utf8")).launch_args,
-          custom,
-        );
-      }
-      await app.invoke("update_profile_launch_args", {
-        profileId: profile.id,
-        launchArgs: [],
-      });
-      assert.deepEqual(
-        JSON.parse(await readFile(metadata, "utf8")).launch_args ?? [],
-        [],
+  await withApp("entities-launch-args-pro", async (app) => {
+    const profile = await createProfile(app, "Pro Launch Arguments");
+    const metadata = path.join(
+      app.dataRoot,
+      "data",
+      "profiles",
+      profile.id,
+      "metadata.json",
+    );
+    const stored = JSON.parse(await readFile(metadata, "utf8"));
+    stored.updated_at = 1;
+    await writeFile(metadata, JSON.stringify(stored));
+    const custom = [
+      "--disable-gpu",
+      "--autoplay-policy=no-user-gesture-required",
+    ];
+    await app.invoke("update_profile_launch_args", {
+      profileId: profile.id,
+      launchArgs: ["  --disable-gpu  ", "", custom[1]],
+    });
+    const saved = JSON.parse(await readFile(metadata, "utf8"));
+    assert.deepEqual(saved.launch_args, custom);
+    assert.ok(saved.updated_at > 1);
+    const cloned = await app.invoke("clone_profile", {
+      profileId: profile.id,
+      name: "Cloned Launch Arguments",
+    });
+    assert.deepEqual(cloned.launch_args, custom);
+    saved.updated_at = 2;
+    await writeFile(metadata, JSON.stringify(saved));
+    await app.invoke("update_profile_launch_args", {
+      profileId: profile.id,
+      launchArgs: saved.launch_args,
+    });
+    assert.equal(JSON.parse(await readFile(metadata, "utf8")).updated_at, 2);
+    for (const [arg, code] of [
+      ["--user-data-dir=/tmp/other", "LAUNCH_ARG_RESERVED"],
+      ["--window-size 800,600", "LAUNCH_ARG_INVALID"],
+      ["--renderer-cmd-prefix=/tmp/x", "LAUNCH_ARG_NOT_ALLOWED"],
+      ["--renderer-process-limit=999", "LAUNCH_ARG_VALUE_INVALID"],
+    ]) {
+      assert.match(
+        await app.invokeError("update_profile_launch_args", {
+          profileId: profile.id,
+          launchArgs: [arg],
+        }),
+        new RegExp(`"code":"${code}"`),
       );
       assert.deepEqual(
-        (await app.invoke("list_browser_profiles")).find(
-          (p) => p.id === cloned.id,
-        ).launch_args,
+        JSON.parse(await readFile(metadata, "utf8")).launch_args,
         custom,
       );
-    },
-    { extraEnv: { WAYFERN_TEST_TOKEN: "e2e-local-launch-args" } },
-  );
+    }
+    await app.invoke("update_profile_launch_args", {
+      profileId: profile.id,
+      launchArgs: [],
+    });
+    assert.deepEqual(
+      JSON.parse(await readFile(metadata, "utf8")).launch_args ?? [],
+      [],
+    );
+    assert.deepEqual(
+      (await app.invoke("list_browser_profiles")).find(
+        (p) => p.id === cloned.id,
+      ).launch_args,
+      custom,
+    );
+  });
 });

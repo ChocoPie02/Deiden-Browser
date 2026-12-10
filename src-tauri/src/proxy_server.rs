@@ -1858,7 +1858,7 @@ pub async fn run_proxy_server(config: ProxyConfig) -> Result<(), Box<dyn std::er
   };
   let actual_port = listener.local_addr()?.port();
 
-  // Protocol served to the browser: "socks5" (Wayfern) or "http" (default).
+  // Protocol served to the browser: "socks5" (Fury) or "http" (default).
   let local_protocol = config.local_protocol_or_default();
   let serve_socks5 = local_protocol == "socks5";
 

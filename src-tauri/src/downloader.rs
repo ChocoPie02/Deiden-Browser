@@ -1115,7 +1115,7 @@ mod tests {
   #[test]
   fn a_failed_event_carries_a_code_never_raw_text() {
     let raw = DownloadProgress::failed(
-      "wayfern",
+      "fury",
       "1",
       Some("error sending request for url (https://example.test)".into()),
     );
@@ -1124,9 +1124,9 @@ mod tests {
       Some(r#"{"code":"BROWSER_DOWNLOAD_FAILED"}"#)
     );
     let coded = crate::backend_error("SYSTEM_PROXY_UNREACHABLE");
-    let kept = DownloadProgress::failed("wayfern", "1", Some(coded.clone()));
+    let kept = DownloadProgress::failed("fury", "1", Some(coded.clone()));
     assert_eq!(kept.error, Some(coded));
-    assert_eq!(DownloadProgress::failed("wayfern", "1", None).error, None);
+    assert_eq!(DownloadProgress::failed("fury", "1", None).error, None);
   }
 
   #[tokio::test]
@@ -1157,10 +1157,10 @@ mod tests {
   #[test]
   fn only_the_archive_is_left_before_extraction() {
     let dir = TempDir::new().unwrap();
-    let archive = dir.path().join("wayfern.tar.xz");
+    let archive = dir.path().join("fury.tar.xz");
     std::fs::write(&archive, b"archive").unwrap();
     std::fs::write(dir.path().join("chrome"), b"earlier").unwrap();
-    std::fs::create_dir_all(dir.path().join("wayfern-1-linux-x64-portable/locales")).unwrap();
+    std::fs::create_dir_all(dir.path().join("fury-1-linux-x64-portable/locales")).unwrap();
 
     remove_all_but(dir.path(), &archive).unwrap();
 
@@ -1266,7 +1266,7 @@ mod tests {
 
   // Stand-in archive body for the checksum tests. Digests are computed from
   // it rather than hardcoded, so the fixture and the assertion cannot drift.
-  const ARCHIVE_BODY: &[u8] = b"wayfern archive bytes";
+  const ARCHIVE_BODY: &[u8] = b"fury archive bytes";
 
   fn digest_of(bytes: &[u8]) -> String {
     let temp_dir = TempDir::new().unwrap();
@@ -1278,7 +1278,7 @@ mod tests {
   #[tokio::test]
   async fn test_verify_archive_checksum_accepts_a_matching_digest() {
     let temp_dir = TempDir::new().unwrap();
-    let archive = temp_dir.path().join("wayfern.zip");
+    let archive = temp_dir.path().join("fury.zip");
     std::fs::write(&archive, ARCHIVE_BODY).unwrap();
     let digest = crate::checksum::sha256_file(&archive).unwrap();
 
@@ -1286,7 +1286,7 @@ mod tests {
     verify_archive_checksum(
       &archive,
       &digest.to_ascii_uppercase(),
-      "wayfern",
+      "fury",
       "151.0.7922.71",
     )
     .await
@@ -1298,13 +1298,13 @@ mod tests {
   #[tokio::test]
   async fn test_verify_archive_checksum_rejects_and_deletes_a_mismatch() {
     let temp_dir = TempDir::new().unwrap();
-    let archive = temp_dir.path().join("wayfern.zip");
+    let archive = temp_dir.path().join("fury.zip");
     // The file on disk is the wrong asset entirely, which is what a mislinked
     // manifest slot delivers, while the sidecar describes the right one.
     std::fs::write(&archive, b"a macOS disk image, not a windows zip").unwrap();
     let expected = digest_of(ARCHIVE_BODY);
 
-    let error = verify_archive_checksum(&archive, &expected, "wayfern", "151.0.7922.71")
+    let error = verify_archive_checksum(&archive, &expected, "fury", "151.0.7922.71")
       .await
       .expect_err("a mismatched digest must fail")
       .to_string();
@@ -1323,7 +1323,7 @@ mod tests {
   fn test_contextualize_preserves_a_coded_backend_error() {
     // A coded payload must survive untouched: wrap_backend_error only passes
     // it through while it still starts with '{'.
-    let coded = r#"{"code":"BROWSER_CHECKSUM_MISMATCH","params":{"browser":"wayfern"}}"#;
+    let coded = r#"{"code":"BROWSER_CHECKSUM_MISMATCH","params":{"browser":"fury"}}"#;
     assert_eq!(
       contextualize("Failed to download browser", coded).to_string(),
       coded
@@ -1340,7 +1340,7 @@ mod tests {
   fn test_clear_download_state_for_browser_removes_stuck_keys() {
     // Simulate a download future that was abandoned without running its own cleanup,
     // leaving stuck bookkeeping for a version that differs from the requested one.
-    let key = "wayfern-1.2.3-resolved".to_string();
+    let key = "fury-1.2.3-resolved".to_string();
     {
       let mut downloading = DOWNLOADING_BROWSERS.lock().unwrap();
       downloading.insert(key.clone());
@@ -1357,17 +1357,17 @@ mod tests {
       downloading.insert(other.clone());
     }
 
-    clear_download_state_for_browser("wayfern");
+    clear_download_state_for_browser("fury");
 
     assert!(
-      !is_downloading("wayfern", "1.2.3-resolved"),
-      "stuck wayfern key should be cleared even when version differs from request"
+      !is_downloading("fury", "1.2.3-resolved"),
+      "stuck fury key should be cleared even when version differs from request"
     );
     {
       let tokens = DOWNLOAD_CANCELLATION_TOKENS.lock().unwrap();
       assert!(
         !tokens.contains_key(&key),
-        "stuck wayfern cancellation token should be cleared"
+        "stuck fury cancellation token should be cleared"
       );
     }
     assert!(
@@ -1376,7 +1376,7 @@ mod tests {
     );
 
     // Cleanup so we don't leak global state into other tests.
-    clear_download_state_for_browser("wayfern");
+    clear_download_state_for_browser("fury");
     clear_download_state_for_browser("chromium");
   }
 }

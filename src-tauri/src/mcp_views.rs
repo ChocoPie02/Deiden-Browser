@@ -205,7 +205,7 @@ fn matches(profile: &BrowserProfile, names: &Names, query: &ProfileQuery) -> boo
   true
 }
 
-/// The `list_profiles` answer. Only Wayfern profiles can be driven over MCP;
+/// The `list_profiles` answer. Only Fury profiles can be driven over MCP;
 /// the others are counted, so an agent knows they exist.
 pub fn list_profiles(profiles: &[BrowserProfile], names: &Names, query: &ProfileQuery) -> Value {
   let hidden = profiles.iter().filter(|p| !p.drives_over_cdp()).count();
@@ -235,7 +235,7 @@ pub fn list_profiles(profiles: &[BrowserProfile], names: &Names, query: &Profile
   if hidden > 0 {
     answer["hidden"] = json!({
       "count": hidden,
-      "reason": "Not Wayfern profiles: they can not be driven over MCP.",
+      "reason": "Not Fury profiles: they can not be driven over MCP.",
     });
   }
   answer
@@ -316,7 +316,7 @@ pub fn awaiting_of(entry: &Value) -> Option<&str> {
   entry.get("awaiting").and_then(Value::as_str)
 }
 
-/// The list_downloads answer for a `Wayfern.getDownloads` reply, which lists
+/// The list_downloads answer for a downloads reply (`standard_downloads`), which lists
 /// oldest first: every waiting entry, then the rest newest first, at most
 /// MAX_LISTED_DOWNLOADS in all.
 pub fn downloads(reply: &Value, awaiting_only: bool) -> Value {

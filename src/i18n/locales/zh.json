@@ -3190,10 +3190,6 @@
     },
     "progress": "设置进度"
   },
-  "wayfernBlocked": {
-    "title": "不是您的主设备",
-    "description": "浏览器自动化和其他操作系统的配置文件只能在您的主设备上运行。在其他电脑上退出 Deiden Browser 登录，然后重试。"
-  },
   "profileGenerationLimit": {
     "title": "已达到配置文件上限",
     "description": "已达到当前套餐的新建配置文件上限。稍后即可继续新建。你的账号不会被封禁。"
