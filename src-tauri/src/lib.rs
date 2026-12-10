@@ -4118,6 +4118,11 @@ mod tests {
       "abort_script_batch",
       // A recipe as a script; the script editor (Fase 7) offers it.
       "convert_agent_recipe_to_script",
+      // The cloud account's own server. The UI is self-hosted only now and
+      // no longer offers the choice; the sync E2E suite still checks the
+      // refusals.
+      "set_sync_source",
+      "set_account_sync_server",
     ];
 
     // Extract command names from the generate_handler! macro in this file
