@@ -33,11 +33,6 @@ on:
         type: string
         required: true
   workflow_dispatch:
-    inputs:
-      check-wayfern:
-        description: "Also download Wayfern (about 1 GB) and start it inside each sandbox"
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -272,16 +267,6 @@ jobs:
           cp -r "$HOME/.var/app/$APP_ID/data/com.deiden.browser/logs" smoke/app-logs 2>/dev/null || true
           cp libraries.txt smoke/ 2>/dev/null || true
 
-      - name: Download Wayfern
-        if: ${{ inputs.check-wayfern }}
-        run: |
-          url="$(curl -fsSL https://donutbrowser.com/wayfern.json | jq -r '.downloads["linux-x64"]')"
-          curl -fsSL --retry 5 -o "$RUNNER_TEMP/wayfern.tar.xz" "$url"
-
-      - name: Start Wayfern inside the sandbox
-        if: ${{ inputs.check-wayfern }}
-        run: bash packaging/linux/wayfern-check.sh flatpak "$RUNNER_TEMP/wayfern.tar.xz" smoke/wayfern
-
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 #v7.0.2
         if: always()
         with:
@@ -392,16 +377,6 @@ jobs:
           cp libraries.txt smoke/ 2>/dev/null || true
           sudo journalctl --no-pager -k --grep 'apparmor="DENIED"' 2>/dev/null | grep donutbrowser > smoke/apparmor-denials.txt || true
           echo "AppArmor denials: $(wc -l < smoke/apparmor-denials.txt)"
-
-      - name: Download Wayfern
-        if: ${{ inputs.check-wayfern }}
-        run: |
-          url="$(curl -fsSL https://donutbrowser.com/wayfern.json | jq -r '.downloads["linux-x64"]')"
-          curl -fsSL --retry 5 -o "$RUNNER_TEMP/wayfern.tar.xz" "$url"
-
-      - name: Start Wayfern inside the snap
-        if: ${{ inputs.check-wayfern }}
-        run: bash packaging/linux/wayfern-check.sh snap "$RUNNER_TEMP/wayfern.tar.xz" smoke/wayfern
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 #v7.0.2
         if: always()

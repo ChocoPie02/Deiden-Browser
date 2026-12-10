@@ -5,11 +5,7 @@ import test from "node:test";
 import Color from "color";
 import en from "../../src/i18n/locales/en.json" with { type: "json" };
 import { withApp } from "../lib/app.mjs";
-import {
-  extensionZipBase64,
-  TEST_BROWSER_VERSION,
-  TEST_IDENTITY_ID,
-} from "../lib/fixtures.mjs";
+import { extensionZipBase64, TEST_BROWSER_VERSION } from "../lib/fixtures.mjs";
 
 const slot = (name) => `[data-slot="${name}"]`;
 const profileRow = (id) => `tr[data-profile-id="${id}"]`;
@@ -24,12 +20,10 @@ const modifier =
 async function createProfile(app, name) {
   return app.invoke("create_browser_profile_new", {
     name,
-    browserStr: "wayfern",
     version: TEST_BROWSER_VERSION,
     releaseType: "stable",
     proxyId: null,
     vpnId: null,
-    wayfernConfig: { identity_id: TEST_IDENTITY_ID },
     groupId: null,
     ephemeral: false,
     dnsBlocklist: null,
@@ -1927,7 +1921,6 @@ test("partial import receipts survive retry without duplicating successful profi
         if (command === "import_browser_profiles") {
           const body = JSON.parse(init.body);
           window.__donutImportBatches.push(body.items.map(item => item.source_path));
-          body.wayfernConfig = { identity_id: ${JSON.stringify(TEST_IDENTITY_ID)} };
           return window.__donutImportFetch.call(this, input, { ...init, body: JSON.stringify(body) });
         }
         return window.__donutImportFetch.apply(this, arguments);
@@ -2077,7 +2070,7 @@ test("About shows diagnostics and hides a donut lab that takes bites inside the 
     );
     assert.ok(details.startsWith(`Deiden Browser ${system.app_version}\n`));
     assert.ok(details.includes(`System: ${system.os} ${system.arch}`));
-    assert.ok(details.includes("Wayfern: "));
+    assert.ok(details.includes("Fury: "));
     assert.doesNotMatch(details, /@|\/Users\/|\/home\/|\\Users\\/);
     await app.waitFor(
       () =>

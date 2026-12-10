@@ -12,8 +12,8 @@ import json
 from pathlib import Path
 from typing import Any, Dict, Set, Tuple
 
-from donutbrowser import DonutClient
-from donutbrowser.coverage import OMITTED, OPERATIONS
+from deidenbrowser import DonutClient
+from deidenbrowser.coverage import OMITTED, OPERATIONS
 
 SNAPSHOT = Path(__file__).resolve().parents[2] / "api-paths.json"
 

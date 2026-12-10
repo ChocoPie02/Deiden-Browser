@@ -9,7 +9,7 @@ import { appFromEnvironment } from "../lib/app.mjs";
 import { CdpClient } from "../lib/cdp.mjs";
 import {
   extensionZipBase64,
-  prepareWayfern,
+  prepareFury,
   wireGuardFixture,
 } from "../lib/fixtures.mjs";
 
@@ -426,16 +426,10 @@ function processIsRunning(pid) {
 async function createXrayProfile(app, version) {
   return app.invoke("create_browser_profile_new", {
     name: "Xray Reality Profile",
-    browserStr: "wayfern",
     version,
     releaseType: "stable",
     proxyId: null,
     vpnId: null,
-    wayfernConfig: {
-      fingerprint: null,
-      randomize_fingerprint_on_launch: false,
-      geoip: false,
-    },
     groupId: null,
     ephemeral: false,
     dnsBlocklist: null,
@@ -455,24 +449,14 @@ test("VLESS Reality persists, imports, routes through Xray-core, records traffic
   assert.ok(vlessUri, "The network harness must provide a VLESS Reality URI");
   assert.ok(accessLog, "The network harness must provide an Xray access log");
 
-  const app = appFromEnvironment("network-xray-reality", {
-    seedVersionCache: false,
-    wayfernTermsAccepted: false,
-  });
+  const app = appFromEnvironment("network-xray-reality");
   let apiPort;
   let activeCdp;
   let profile;
   let worker;
   try {
-    const prepared = await prepareWayfern(
-      app,
-      process.env.DONUT_E2E_PROJECT_ROOT,
-    );
+    const prepared = await prepareFury(app, process.env.DONUT_E2E_PROJECT_ROOT);
     if (!app.session) await app.start();
-    if (!(await app.invoke("check_wayfern_terms_accepted"))) {
-      await app.invoke("accept_wayfern_terms");
-      await app.restart();
-    }
 
     const invalidUri = vlessUri.replace("type=tcp", "type=kcp");
     const invalidCreate = await app.invokeError("create_stored_proxy", {
@@ -757,23 +741,13 @@ test("a profile DNS server resolves through the proxy, which sees addresses only
     "HTTP",
   );
 
-  const app = appFromEnvironment("network-dns-server", {
-    seedVersionCache: false,
-    wayfernTermsAccepted: false,
-  });
+  const app = appFromEnvironment("network-dns-server");
   let apiPort;
   let activeCdp;
   let profile;
   try {
-    const prepared = await prepareWayfern(
-      app,
-      process.env.DONUT_E2E_PROJECT_ROOT,
-    );
+    const prepared = await prepareFury(app, process.env.DONUT_E2E_PROJECT_ROOT);
     if (!app.session) await app.start();
-    if (!(await app.invoke("check_wayfern_terms_accepted"))) {
-      await app.invoke("accept_wayfern_terms");
-      await app.restart();
-    }
 
     const vless = await app.invoke("create_stored_proxy", {
       name: "DNS VLESS",
@@ -786,16 +760,10 @@ test("a profile DNS server resolves through the proxy, which sees addresses only
     });
     profile = await app.invoke("create_browser_profile_new", {
       name: "DNS Server Profile",
-      browserStr: "wayfern",
       version: prepared.version,
       releaseType: "stable",
       proxyId: vless.id,
       vpnId: null,
-      wayfernConfig: {
-        fingerprint: null,
-        randomize_fingerprint_on_launch: false,
-        geoip: false,
-      },
       groupId: null,
       ephemeral: false,
       dnsBlocklist: null,
@@ -949,23 +917,13 @@ test("visible UI creates and assigns profiles, groups, proxies, VPNs, extensions
         "base64",
       ).toString("utf8")
     : null;
-  const app = appFromEnvironment("network-visible-ui", {
-    seedVersionCache: false,
-    wayfernTermsAccepted: false,
-  });
+  const app = appFromEnvironment("network-visible-ui");
   let apiPort;
   let activeCdp;
   let activeVpnId;
   try {
-    const prepared = await prepareWayfern(
-      app,
-      process.env.DONUT_E2E_PROJECT_ROOT,
-    );
+    const prepared = await prepareFury(app, process.env.DONUT_E2E_PROJECT_ROOT);
     if (!app.session) await app.start();
-    if (!(await app.invoke("check_wayfern_terms_accepted"))) {
-      await app.invoke("accept_wayfern_terms");
-      await app.restart();
-    }
     assert.equal(
       await app.visibleTextIncludes("Welcome to Deiden Browser"),
       false,
@@ -1143,7 +1101,7 @@ test("visible UI creates and assigns profiles, groups, proxies, VPNs, extensions
         const value = document.body?.innerText?.trim() ?? "";
         return /^[0-9a-f:.]+$/i.test(value) ? value : false;
       })()`,
-      { timeoutMs: 30_000, description: "Wayfern residential proxy exit IP" },
+      { timeoutMs: 30_000, description: "Fury residential proxy exit IP" },
     );
     assert.ok(isIP(browserExitIp));
     await stopProfile(app, base, saved.api_token, profile.id, activeCdp);
@@ -1171,7 +1129,7 @@ test("visible UI creates and assigns profiles, groups, proxies, VPNs, extensions
       activeCdp = tunneled.cdp;
       await app.waitFor(wireGuardTargetWasReached, {
         timeoutMs: 30_000,
-        description: "Wayfern GET through local WireGuard peer",
+        description: "Fury GET through local WireGuard peer",
       });
       await stopProfile(app, base, saved.api_token, profile.id, activeCdp);
       activeCdp = null;

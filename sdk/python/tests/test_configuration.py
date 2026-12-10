@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 from fake_donut import FakeDonut
 
-from donutbrowser import DEFAULT_HOST, DEFAULT_PORT, DonutClient, DonutError
+from deidenbrowser import DEFAULT_HOST, DEFAULT_PORT, DonutClient, DonutError
 
 
 def test_arguments_are_used_as_given() -> None:

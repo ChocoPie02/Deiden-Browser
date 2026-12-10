@@ -22,7 +22,6 @@ import {
   CRX_EXTENSION_VERSION,
   extensionZipBase64,
   TEST_BROWSER_VERSION,
-  TEST_IDENTITY_ID,
   wireGuardFixture,
   writeUnpackedExtension,
 } from "../lib/fixtures.mjs";
@@ -141,7 +140,6 @@ test("profile creation stays compact and saves basic, protected, and ephemeral p
             window.__donutProfileRequests.push(structuredClone(payload));
             payload.proxyId = null;
             payload.vpnId = null;
-            payload.wayfernConfig = { ...payload.wayfernConfig, identity_id: ${JSON.stringify(TEST_IDENTITY_ID)} };
             return originalFetch.call(window, input, { ...init, body: JSON.stringify(payload) });
           }
           return originalFetch.apply(window, arguments);
@@ -338,8 +336,8 @@ test("profile creation stays compact and saves basic, protected, and ephemeral p
       assert.equal(simple.password_protected, false);
       assert.equal(simple.proxy_id, null);
       assert.equal(simple.vpn_id, null);
-      assert.ok(simple.wayfern_config.screen_max_width > 0);
-      assert.ok(simple.wayfern_config.screen_max_height > 0);
+      assert.ok(simple.fury_config.persona.id);
+      assert.ok(simple.fury_config.seed > 0);
 
       const proxy = await app.invoke("create_stored_proxy", {
         name: "Creation proxy",
@@ -531,7 +529,7 @@ test("profile creation stays compact and saves basic, protected, and ephemeral p
         "https://example.com/hooks/created",
       );
       assert.equal(protectedProfile.extension_group_id, extensions.id);
-      assert.equal(protectedProfile.wayfern_config.restore_session, false);
+      assert.equal(protectedProfile.launch_options.restore_session, false);
       await app.invoke("verify_profile_password", {
         profileId: protectedProfile.id,
         password: "creation test password",
@@ -4755,12 +4753,10 @@ test("the agent page guides setup, then shows agents, requests, notes, take-over
 async function createUiProfile(app, name) {
   return app.invoke("create_browser_profile_new", {
     name,
-    browserStr: "wayfern",
     version: TEST_BROWSER_VERSION,
     releaseType: "stable",
     proxyId: null,
     vpnId: null,
-    wayfernConfig: { identity_id: TEST_IDENTITY_ID },
     groupId: null,
     ephemeral: false,
     dnsBlocklist: null,
@@ -7133,187 +7129,6 @@ test("the profile network section saves, refuses and clears a DNS server", async
   });
 });
 
-test("a Pro user's fingerprint tab shows the device, and says why when it cannot", async () => {
-  await withApp("ui-fingerprint-view", async (app) => {
-    const created = await createUiProfile(app, "Identity Device");
-    // A profile stores its identity id, never the device.
-    const file = path.join(
-      app.dataRoot,
-      "data",
-      "profiles",
-      created.id,
-      "metadata.json",
-    );
-    const stored = JSON.parse(await readFile(file, "utf8"));
-    stored.version = "154.0.8037.57";
-    delete stored.wayfern_config.fingerprint;
-    stored.wayfern_config.identity_id = "6f9619ff-8b86-4d01-b42d-00c04fc964ff";
-    await writeFile(file, JSON.stringify(stored));
-    await app.restart();
-    await app.waitForText("Identity Device");
-    await stubCommand(app, "cloud_get_user", {
-      logged_in_at: "2020-01-01T00:00:00Z",
-      user: {
-        id: "fingerprint-pro",
-        email: "fingerprint@example.test",
-        plan: "pro",
-        planPeriod: "monthly",
-        subscriptionStatus: "active",
-        profileLimit: 50,
-        isPrimaryDevice: true,
-      },
-    });
-    await app.invoke("plugin:event|emit", {
-      event: "cloud-auth-changed",
-      payload: null,
-    });
-    await app.clickSelector(
-      `[data-slot="profile-inspect-trigger"][data-profile-id="${created.id}"]`,
-    );
-    await app.clickSelector(
-      '[data-slot="profile-info-section"][data-section="fingerprint"]',
-    );
-
-    // This suite has no browser build, so the read fails: the tab says so and
-    // keeps the fields shut instead of showing them empty.
-    const state = '[data-slot="fingerprint-device-state"]';
-    await app.waitFor(
-      () =>
-        app.execute(
-          `return document.querySelector(arguments[0])?.dataset.state === "failed";`,
-          [state],
-        ),
-      { description: "the failed device read is shown" },
-    );
-    assert.equal(
-      await app.execute(
-        `return document.querySelector("#user-agent").matches(":disabled");`,
-      ),
-      true,
-    );
-    await app.capture("fingerprint-view-failed");
-
-    // A read that works fills the fields with the device the profile presents.
-    const device = {
-      userAgent: "Mozilla/5.0 (Macintosh) E2E/1.0",
-      platform: "MacIntel",
-      hardwareConcurrency: 8,
-    };
-    await stubCommand(app, "get_profile_fingerprint", JSON.stringify(device));
-    await app.clickTextIn(state, en.common.buttons.retry, {
-      roles: ["button"],
-    });
-    await app.waitFor(
-      () =>
-        app.execute(
-          `const input = document.querySelector("#user-agent");
-           return input && !input.matches(":disabled") && input.value === arguments[0];`,
-          [device.userAgent],
-        ),
-      { description: "the device fills the fingerprint fields" },
-    );
-    assert.equal(
-      await app.execute(
-        `return Boolean(document.querySelector(arguments[0]));`,
-        [state],
-      ),
-      false,
-    );
-    await app.capture("fingerprint-view-shown");
-    await restoreStubs(app);
-  });
-});
-
-test("a languages edit typed one key at a time is kept and saved", async () => {
-  await withApp("ui-fingerprint-languages", async (app) => {
-    const created = await createUiProfile(app, "Languages Device");
-    const file = path.join(
-      app.dataRoot,
-      "data",
-      "profiles",
-      created.id,
-      "metadata.json",
-    );
-    const stored = JSON.parse(await readFile(file, "utf8"));
-    stored.version = "154.0.8037.57";
-    delete stored.wayfern_config.fingerprint;
-    stored.wayfern_config.identity_id = "6f9619ff-8b86-4d01-b42d-00c04fc964ff";
-    await writeFile(file, JSON.stringify(stored));
-    await app.restart();
-    await app.waitForText("Languages Device");
-    const device = {
-      userAgent: "Mozilla/5.0 (Macintosh) E2E/1.0",
-      platform: "MacIntel",
-      language: "en-US",
-      languages: ["en-US", "uk-UA", "uk", "ru"],
-    };
-    try {
-      await stubCommand(app, "get_profile_fingerprint", JSON.stringify(device));
-      await stubCommand(app, "cloud_get_user", {
-        logged_in_at: "2020-01-01T00:00:00Z",
-        user: {
-          id: "languages-pro",
-          email: "languages@example.test",
-          plan: "pro",
-          planPeriod: "monthly",
-          subscriptionStatus: "active",
-          profileLimit: 50,
-          isPrimaryDevice: true,
-        },
-      });
-      await app.invoke("plugin:event|emit", {
-        event: "cloud-auth-changed",
-        payload: null,
-      });
-      await app.clickSelector(
-        `[data-slot="profile-inspect-trigger"][data-profile-id="${created.id}"]`,
-      );
-      await app.clickSelector(
-        '[data-slot="profile-info-section"][data-section="fingerprint"]',
-      );
-      const shown = () =>
-        app.execute(
-          `const input = document.querySelector("#languages");
-           return input && !input.matches(":disabled") ? input.value : null;`,
-        );
-      await app.waitFor(
-        async () => (await shown()) === JSON.stringify(device.languages),
-        { description: "the device's languages in the field" },
-      );
-
-      // Deleting the three other languages from the end, one key at a time as
-      // a person does: every text between the first and the last key is a
-      // list that does not parse, and the field must keep each one.
-      const field = await app.execute(
-        `return document.querySelector("#languages");`,
-      );
-      const removed = ',"uk-UA","uk","ru"]';
-      await app.session.sendKeys(field, "\uE003".repeat(removed.length));
-      assert.equal(await shown(), '["en-US"');
-      await app.session.sendKeys(field, "]");
-      assert.equal(await shown(), '["en-US"]');
-
-      await app.clickText(en.common.buttons.save, { exact: true });
-      await app.waitFor(
-        async () => {
-          const [profile] = await app.invoke("list_browser_profiles");
-          const edits = profile.wayfern_config.identity_overrides;
-          return edits && JSON.parse(edits).languages?.join() === "en-US";
-        },
-        { description: "the saved languages edit" },
-      );
-      const [saved] = await app.invoke("list_browser_profiles");
-      assert.deepEqual(JSON.parse(saved.wayfern_config.identity_overrides), {
-        languages: ["en-US"],
-      });
-      assert.equal(await shown(), '["en-US"]');
-      await app.capture("fingerprint-languages-saved");
-    } finally {
-      await restoreStubs(app);
-    }
-  });
-});
-
 test("Pro users can edit and save launch arguments in each profile", async () => {
   await withApp("ui-launch-args", async (app) => {
     const profile = await createUiProfile(app, "Profile Launch Arguments");
@@ -7330,7 +7145,7 @@ test("Pro users can edit and save launch arguments in each profile", async () =>
     await openEditor();
     assert.equal(
       await app.execute(
-        'return document.querySelector("#wayfern-launch-args").disabled;',
+        'return document.querySelector("#profile-launch-args").disabled;',
       ),
       true,
     );
@@ -7356,15 +7171,15 @@ test("Pro users can edit and save launch arguments in each profile", async () =>
       await app.waitFor(
         () =>
           app.execute(
-            'return !document.querySelector("#wayfern-launch-args").disabled;',
+            'return !document.querySelector("#profile-launch-args").disabled;',
           ),
         { description: "Pro launch arguments editor" },
       );
       const input = "--disable-gpu\n--renderer-process-limit=4";
-      await app.fillSelector("#wayfern-launch-args", input);
+      await app.fillSelector("#profile-launch-args", input);
       assert.equal(
         await app.execute(
-          'return document.querySelector("#wayfern-launch-args").value;',
+          'return document.querySelector("#profile-launch-args").value;',
         ),
         input,
       );
@@ -7372,31 +7187,30 @@ test("Pro users can edit and save launch arguments in each profile", async () =>
       await app.clickText(en.common.buttons.save, { exact: true });
       await app.waitFor(
         async () =>
-          (await app.invoke("list_browser_profiles"))[0].wayfern_config
-            .launch_args?.length === 2,
+          (await app.invoke("list_browser_profiles"))[0].launch_args?.length ===
+          2,
         { description: "saved launch arguments" },
       );
       // Saving keeps the panel open, with the saved value in the editor.
       assert.equal(
         await app.execute(
-          'return document.querySelector("#wayfern-launch-args").value;',
+          'return document.querySelector("#profile-launch-args").value;',
         ),
         input,
       );
       await app.fillSelector(
-        "#wayfern-launch-args",
+        "#profile-launch-args",
         "--user-data-dir=/tmp/other",
       );
       await app.clickText(en.common.buttons.save, { exact: true });
       await app.waitForText(
-        en.backendErrors.wayfernLaunchArgReserved.replace(
+        en.backendErrors.launchArgReserved.replace(
           "{{argument}}",
           "--user-data-dir",
         ),
       );
       assert.deepEqual(
-        (await app.invoke("list_browser_profiles"))[0].wayfern_config
-          .launch_args,
+        (await app.invoke("list_browser_profiles"))[0].launch_args,
         input.split("\n"),
       );
       await app.clickSelector('[data-slot="profile-info-close"]');
@@ -7411,7 +7225,7 @@ test("Pro users can edit and save launch arguments in each profile", async () =>
       await app.waitFor(
         () =>
           app.execute(
-            'return document.querySelector("#wayfern-launch-args").disabled;',
+            'return document.querySelector("#profile-launch-args").disabled;',
           ),
         { description: "launch arguments locked after sign out" },
       );
@@ -7419,8 +7233,7 @@ test("Pro users can edit and save launch arguments in each profile", async () =>
       await app.clickText(en.common.buttons.save, { exact: true });
       await app.waitFor(
         async () =>
-          !(await app.invoke("list_browser_profiles"))[0].wayfern_config
-            .launch_args?.length,
+          !(await app.invoke("list_browser_profiles"))[0].launch_args?.length,
         { description: "cleared launch arguments" },
       );
     } finally {
@@ -7591,7 +7404,7 @@ test("feedback goes from the More menu to the team, with the logs the person pre
         const excerpt = await app.invoke("preview_feedback_logs");
         assert.ok(excerpt.startsWith("===== facts =====\n"), excerpt);
         assert.match(excerpt, /^app=\S+ os=\S+ arch=\S+ install=\S+/m);
-        assert.match(excerpt, /^profile-1 browser=wayfern /m);
+        assert.match(excerpt, /^profile-1 browser=fury /m);
         assert.ok(!excerpt.includes("Secret Shop Account"));
         assert.ok(!excerpt.includes(profile.id));
 
@@ -8135,7 +7948,7 @@ test("without the agent entitlement nothing new renders and nothing is asked", a
   });
 });
 
-test("with the agent and a Wayfern without the engine, a send says so in a toast and keeps the words", async () => {
+test("with the agent and an engine without `Agent.message`, a send says so in a toast and keeps the words", async () => {
   await withApp("ui-agent-no-engine", async (app) => {
     await createUiProfile(app, "Atlas");
     for (const [command, reply] of [
@@ -8186,7 +7999,7 @@ test("with the agent and a Wayfern without the engine, a send says so in a toast
     );
 
     // The blank is replaced like typing does; then the send reaches the
-    // backend, and an old Wayfern answers with a toast.
+    // backend, and an old engine answers with a toast.
     await app.execute(
       `const box = document.querySelector('[data-slot="chat-input"]');
        box.setRangeText("Etsy", box.selectionStart, box.selectionEnd, "end");

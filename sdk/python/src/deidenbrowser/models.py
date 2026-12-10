@@ -105,8 +105,6 @@ __all__ = [
 # document rather than a struct, so it is passed through untouched.
 ProxySettings = Dict[str, Any]
 
-# A Wayfern fingerprint/config blob. Also declared `Object` in the document.
-WayfernConfig = Dict[str, Any]
 
 
 class _ApiProfileRequired(TypedDict):
@@ -151,9 +149,8 @@ class ApiProfileResponse(TypedDict):
 
 
 class ApiProfileFingerprintResponse(TypedDict, total=False):
-    #: The device the profile presents, as a JSON-encoded object: the shape
-    #: ``wayfern_config.fingerprint`` takes on create. ``None`` when there is
-    #: none to show.
+    #: The device the profile presents, as a JSON-encoded object. ``None``
+    #: when there is none to show.
     fingerprint: Optional[str]
 
 
@@ -226,7 +223,9 @@ class TemplateSettings(TypedDict, total=False):
     launch_hook: Optional[str]
     ephemeral: bool
     clear_on_close: bool
-    wayfern_config: Optional[WayfernConfig]
+    launch_args: List[str]
+    launch_options: Dict[str, Any]
+    fury_persona: Optional[str]
 
 
 class ProfileTemplate(TypedDict):

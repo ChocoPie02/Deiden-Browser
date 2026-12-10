@@ -10,7 +10,7 @@ import pytest
 # straight after a checkout.
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from donutbrowser import DonutClient  # noqa: E402
+from deidenbrowser import DonutClient  # noqa: E402
 from fake_donut import FakeDonut  # noqa: E402
 
 TOKEN = "test-token-abc123"

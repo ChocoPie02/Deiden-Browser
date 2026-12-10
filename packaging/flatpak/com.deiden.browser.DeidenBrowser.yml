@@ -19,17 +19,17 @@ rename-desktop-file: Deiden.desktop
 rename-icon: donutbrowser
 
 finish-args:
-  # Proxies, VPNs, sync and Wayfern downloads. The local API and the per-profile
+  # Proxies, VPNs, sync and browser downloads. The local API and the per-profile
   # proxy workers listen on loopback ports.
   - --share=network
-  # X11 shared memory, for the app and for Wayfern under XWayland.
+  # X11 shared memory, for the app and for the browser under XWayland.
   - --share=ipc
   - --socket=wayland
   - --socket=fallback-x11
   - --device=dri
-  # Audio playback and microphone for the websites Wayfern opens.
+  # Audio playback and microphone for the websites the browser opens.
   - --socket=pulseaudio
-  # Wayfern saves downloads here, and cookie, profile and proxy exports go here.
+  # The browser saves downloads here, and cookie, profile and proxy exports go here.
   - --filesystem=xdg-download
   # The tray icon is written to $XDG_RUNTIME_DIR/tray-icon, and the desktop's
   # tray host reads it from the same path outside the sandbox.
@@ -37,7 +37,7 @@ finish-args:
   - --talk-name=org.kde.StatusNotifierWatcher
   # Profile import reads the source browser's "Safe Storage" secret.
   - --talk-name=org.freedesktop.secrets
-  # Web notifications from the sites Wayfern opens.
+  # Web notifications from the sites the browser opens.
   - --talk-name=org.freedesktop.Notifications
   # tauri-plugin-single-instance hands the second launch (a clicked link) to the
   # first one over this name, which is derived from the Tauri identifier.

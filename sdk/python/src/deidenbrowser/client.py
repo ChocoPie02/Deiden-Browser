@@ -77,7 +77,6 @@ from .models import (
     StorageState,
     StorageStateImport,
     TemplateSettings,
-    WayfernConfig,
 )
 
 __all__ = ["DonutClient", "RunSession", "DEFAULT_PORT", "DEFAULT_HOST"]
@@ -298,13 +297,13 @@ class DonutClient:
         self,
         *,
         name: str,
-        browser: str,
+        browser: Optional[str] = None,
         version: Optional[str] = None,
         proxy_id: Optional[str] = None,
         vpn_id: Optional[str] = None,
         launch_hook: Optional[str] = None,
         release_type: Optional[str] = None,
-        wayfern_config: Optional[WayfernConfig] = None,
+        launch_args: Optional[Sequence[str]] = None,
         group_id: Optional[str] = None,
         tags: Optional[Sequence[str]] = None,
         ephemeral: Optional[bool] = None,
@@ -315,7 +314,8 @@ class DonutClient:
     ) -> ApiProfileResponse:
         """POST /v1/profiles
 
-        ``browser`` must be ``"wayfern"``; anything else is refused with 400.
+        ``browser`` is ``"fury"``, the only engine and the default; anything
+        else is refused with 400.
         ``version`` must already be downloaded, so omit it (or pass
         ``"latest"``) to take the newest local build. ``dns_server`` resolves
         names through the profile's proxy or VPN: ``https://host/path``,
@@ -335,7 +335,7 @@ class DonutClient:
                 vpn_id=vpn_id,
                 launch_hook=launch_hook,
                 release_type=release_type,
-                wayfern_config=wayfern_config,
+                launch_args=list(launch_args) if launch_args is not None else None,
                 group_id=group_id,
                 tags=list(tags) if tags is not None else None,
                 ephemeral=ephemeral,
@@ -374,7 +374,7 @@ class DonutClient:
         one; leaving either unset changes nothing. ``dns_server=""`` lets the
         proxy resolve names again, ``status_id=""`` clears the status,
         ``start_urls=[]`` removes the start pages, and ``launch_args=[]``
-        removes the Wayfern launch arguments.
+        removes the launch arguments.
         """
         return self._request(
             "PUT",
@@ -512,12 +512,13 @@ class DonutClient:
         *,
         group_id: Optional[str] = None,
         duplicate_strategy: Optional[str] = None,
-        wayfern_config: Optional[WayfernConfig] = None,
+        fury_persona: Optional[str] = None,
     ) -> ProfileImportBatchResult:
         """POST /v1/profiles/import
 
         ``duplicate_strategy`` is ``"skip"`` or ``"rename"`` (the default).
         Each item is isolated: one failure does not stop the rest.
+        ``fury_persona`` names the persona every imported profile wears.
         """
         return self._request(
             "POST",
@@ -526,7 +527,7 @@ class DonutClient:
                 items=[dict(item) for item in items],
                 group_id=group_id,
                 duplicate_strategy=duplicate_strategy,
-                wayfern_config=wayfern_config,
+                fury_persona=fury_persona,
             ),
         )
 
@@ -762,7 +763,7 @@ class DonutClient:
 
         Arms a picker in the visible browser and waits for a human to click
         something. Nothing picked inside ``timeout_ms`` raises
-        :class:`~donutbrowser.errors.RequestTimeout`.
+        :class:`~deidenbrowser.errors.RequestTimeout`.
         """
         return self._request(
             "POST",
@@ -1036,9 +1037,8 @@ class DonutClient:
     ) -> ProfileTemplate:
         """POST /v1/templates
 
-        ``name`` is 1 to 60 characters, unique regardless of case. Device
-        fields in ``settings["wayfern_config"]`` are dropped: every profile
-        made from the template gets its own device.
+        ``name`` is 1 to 60 characters, unique regardless of case. Every
+        profile made from the template gets its own device (a new seed).
         """
         return self._request(
             "POST",
@@ -1076,7 +1076,7 @@ class DonutClient:
     ) -> ApiBulkCreateResponse:
         """POST /v1/templates/{id}/profiles
 
-        Makes ``count`` (1 to 100) profiles with the newest downloaded Wayfern,
+        Makes ``count`` (1 to 100) profiles with the newest downloaded Fury core,
         each with its own device. One profile takes ``name``; several take it
         followed by numbers. When ``error`` is set, creation stopped early and
         ``profiles`` lists what was made.
@@ -1150,8 +1150,8 @@ class DonutClient:
 
         Calls the proxy's "change IP" link; every profile behind the proxy
         moves to the new IP. A proxy without a link raises
-        :class:`~donutbrowser.errors.ValidationError`, and a provider that
-        refuses or does not answer raises :class:`~donutbrowser.errors.BadGateway`.
+        :class:`~deidenbrowser.errors.ValidationError`, and a provider that
+        refuses or does not answer raises :class:`~deidenbrowser.errors.BadGateway`.
         """
         return self._request("POST", f"/v1/proxies/{_segment(proxy_id)}/rotate")
 

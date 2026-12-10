@@ -18,7 +18,6 @@ import {
   extensionIconPngBase64,
   extensionZipBase64,
   TEST_BROWSER_VERSION,
-  TEST_IDENTITY_ID,
   wireGuardFixture,
   writeChromiumCookies,
   writeChromiumHistory,
@@ -28,14 +27,10 @@ import {
 async function createProfile(app, name = "Entity Profile") {
   return app.invoke("create_browser_profile_new", {
     name,
-    browserStr: "wayfern",
     version: TEST_BROWSER_VERSION,
     releaseType: "stable",
     proxyId: null,
     vpnId: null,
-    // CRUD-focused suites use a deterministic stored fingerprint. The browser
-    // suite separately exercises real Wayfern fingerprint generation.
-    wayfernConfig: { identity_id: TEST_IDENTITY_ID },
     groupId: null,
     ephemeral: false,
     dnsBlocklist: null,
@@ -50,6 +45,14 @@ test("profile, group, proxy, tag, metadata, clone, and bulk-delete lifecycle", a
   await withApp(
     "entities-core",
     async (app) => {
+      // The personas a profile can wear, for the pinned core.
+      const catalog = await app.invoke("list_fury_personas");
+      assert.equal(catalog.version, TEST_BROWSER_VERSION);
+      assert.ok(catalog.personas.length > 0);
+      for (const persona of catalog.personas) {
+        assert.ok(persona.id && persona.os?.platform, JSON.stringify(persona));
+      }
+
       const group = await app.invoke("create_profile_group", {
         name: "Research",
       });
@@ -536,7 +539,7 @@ test("profile, group, proxy, tag, metadata, clone, and bulk-delete lifecycle", a
           download: { default_directory: "/Users/someone-else/Downloads" },
         }),
       );
-      // A Secure Preferences with MACs that can never validate under Wayfern,
+      // A Secure Preferences with MACs that can never validate under Fury,
       // one real (relative-path) extension and one component extension that
       // belongs to the source browser's bundle.
       await writeFile(
@@ -587,7 +590,7 @@ test("profile, group, proxy, tag, metadata, clone, and bulk-delete lifecycle", a
         folderPath: importRoot,
       });
       assert.equal(scanned.length, 1);
-      assert.equal(scanned[0].mapped_browser, "wayfern");
+      assert.equal(scanned[0].mapped_browser, "fury");
       const importBatch = await app.invoke("import_browser_profiles", {
         items: [
           {
@@ -600,9 +603,6 @@ test("profile, group, proxy, tag, metadata, clone, and bulk-delete lifecycle", a
         ],
         groupId: null,
         duplicateStrategy: "rename",
-        // A stored fingerprint, as elsewhere in this suite: generating a real
-        // one shells out to the Wayfern binary, which no CRUD suite installs.
-        wayfernConfig: { identity_id: TEST_IDENTITY_ID },
       });
       assert.equal(
         importBatch.imported_count,
@@ -646,7 +646,7 @@ test("profile, group, proxy, tag, metadata, clone, and bulk-delete lifecycle", a
       );
       assert.ok(
         existsSync(path.join(importedDir, "os_crypt_key")),
-        "Wayfern reads its key from the user-data-dir root",
+        "Fury reads its key from the user-data-dir root",
       );
       assert.ok(
         !existsSync(path.join(importedDir, "Default", "Cache")),
@@ -744,7 +744,6 @@ test("profile, group, proxy, tag, metadata, clone, and bulk-delete lifecycle", a
         ],
         groupId: null,
         duplicateStrategy: "rename",
-        wayfernConfig: { identity_id: TEST_IDENTITY_ID },
       });
       assert.equal(geckoBatch.failed_count, 1);
       assert.match(
@@ -767,7 +766,6 @@ test("profile, group, proxy, tag, metadata, clone, and bulk-delete lifecycle", a
         ],
         groupId: null,
         duplicateStrategy: "rename",
-        wayfernConfig: { identity_id: TEST_IDENTITY_ID },
         importId: "e2e-cancelled",
       });
       assert.equal(cancelledBatch.cancelled, true);
@@ -798,12 +796,10 @@ test("profile, group, proxy, tag, metadata, clone, and bulk-delete lifecycle", a
 
       const createDnsArgs = {
         name: "DNS Profile",
-        browserStr: "wayfern",
         version: TEST_BROWSER_VERSION,
         releaseType: "stable",
         proxyId: null,
         vpnId: null,
-        wayfernConfig: { identity_id: TEST_IDENTITY_ID },
         groupId: null,
         ephemeral: false,
         dnsBlocklist: null,
@@ -1557,12 +1553,10 @@ test("a storage state file moves cookies and Local Storage into a closed profile
 
     const ephemeral = await app.invoke("create_browser_profile_new", {
       name: "Storage Ephemeral",
-      browserStr: "wayfern",
       version: TEST_BROWSER_VERSION,
       releaseType: "stable",
       proxyId: null,
       vpnId: null,
-      wayfernConfig: { identity_id: TEST_IDENTITY_ID },
       groupId: null,
       ephemeral: true,
       dnsBlocklist: null,
@@ -1860,7 +1854,7 @@ test("bulk edit changes only the ticked settings, checks every value first, and 
     for (const [patch, code] of [
       [{ status_id: "missing" }, /PROFILE_STATUS_NOT_FOUND/],
       [{ group_id: "missing" }, /GROUP_NOT_FOUND/],
-      [{ webrtc_mode: "leak" }, /WEBRTC_MODE_INVALID/],
+      [{ fury_persona: "no-such-persona" }, /FURY_PERSONA_INVALID/],
       [{ dns_blocklist: "everything" }, /DNS_BLOCKLIST_INVALID/],
       [{ start_urls: ["file:///etc/passwd"] }, /START_URL_INVALID/],
       [{ note: "kept?", nickname: "unknown field" }, /nickname/],
@@ -1895,10 +1889,12 @@ test("bulk edit changes only the ticked settings, checks every value first, and 
           start_urls: ["shop.example"],
           dns_blocklist: "light",
           block_images: true,
-          webrtc_mode: "block",
         },
       }),
       2,
+    );
+    const seedsBefore = new Map(
+      [...(await byId()).values()].map((p) => [p.id, p.fury_config.seed]),
     );
     let profiles = await byId();
     for (const id of ids) {
@@ -1909,11 +1905,10 @@ test("bulk edit changes only the ticked settings, checks every value first, and 
       assert.equal(profile.group_id, group.id);
       assert.deepEqual(profile.start_urls, ["https://shop.example/"]);
       assert.equal(profile.dns_blocklist, "light");
-      assert.equal(profile.wayfern_config.block_images, true);
-      assert.equal(profile.wayfern_config.webrtc_mode, "block");
+      assert.equal(profile.launch_options.block_images, true);
       assert.equal(
-        profile.wayfern_config.identity_id,
-        TEST_IDENTITY_ID,
+        profile.fury_config.seed,
+        seedsBefore.get(id),
         "the device stays unless asked",
       );
     }
@@ -1950,8 +1945,8 @@ test("bulk edit changes only the ticked settings, checks every value first, and 
       assert.equal(profile.note ?? null, null);
       assert.equal(profile.group_id ?? null, null);
       assert.equal(profile.status_id, status.id, "left out means kept");
-      assert.equal(profile.wayfern_config.identity_id ?? null, null);
-      assert.equal(profile.wayfern_config.block_images, true);
+      assert.notEqual(profile.fury_config.seed, seedsBefore.get(id));
+      assert.equal(profile.launch_options.block_images, true);
     }
     assert.deepEqual((await app.invoke("get_all_tags")).sort(), ["bulk"]);
   });
@@ -1989,13 +1984,11 @@ test("templates keep settings but never a device, and a batch stops at the hourl
       assert.deepEqual(saved.settings.tags, ["shop"]);
       assert.deepEqual(saved.settings.start_urls, ["https://shop.example/"]);
       assert.equal(saved.settings.note, null, "a note belongs to its profile");
-      assert.equal(saved.settings.wayfern_config.block_images, true);
-      assert.equal(
-        saved.settings.wayfern_config.fingerprint ?? null,
-        null,
+      assert.equal(saved.settings.launch_options.block_images, true);
+      assert.ok(
+        !JSON.stringify(saved.settings).includes('"seed"'),
         "a template never carries the source profile's device",
       );
-      assert.equal(saved.settings.wayfern_config.identity_id ?? null, null);
 
       assert.match(
         await app.invokeError("save_profile_template_from_profile", {
@@ -2032,13 +2025,11 @@ test("templates keep settings but never a device, and a batch stops at the hourl
           tags: ["mail", " mail "],
           ephemeral: true,
           clear_on_close: true,
-          wayfern_config: { identity_id: TEST_IDENTITY_ID, os: "linux" },
         },
       });
       assert.equal(mail.settings.name_prefix, "Mail");
       assert.deepEqual(mail.settings.tags, ["mail"]);
       assert.equal(mail.settings.clear_on_close, false);
-      assert.equal(mail.settings.wayfern_config.fingerprint ?? null, null);
       assert.deepEqual(
         (await app.invoke("list_profile_templates")).map((t) => t.name),
         ["Shop", "Mail"],
@@ -2099,19 +2090,11 @@ test("deleted profiles land in the trash and come back intact on restore", async
     });
     const created = await app.invoke("create_browser_profile_new", {
       name: "Recoverable",
-      browserStr: "wayfern",
       version: TEST_BROWSER_VERSION,
       releaseType: "stable",
       proxyId: null,
       vpnId: null,
-      wayfernConfig: {
-        identity_id: "identity-e2e",
-        identity_overrides: JSON.stringify({ userAgent: "Custom UA" }),
-        location: JSON.stringify({
-          timezone: "Europe/Berlin",
-          language: "de-DE",
-        }),
-      },
+      launchArgs: ["--disable-gpu"],
       groupId: group.id,
       ephemeral: false,
       dnsBlocklist: null,
@@ -2124,7 +2107,7 @@ test("deleted profiles land in the trash and come back intact on restore", async
     const before = (await app.invoke("list_browser_profiles")).find(
       (item) => item.id === created.id,
     );
-    assert.equal(before.wayfern_config.identity_id, "identity-e2e");
+    assert.deepEqual(before.launch_args, ["--disable-gpu"]);
     assert.deepEqual(before.tags, ["shop", "eu"]);
     assert.equal(before.group_id, group.id);
 
@@ -2147,7 +2130,7 @@ test("deleted profiles land in the trash and come back intact on restore", async
     assert.equal(trashed.length, 1);
     assert.equal(trashed[0].id, created.id);
     assert.equal(trashed[0].name, "Recoverable");
-    assert.equal(trashed[0].browser, "wayfern");
+    assert.equal(trashed[0].browser, "fury");
     assert.equal(trashed[0].version, TEST_BROWSER_VERSION);
     assert.equal(trashed[0].group_id, group.id);
     assert.equal(trashed[0].password_protected, false);
@@ -2182,14 +2165,15 @@ test("deleted profiles land in the trash and come back intact on restore", async
     });
     assert.equal(restored.id, created.id);
     assert.equal(restored.name, "Recoverable (restored)");
-    assert.deepEqual(restored.wayfern_config, before.wayfern_config);
+    assert.deepEqual(restored.fury_config, before.fury_config);
+    assert.deepEqual(restored.launch_args, before.launch_args);
     assert.deepEqual(restored.tags, before.tags);
     assert.equal(restored.group_id, group.id);
     assert.ok(restored.updated_at >= (before.updated_at ?? 0));
     const live = (await app.invoke("list_browser_profiles")).find(
       (item) => item.id === created.id,
     );
-    assert.deepEqual(live.wayfern_config, before.wayfern_config);
+    assert.deepEqual(live.fury_config, before.fury_config);
     assert.deepEqual(live.tags, before.tags);
     assert.equal(
       await readFile(
@@ -2215,10 +2199,7 @@ test("deleted profiles land in the trash and come back intact on restore", async
     });
     assert.equal(restoredWithoutGroup.id, created.id);
     assert.equal(restoredWithoutGroup.group_id, null);
-    assert.deepEqual(
-      restoredWithoutGroup.wayfern_config,
-      before.wayfern_config,
-    );
+    assert.deepEqual(restoredWithoutGroup.fury_config, before.fury_config);
 
     // Delete again, then purge: gone for good.
     await app.invoke("delete_profile", { profileId: created.id });

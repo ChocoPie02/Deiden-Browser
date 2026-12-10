@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { allCoveredCommands, commandCoverage } from "../coverage-map.mjs";
-import { seedWayfern } from "../lib/fixtures.mjs";
+import { seedFury } from "../lib/fixtures.mjs";
 import { WebDriverClient } from "../lib/webdriver.mjs";
 
 function registeredCommands(source) {
@@ -109,36 +109,20 @@ test("WebDriver client preserves application values that contain an error field"
   }
 });
 
-test("Wayfern fixtures are copied into the isolated data root, never linked", async (t) => {
-  const root = await mkdtemp(path.join(os.tmpdir(), "donut-wayfern-copy-"));
+test("Fury fixtures are copied into the isolated data root, never linked", async (t) => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "donut-fury-copy-"));
   t.after(() => rm(root, { recursive: true, force: true }));
-  const source =
-    process.platform === "darwin"
-      ? path.join(root, "source", "Wayfern.app", "Contents", "MacOS", "Wayfern")
-      : path.join(
-          root,
-          "source",
-          process.platform === "win32" ? "Wayfern.exe" : "wayfern",
-        );
-  await mkdir(path.dirname(source), { recursive: true });
+  const name = process.platform === "win32" ? "chrome.exe" : "chrome";
+  const sourceDir = path.join(root, "source");
+  const source = path.join(sourceDir, name);
+  await mkdir(sourceDir, { recursive: true });
   await writeFile(source, "source-fixture");
-  const bundlePath =
-    process.platform === "darwin"
-      ? path.join(root, "source", "Wayfern.app")
-      : source;
-  const installDir = await seedWayfern(path.join(root, "isolated"), {
-    bundlePath,
+  const installDir = await seedFury(path.join(root, "isolated"), {
+    installDir: sourceDir,
     executable: source,
-    version: "1.2.3.4",
+    version: "1.2.3",
   });
-  const destination =
-    process.platform === "darwin"
-      ? path.join(installDir, "Wayfern.app", "Contents", "MacOS", "Wayfern")
-      : path.join(
-          installDir,
-          process.platform === "win32" ? "wayfern.exe" : "wayfern",
-        );
 
-  await writeFile(destination, "isolated-mutation");
+  await writeFile(path.join(installDir, name), "isolated-mutation");
   assert.equal(await readFile(source, "utf8"), "source-fixture");
 });

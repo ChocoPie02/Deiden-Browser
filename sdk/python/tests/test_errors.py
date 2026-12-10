@@ -7,7 +7,7 @@ import json
 import pytest
 from fake_donut import FakeDonut, QueuedResponse
 
-from donutbrowser import (
+from deidenbrowser import (
     BadGateway,
     Conflict,
     DonutAPIError,

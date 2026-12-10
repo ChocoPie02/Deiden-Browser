@@ -61,18 +61,18 @@ const CASES: Case[] = [
   },
   {
     method: "createProfile",
-    args: [{ name: "Shopper", browser: "wayfern", tags: ["eu"], ephemeral: true }],
+    args: [{ name: "Shopper", browser: "fury", tags: ["eu"], ephemeral: true }],
     verb: "POST",
     path: "/v1/profiles",
-    body: { name: "Shopper", browser: "wayfern", tags: ["eu"], ephemeral: true },
+    body: { name: "Shopper", browser: "fury", tags: ["eu"], ephemeral: true },
     operation: "POST /v1/profiles",
   },
   {
     method: "createProfile",
-    args: [{ name: "Bare", browser: "wayfern", version: undefined }],
+    args: [{ name: "Bare", browser: "fury", version: undefined }],
     verb: "POST",
     path: "/v1/profiles",
-    body: { name: "Bare", browser: "wayfern" },
+    body: { name: "Bare", browser: "fury" },
     operation: "POST /v1/profiles",
   },
   {
@@ -80,7 +80,7 @@ const CASES: Case[] = [
     args: [
       {
         name: "Started",
-        browser: "wayfern",
+        browser: "fury",
         status_id: "st1",
         start_urls: ["https://example.com"],
       },
@@ -89,7 +89,7 @@ const CASES: Case[] = [
     path: "/v1/profiles",
     body: {
       name: "Started",
-      browser: "wayfern",
+      browser: "fury",
       status_id: "st1",
       start_urls: ["https://example.com"],
     },
@@ -883,25 +883,25 @@ const CASES: Case[] = [
   // -- browsers ------------------------------------------------------------
   {
     method: "downloadBrowser",
-    args: [{ browser: "wayfern", version: "152.0.1" }],
+    args: [{ browser: "fury", version: "152.0.1" }],
     verb: "POST",
     path: "/v1/browsers/download",
-    body: { browser: "wayfern", version: "152.0.1" },
+    body: { browser: "fury", version: "152.0.1" },
     operation: "POST /v1/browsers/download",
   },
   {
     method: "listBrowserVersions",
-    args: ["wayfern"],
+    args: ["fury"],
     verb: "GET",
-    path: "/v1/browsers/wayfern/versions",
+    path: "/v1/browsers/fury/versions",
     body: null,
     operation: "GET /v1/browsers/{browser}/versions",
   },
   {
     method: "isBrowserDownloaded",
-    args: ["wayfern", "152.0.1"],
+    args: ["fury", "152.0.1"],
     verb: "GET",
-    path: "/v1/browsers/wayfern/versions/152.0.1/downloaded",
+    path: "/v1/browsers/fury/versions/152.0.1/downloaded",
     body: null,
     operation: "GET /v1/browsers/{browser}/versions/{version}/downloaded",
   },
@@ -995,6 +995,6 @@ test("a JSON answer is returned as sent", async () => {
 test("a bare boolean answer is returned", async () => {
   await withClient(async (client, fake) => {
     fake.enqueueJson(true);
-    assert.equal(await client.isBrowserDownloaded("wayfern", "152.0.1"), true);
+    assert.equal(await client.isBrowserDownloaded("fury", "152.0.1"), true);
   });
 });
