@@ -15,6 +15,14 @@ pub async fn checked_launch_args(args: &[String]) -> Result<Vec<String>, String>
   validate_launch_args(args, allowed)
 }
 
+/// For imports: only the arguments this account may store, or none.
+pub async fn sanitized_launch_args(args: &[String]) -> Vec<String> {
+  checked_launch_args(args).await.unwrap_or_else(|error| {
+    log::warn!("Imported launch arguments dropped err=\"{error}\"");
+    Vec::new()
+  })
+}
+
 pub const MAX_LAUNCH_ARGS: usize = 64;
 pub const MAX_LAUNCH_ARG_CHARS: usize = 1024;
 
@@ -156,7 +164,7 @@ pub(crate) fn validate_launch_args(args: &[String], allowed: bool) -> Result<Vec
     return Ok(Vec::new());
   }
   if !allowed {
-    return Err(crate::backend_error("WAYFERN_LAUNCH_ARGS_REQUIRES_PRO"));
+    return Err(crate::backend_error("LAUNCH_ARGS_REQUIRES_PRO"));
   }
   if args.len() > MAX_LAUNCH_ARGS
     || args
@@ -165,7 +173,7 @@ pub(crate) fn validate_launch_args(args: &[String], allowed: bool) -> Result<Vec
   {
     return Err(
       serde_json::json!({
-        "code": "WAYFERN_LAUNCH_ARGS_LIMIT",
+        "code": "LAUNCH_ARGS_LIMIT",
         "params": {
           "count": MAX_LAUNCH_ARGS.to_string(),
           "length": MAX_LAUNCH_ARG_CHARS.to_string(),
@@ -187,7 +195,7 @@ pub(crate) fn validate_launch_args(args: &[String], allowed: bool) -> Result<Vec
           .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
     });
     if !valid_name || arg.chars().any(char::is_control) {
-      return Err(crate::backend_error("WAYFERN_LAUNCH_ARG_INVALID"));
+      return Err(crate::backend_error("LAUNCH_ARG_INVALID"));
     }
     let Some((_, kind)) = ALLOWED_LAUNCH_SWITCHES
       .iter()
@@ -199,9 +207,9 @@ pub(crate) fn validate_launch_args(args: &[String], allowed: bool) -> Result<Vec
         || name.starts_with("--wayfern-");
       return Err(launch_arg_error(
         if managed {
-          "WAYFERN_LAUNCH_ARG_RESERVED"
+          "LAUNCH_ARG_RESERVED"
         } else {
-          "WAYFERN_LAUNCH_ARG_NOT_ALLOWED"
+          "LAUNCH_ARG_NOT_ALLOWED"
         },
         name,
       ));
@@ -216,7 +224,7 @@ pub(crate) fn validate_launch_args(args: &[String], allowed: bool) -> Result<Vec
       _ => false,
     };
     if !value_ok {
-      return Err(launch_arg_error("WAYFERN_LAUNCH_ARG_VALUE_INVALID", name));
+      return Err(launch_arg_error("LAUNCH_ARG_VALUE_INVALID", name));
     }
     result.push(arg.to_string());
   }
@@ -404,10 +412,7 @@ mod tests {
       .unwrap()
       .is_empty());
     let error = validate_launch_args(&["--disable-gpu".to_string()], false).unwrap_err();
-    assert_eq!(
-      code_and_argument(&error).0,
-      "WAYFERN_LAUNCH_ARGS_REQUIRES_PRO"
-    );
+    assert_eq!(code_and_argument(&error).0, "LAUNCH_ARGS_REQUIRES_PRO");
   }
 
   #[test]
@@ -434,7 +439,7 @@ mod tests {
     ] {
       let error = validate_launch_args(&[arg.to_string()], true).unwrap_err();
       let (code, argument) = code_and_argument(&error);
-      assert_eq!(code, "WAYFERN_LAUNCH_ARG_NOT_ALLOWED", "{arg}");
+      assert_eq!(code, "LAUNCH_ARG_NOT_ALLOWED", "{arg}");
       assert_eq!(argument, arg.split('=').next().unwrap());
     }
   }
@@ -462,7 +467,7 @@ mod tests {
     ] {
       let error = validate_launch_args(&[arg.to_string()], true).unwrap_err();
       let (code, argument) = code_and_argument(&error);
-      assert_eq!(code, "WAYFERN_LAUNCH_ARG_RESERVED", "{arg}");
+      assert_eq!(code, "LAUNCH_ARG_RESERVED", "{arg}");
       assert_eq!(argument, arg.split('=').next().unwrap());
     }
   }
@@ -481,7 +486,7 @@ mod tests {
       "--value=one\0two",
     ] {
       let error = validate_launch_args(&[arg.to_string()], true).unwrap_err();
-      assert!(error.contains("WAYFERN_LAUNCH_ARG_INVALID"), "{arg:?}");
+      assert!(error.contains("LAUNCH_ARG_INVALID"), "{arg:?}");
     }
     for arg in [
       "--disable-gpu=1",
@@ -498,7 +503,7 @@ mod tests {
       let error = validate_launch_args(&[arg.to_string()], true).unwrap_err();
       assert_eq!(
         code_and_argument(&error).0,
-        "WAYFERN_LAUNCH_ARG_VALUE_INVALID",
+        "LAUNCH_ARG_VALUE_INVALID",
         "{arg}"
       );
     }
@@ -508,10 +513,10 @@ mod tests {
   fn launch_args_are_limited_in_count_and_length() {
     let many = vec!["--disable-gpu".to_string(); MAX_LAUNCH_ARGS + 1];
     let error = validate_launch_args(&many, true).unwrap_err();
-    assert_eq!(code_and_argument(&error).0, "WAYFERN_LAUNCH_ARGS_LIMIT");
+    assert_eq!(code_and_argument(&error).0, "LAUNCH_ARGS_LIMIT");
     let long = format!("--disable-features={}", "A".repeat(MAX_LAUNCH_ARG_CHARS));
     let error = validate_launch_args(&[long], true).unwrap_err();
-    assert_eq!(code_and_argument(&error).0, "WAYFERN_LAUNCH_ARGS_LIMIT");
+    assert_eq!(code_and_argument(&error).0, "LAUNCH_ARGS_LIMIT");
     assert!(validate_launch_args(&vec!["--mute-audio".to_string(); MAX_LAUNCH_ARGS], true).is_ok());
   }
 

@@ -546,7 +546,7 @@ pub async fn import_profile_archive(
   name: Option<String>,
 ) -> Result<BrowserProfile, String> {
   let read_path = path.clone();
-  let (mut profile, includes_data) = blocking(move || {
+  let (profile, includes_data) = blocking(move || {
     let archive_path = Path::new(&read_path);
     let details = preview(archive_path)?;
     let existing = crate::profile::ProfileManager::instance()
@@ -571,9 +571,9 @@ pub async fn import_profile_archive(
     Ok((profile, details.manifest.includes_data))
   })
   .await?;
-  if let Some(config) = profile.wayfern_config.as_mut() {
-    config.sanitize_launch_args().await;
-  }
+  // An archive from before Fury moves to Fury the way stored profiles do.
+  let mut profile = crate::profile::fury_migration::migrated(&profile).unwrap_or(profile);
+  profile.launch_args = crate::chromium_common::sanitized_launch_args(&profile.launch_args).await;
 
   blocking(move || {
     let archive_path = Path::new(&path);

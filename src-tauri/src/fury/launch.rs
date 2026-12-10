@@ -107,6 +107,30 @@ fn add_webrtc_exit(config: &mut Value, exit_ip: Option<&str>) {
   );
 }
 
+/// The profile's own launch switches, on top of the core's command line.
+/// Session restore is on unless the profile turned it off.
+pub fn apply_launch_options(args: &mut Vec<String>, options: &crate::profile::LaunchOptions) {
+  if options.restore_session == Some(false) {
+    args.retain(|arg| arg != "--restore-last-session");
+  }
+  if options.block_images == Some(true) {
+    args.push("--blink-settings=imagesEnabled=false".to_string());
+  }
+  if options.block_webgl == Some(true) {
+    args.push("--disable-webgl".to_string());
+  }
+}
+
+/// The config a launch presents: the stored one, or the same persona with a
+/// seed of this launch only when the profile randomizes its fingerprint.
+pub fn launch_config(config: &FuryConfig, options: &crate::profile::LaunchOptions) -> FuryConfig {
+  if options.randomize_fingerprint_on_launch == Some(true) {
+    FuryConfig::new(config.persona.clone())
+  } else {
+    config.clone()
+  }
+}
+
 /// Everything about one launch except the config itself.
 #[derive(Debug, Clone)]
 pub struct LaunchSpec {
@@ -469,5 +493,41 @@ mod tests {
     let seen = std::fs::read_to_string(&out).unwrap();
     assert!(seen.starts_with("--x --fury-fp-fd=3\n"), "{seen}");
     assert!(seen.ends_with(&config.to_string()), "{seen}");
+  }
+
+  #[test]
+  fn launch_options_add_their_switches() {
+    let mut args = vec!["--restore-last-session".to_string()];
+    apply_launch_options(&mut args, &crate::profile::LaunchOptions::default());
+    assert_eq!(args, ["--restore-last-session"]);
+    apply_launch_options(
+      &mut args,
+      &crate::profile::LaunchOptions {
+        restore_session: Some(false),
+        block_images: Some(true),
+        block_webgl: Some(true),
+        ..Default::default()
+      },
+    );
+    assert_eq!(
+      args,
+      ["--blink-settings=imagesEnabled=false", "--disable-webgl"]
+    );
+  }
+
+  #[test]
+  fn a_randomized_launch_keeps_the_persona_not_the_seed() {
+    let stored = FuryConfig::new(crate::profile::fury_migration::persona_for_os(None));
+    let same = launch_config(&stored, &crate::profile::LaunchOptions::default());
+    assert_eq!(same, stored);
+    let random = launch_config(
+      &stored,
+      &crate::profile::LaunchOptions {
+        randomize_fingerprint_on_launch: Some(true),
+        ..Default::default()
+      },
+    );
+    assert_eq!(random.persona, stored.persona);
+    assert_ne!(random.seed, stored.seed);
   }
 }

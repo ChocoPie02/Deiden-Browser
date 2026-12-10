@@ -1,4 +1,3 @@
-use crate::wayfern_config::WayfernConfig;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
@@ -20,6 +19,39 @@ pub enum SyncMode {
   Encrypted,
 }
 
+/// The parts of a pre-Fury `wayfern_config` the migration keeps.
+#[derive(Debug, Serialize, Deserialize, Clone, Default)]
+pub struct LegacyWayfern {
+  #[serde(default)]
+  pub os: Option<String>,
+  #[serde(default)]
+  pub launch_args: Vec<String>,
+  #[serde(default, flatten)]
+  pub options: LaunchOptions,
+}
+
+/// Switches a profile adds to every launch. `None` is the default of each.
+#[derive(Debug, Serialize, Deserialize, Clone, Default, PartialEq, Eq, utoipa::ToSchema)]
+pub struct LaunchOptions {
+  /// A new canvas, WebGL and audio seed at every launch, never stored.
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub randomize_fingerprint_on_launch: Option<bool>,
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub block_images: Option<bool>,
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub block_webgl: Option<bool>,
+  /// Whether an interactive launch reopens the last session's windows and
+  /// tabs. `None` is on.
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub restore_session: Option<bool>,
+}
+
+impl LaunchOptions {
+  pub fn is_default(&self) -> bool {
+    *self == Self::default()
+  }
+}
+
 #[derive(Debug, Serialize, Deserialize, Clone, Default)]
 pub struct BrowserProfile {
   pub id: uuid::Uuid,
@@ -38,8 +70,15 @@ pub struct BrowserProfile {
   pub last_launch: Option<u64>,
   #[serde(default = "default_release_type")]
   pub release_type: String,
-  #[serde(default)]
-  pub wayfern_config: Option<WayfernConfig>, // Wayfern configuration
+  /// Chromium switches added at launch, each `--name` or `--name=value`.
+  #[serde(default, skip_serializing_if = "Vec::is_empty")]
+  pub launch_args: Vec<String>,
+  #[serde(default, skip_serializing_if = "LaunchOptions::is_default")]
+  pub launch_options: LaunchOptions,
+  /// What a profile saved before Fury kept as `wayfern_config`. Read so the
+  /// Fury migration can carry its launch arguments and OS over; never written.
+  #[serde(default, rename = "wayfern_config", skip_serializing)]
+  pub legacy_wayfern: Option<LegacyWayfern>,
   #[serde(default, skip_serializing_if = "Option::is_none")]
   pub fury_config: Option<crate::fury::persona::FuryConfig>,
   #[serde(default)]
@@ -145,7 +184,7 @@ impl BrowserProfile {
     self
       .host_os
       .as_deref()
-      .or_else(|| self.wayfern_config.as_ref().and_then(|c| c.os.as_deref()))
+      .or_else(|| self.legacy_wayfern.as_ref().and_then(|c| c.os.as_deref()))
   }
 
   /// Whether the app drives this profile's browser over CDP (Fury).

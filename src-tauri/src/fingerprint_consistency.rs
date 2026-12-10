@@ -175,7 +175,10 @@ impl ConsistencyResult {
 /// will report as unverified, the exit's own country can also leave the
 /// language uncomparable, and that is not knowable from here.
 pub fn unverifiable_dimensions(profile: &BrowserProfile) -> Vec<String> {
-  let (fp_tz, fp_lang) = fingerprint_locale(profile);
+  missing_dimensions(&fingerprint_locale(profile))
+}
+
+fn missing_dimensions((fp_tz, fp_lang): &DeclaredLocale) -> Vec<String> {
   let mut out = Vec::new();
   if fp_tz.is_none() {
     out.push("timezone".to_string());
@@ -221,26 +224,34 @@ fn language_matches_country(cc: &str, language: &str) -> Option<bool> {
   crate::geolocation::locale_selector()?.region_speaks(cc, language)
 }
 
-/// Extract (timezone, language) from a profile's stored location, or from its
-/// stored fingerprint.
-///
-/// Both stored shapes (the bare object and the `{ "fingerprint": {...} }`
-/// wrapper) read the same.
-fn fingerprint_locale(profile: &BrowserProfile) -> (Option<String>, Option<String>) {
-  let Some(fp) = profile
-    .wayfern_config
-    .as_ref()
-    .and_then(|config| config.location.as_deref().or(config.fingerprint.as_deref()))
-    .and_then(crate::wayfern_config::fingerprint_object)
-  else {
-    return (None, None);
-  };
-  let read = |key: &str| fp.get(key).and_then(|v| v.as_str()).map(str::to_string);
-  (read("timezone"), read("language"))
+/// The timezone and language a profile's fingerprint declares, when it
+/// declares them.
+type DeclaredLocale = (Option<String>, Option<String>);
+
+/// A Fury profile declares neither: the core takes its timezone and language
+/// from the exit at every launch, so there is nothing stored to compare.
+fn fingerprint_locale(_profile: &BrowserProfile) -> DeclaredLocale {
+  (None, None)
 }
 
+/// The timezone a Fury profile presents: its exit's, as last measured.
 pub(crate) fn fingerprint_timezone(profile: &BrowserProfile) -> Option<String> {
-  fingerprint_locale(profile).0
+  cached_exit(&exit_cache_key(profile)?)?.timezone
+}
+
+#[cfg(test)]
+pub(crate) fn remember_exit_timezone(profile: &BrowserProfile, timezone: &str) {
+  let key = exit_cache_key(profile).expect("a routed profile");
+  exit_cache().insert(
+    key.scope,
+    CachedExit {
+      fetched_at: crate::proxy_manager::now_secs(),
+      identity: key.identity,
+      timezone: Some(timezone.to_string()),
+      country_code: None,
+      ip: None,
+    },
+  );
 }
 
 /// A mutex whose poison is not fatal.
@@ -259,7 +270,20 @@ pub fn compare_exit_to_fingerprint(
   exit_country_code: Option<String>,
   exit_ip: Option<String>,
 ) -> ConsistencyResult {
-  let (fp_tz, fp_lang) = fingerprint_locale(profile);
+  compare_exit(
+    fingerprint_locale(profile),
+    exit_timezone,
+    exit_country_code,
+    exit_ip,
+  )
+}
+
+fn compare_exit(
+  (fp_tz, fp_lang): DeclaredLocale,
+  exit_timezone: Option<String>,
+  exit_country_code: Option<String>,
+  exit_ip: Option<String>,
+) -> ConsistencyResult {
   let mut mismatches = Vec::new();
   let mut unverified = Vec::new();
   let mut compared = 0usize;
@@ -619,27 +643,24 @@ mod tests {
     );
   }
 
-  fn profile_with_fingerprint(timezone: &str, language: &str) -> BrowserProfile {
-    let mut profile = BrowserProfile {
+  fn declared(timezone: Option<&str>, language: Option<&str>) -> DeclaredLocale {
+    (timezone.map(str::to_string), language.map(str::to_string))
+  }
+
+  fn plain_profile() -> BrowserProfile {
+    BrowserProfile {
       id: uuid::Uuid::new_v4(),
       name: "p".into(),
       browser: "fury".into(),
       ..Default::default()
-    };
-    profile.wayfern_config = Some(crate::wayfern_config::WayfernConfig {
-      fingerprint: Some(
-        serde_json::json!({ "timezone": timezone, "language": language }).to_string(),
-      ),
-      ..Default::default()
-    });
-    profile
+    }
   }
 
   #[test]
   fn compare_flags_a_timezone_mismatch() {
-    let profile = profile_with_fingerprint("America/New_York", "en-US");
-    let result = compare_exit_to_fingerprint(
-      &profile,
+    let locale = declared(Some("America/New_York"), Some("en-US"));
+    let result = compare_exit(
+      locale.clone(),
       Some("Europe/Berlin".into()),
       Some("DE".into()),
       Some("1.2.3.4".into()),
@@ -651,9 +672,9 @@ mod tests {
 
   #[test]
   fn compare_accepts_a_matching_exit() {
-    let profile = profile_with_fingerprint("Europe/Berlin", "de-DE");
-    let result = compare_exit_to_fingerprint(
-      &profile,
+    let locale = declared(Some("Europe/Berlin"), Some("de-DE"));
+    let result = compare_exit(
+      locale.clone(),
       Some("Europe/Berlin".into()),
       Some("DE".into()),
       Some("1.2.3.4".into()),
@@ -663,9 +684,9 @@ mod tests {
 
   #[test]
   fn compare_is_case_insensitive_on_timezone() {
-    let profile = profile_with_fingerprint("Europe/Berlin", "de-DE");
-    let result = compare_exit_to_fingerprint(
-      &profile,
+    let locale = declared(Some("Europe/Berlin"), Some("de-DE"));
+    let result = compare_exit(
+      locale.clone(),
       Some("europe/berlin".into()),
       Some("DE".into()),
       None,
@@ -677,13 +698,8 @@ mod tests {
   fn compare_skips_dimensions_the_fingerprint_does_not_declare() {
     // A profile with no fingerprint has nothing to contradict; it must not be
     // reported as a mismatch and so must never block a launch.
-    let profile = BrowserProfile {
-      id: uuid::Uuid::new_v4(),
-      browser: "fury".into(),
-      ..Default::default()
-    };
     let result = compare_exit_to_fingerprint(
-      &profile,
+      &plain_profile(),
       Some("Europe/Berlin".into()),
       Some("DE".into()),
       None,
@@ -697,20 +713,6 @@ mod tests {
     assert_eq!(result.unverified, vec!["timezone", "language"]);
   }
 
-  fn profile_with_raw_fingerprint(fingerprint: serde_json::Value) -> BrowserProfile {
-    let mut profile = BrowserProfile {
-      id: uuid::Uuid::new_v4(),
-      name: "p".into(),
-      browser: "fury".into(),
-      ..Default::default()
-    };
-    profile.wayfern_config = Some(crate::wayfern_config::WayfernConfig {
-      fingerprint: Some(fingerprint.to_string()),
-      ..Default::default()
-    });
-    profile
-  }
-
   #[test]
   fn a_fingerprint_with_no_timezone_is_unverified_never_a_match() {
     // The regression. Generation no longer invents `America/New_York` when the
@@ -718,9 +720,9 @@ mod tests {
     // timezone. The comparison then has nothing to compare, and reporting that
     // as agreement is a green light the check never earned, on the one
     // dimension that carries the real signal.
-    let profile = profile_with_raw_fingerprint(serde_json::json!({ "language": "de-DE" }));
-    let result = compare_exit_to_fingerprint(
-      &profile,
+    let locale = declared(None, Some("de-DE"));
+    let result = compare_exit(
+      locale.clone(),
       Some("Europe/Berlin".into()),
       Some("DE".into()),
       Some("1.2.3.4".into()),
@@ -746,9 +748,9 @@ mod tests {
     // Both dimensions undeclared: the exit was reached, and still nothing was
     // compared. `checked` has to say so, because every consumer reads it as
     // "there is a measurement here worth acting on".
-    let profile = profile_with_raw_fingerprint(serde_json::json!({ "platform": "Win32" }));
-    let result = compare_exit_to_fingerprint(
-      &profile,
+    let locale = declared(None, None);
+    let result = compare_exit(
+      locale.clone(),
       Some("Europe/Berlin".into()),
       Some("DE".into()),
       Some("1.2.3.4".into()),
@@ -760,73 +762,12 @@ mod tests {
   }
 
   #[test]
-  fn a_wrapped_fingerprint_is_read_the_way_the_launcher_reads_it() {
-    // The launcher accepts `{"fingerprint": {...}}` as well as the bare object,
-    // so reading only the top level here answered "this profile declares no
-    // timezone" for a profile whose launch presents one. The check then skipped
-    // the dimension carrying the real signal, on exactly the profiles old
-    // enough to still have the wrapper.
-    let profile = profile_with_raw_fingerprint(serde_json::json!({
-      "fingerprint": { "timezone": "America/New_York", "language": "en-US" }
-    }));
-
-    assert_eq!(
-      unverifiable_dimensions(&profile),
-      Vec::<String>::new(),
-      "a wrapped fingerprint declares both dimensions"
-    );
-    assert!(can_verify_anything(&profile));
-
-    let result = compare_exit_to_fingerprint(
-      &profile,
-      Some("Europe/Berlin".into()),
-      Some("DE".into()),
-      Some("1.2.3.4".into()),
-    );
-    assert_eq!(
-      result.fingerprint_timezone.as_deref(),
-      Some("America/New_York"),
-      "the nested timezone must be the one compared, got {result:?}"
-    );
-    assert_eq!(result.fingerprint_language.as_deref(), Some("en-US"));
-    assert!(result.checked);
-    assert!(
-      result.mismatches.contains(&"timezone".to_string()),
-      "a US timezone behind a German exit must flag, got {result:?}"
-    );
-    assert!(result.is_mismatch());
-    assert!(
-      result.unverified.is_empty(),
-      "both dimensions were declared, so nothing is unverified: {result:?}"
-    );
-  }
-
-  #[test]
-  fn a_wrapped_fingerprint_with_no_timezone_is_still_unverified() {
-    // The other half: unwrapping must not turn "declares nothing" into a pass.
-    let profile = profile_with_raw_fingerprint(serde_json::json!({
-      "fingerprint": { "language": "de-DE" }
-    }));
-    assert_eq!(unverifiable_dimensions(&profile), vec!["timezone"]);
-
-    let result = compare_exit_to_fingerprint(
-      &profile,
-      Some("Europe/Berlin".into()),
-      Some("DE".into()),
-      None,
-    );
-    assert_eq!(result.unverified, vec!["timezone"]);
-    assert!(!result.is_verified());
-    assert!(!result.is_mismatch());
-  }
-
-  #[test]
   fn a_language_the_country_has_no_cldr_data_for_is_unverified() {
     // The other way a comparison can silently not happen. `ZZ` has no CLDR
     // entry, so the language was never judged; the timezone still was.
-    let profile = profile_with_fingerprint("Europe/Berlin", "de-DE");
-    let result = compare_exit_to_fingerprint(
-      &profile,
+    let locale = declared(Some("Europe/Berlin"), Some("de-DE"));
+    let result = compare_exit(
+      locale.clone(),
       Some("Europe/Berlin".into()),
       Some("ZZ".into()),
       None,
@@ -839,9 +780,9 @@ mod tests {
 
   #[test]
   fn only_a_fully_compared_agreement_reads_as_verified() {
-    let profile = profile_with_fingerprint("Europe/Berlin", "de-DE");
-    let result = compare_exit_to_fingerprint(
-      &profile,
+    let locale = declared(Some("Europe/Berlin"), Some("de-DE"));
+    let result = compare_exit(
+      locale.clone(),
       Some("Europe/Berlin".into()),
       Some("DE".into()),
       Some("1.2.3.4".into()),
@@ -853,9 +794,9 @@ mod tests {
 
   #[test]
   fn a_measured_mismatch_is_still_the_only_blocking_state() {
-    let profile = profile_with_fingerprint("America/New_York", "en-US");
-    let result = compare_exit_to_fingerprint(
-      &profile,
+    let locale = declared(Some("America/New_York"), Some("en-US"));
+    let result = compare_exit(
+      locale.clone(),
       Some("Europe/Berlin".into()),
       Some("DE".into()),
       Some("1.2.3.4".into()),
@@ -879,45 +820,24 @@ mod tests {
     // Pure and local, so the pre-launch report can say "this cannot be checked"
     // before a single worker starts.
     assert_eq!(
-      unverifiable_dimensions(&profile_with_fingerprint("Europe/Berlin", "de-DE")),
+      missing_dimensions(&declared(Some("Europe/Berlin"), Some("de-DE"))),
       Vec::<String>::new()
     );
     assert_eq!(
-      unverifiable_dimensions(&profile_with_raw_fingerprint(
-        serde_json::json!({ "language": "de-DE" })
-      )),
+      missing_dimensions(&declared(None, Some("de-DE"))),
       vec!["timezone"]
     );
     assert_eq!(
-      unverifiable_dimensions(&profile_with_raw_fingerprint(
-        serde_json::json!({ "platform": "Win32" })
-      )),
+      missing_dimensions(&declared(None, None)),
       CHECKED_DIMENSIONS.to_vec()
     );
   }
 
   #[test]
-  fn a_probe_that_could_compare_nothing_is_not_pending_work() {
-    assert!(can_verify_anything(&profile_with_fingerprint(
-      "Europe/Berlin",
-      "de-DE"
-    )));
-    // One dimension left is still worth probing for.
-    assert!(can_verify_anything(&profile_with_raw_fingerprint(
-      serde_json::json!({ "language": "de-DE" })
-    )));
-    // Nothing left: promising the user the launch will check it would be a
-    // promise the gate cannot keep.
-    assert!(!can_verify_anything(&profile_with_raw_fingerprint(
-      serde_json::json!({ "platform": "Win32" })
-    )));
-  }
-
-  #[test]
   fn an_unverified_dimension_survives_serialization_to_the_ui() {
-    let profile = profile_with_raw_fingerprint(serde_json::json!({ "language": "de-DE" }));
-    let result = compare_exit_to_fingerprint(
-      &profile,
+    let locale = declared(None, Some("de-DE"));
+    let result = compare_exit(
+      locale.clone(),
       Some("Europe/Berlin".into()),
       Some("DE".into()),
       None,
@@ -938,7 +858,7 @@ mod tests {
 
   #[test]
   fn cached_check_reports_unchecked_without_a_proxy_or_vpn() {
-    let profile = profile_with_fingerprint("Europe/Berlin", "de-DE");
+    let profile = plain_profile();
     let result = check_profile_consistency_cached(&profile);
     assert!(!result.checked);
     assert!(result.consistent, "an unchecked profile must never block");
@@ -946,13 +866,13 @@ mod tests {
 
   #[test]
   fn exit_cache_key_is_absent_without_a_proxy_or_vpn() {
-    let profile = profile_with_fingerprint("Europe/Berlin", "de-DE");
+    let profile = plain_profile();
     assert_eq!(exit_cache_key(&profile), None);
   }
 
   #[test]
   fn exit_cache_key_scopes_a_vpn_profile_by_vpn_id() {
-    let mut profile = profile_with_fingerprint("Europe/Berlin", "de-DE");
+    let mut profile = plain_profile();
     profile.vpn_id = Some("vpn-abc".into());
     let key = exit_cache_key(&profile).expect("vpn profiles must be cacheable");
     assert_eq!(key.scope, "vpn:vpn-abc");
@@ -1009,7 +929,7 @@ mod tests {
 
   #[tokio::test]
   async fn a_launch_takes_the_exit_from_the_cache_without_measuring() {
-    let mut profile = profile_with_fingerprint("Europe/Berlin", "de-DE");
+    let mut profile = plain_profile();
     profile.vpn_id = Some("vpn-launch-cached".into());
     let key = exit_cache_key(&profile).unwrap();
     exit_cache().insert(
@@ -1034,13 +954,13 @@ mod tests {
 
   #[tokio::test]
   async fn a_direct_launch_has_no_exit_to_hand_over() {
-    let profile = profile_with_fingerprint("Europe/Berlin", "de-DE");
+    let profile = plain_profile();
     assert_eq!(launch_exit_ip(&profile, None).await, None);
   }
 
   #[tokio::test]
   async fn a_cold_launch_measures_through_its_route_and_fails_open() {
-    let mut profile = profile_with_fingerprint("Europe/Berlin", "de-DE");
+    let mut profile = plain_profile();
     profile.vpn_id = Some("vpn-launch-dead-route".into());
     // A route nobody listens on: the measurement fails, the launch goes on.
     let closed = std::net::TcpListener::bind("127.0.0.1:0").unwrap();

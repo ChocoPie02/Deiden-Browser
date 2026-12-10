@@ -112,7 +112,8 @@ export type TipProfile = Pick<
   | "host_os"
   | "vpn_id"
   | "status_id"
-> & { wayfern_config?: { os?: string } };
+  | "fury_config"
+>;
 
 /**
  * What this install already does, as far as the tips care. The first group
@@ -445,7 +446,18 @@ export const TIPS: readonly TipDefinition[] = [
     requires: "crossOsFingerprints",
     inUse: (usage) =>
       anyProfile(usage, (profile) => {
-        const reported = profile.wayfern_config?.os;
+        const platform = String(
+          (
+            profile.fury_config?.persona.os as
+              | { ch_platform?: string }
+              | undefined
+          )?.ch_platform ?? "",
+        ).toLowerCase();
+        const reported = platform.startsWith("win")
+          ? "windows"
+          : platform.startsWith("mac")
+            ? "macos"
+            : undefined;
         const native = profile.host_os ?? usage.currentOs;
         return !!reported && reported !== native;
       }),

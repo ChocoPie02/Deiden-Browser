@@ -78,26 +78,18 @@ fn update(mutate: impl FnOnce(&mut LaunchGatePrefs)) {
 /// stops applying the moment that device is regenerated or matched to a new
 /// exit.
 ///
-/// An identity-backed profile stores no device at all: the identity, the user's
-/// overrides and the exit's location are the whole of it, and the published
-/// device moves exactly when one of the three does. The legacy payload is
-/// hashed alongside them for a profile that has not been migrated yet.
+/// A Fury profile's device is its persona and seed: the hash moves exactly
+/// when either does.
 pub fn fingerprint_hash(profile: &BrowserProfile) -> String {
   use sha2::{Digest, Sha256};
   let mut hasher = Sha256::new();
-  if let Some(config) = profile.wayfern_config.as_ref() {
-    for field in [
-      config.identity_id.as_deref(),
-      config.identity_overrides.as_deref(),
-      config.location.as_deref(),
-      config.fingerprint.as_deref(),
-    ] {
-      // Length-prefixed, so moving a boundary between two fields cannot
-      // produce the digest of a different pair.
-      let value = field.unwrap_or("");
-      hasher.update(value.len().to_le_bytes());
-      hasher.update(value.as_bytes());
-    }
+  if let Some(config) = profile.fury_config.as_ref() {
+    // Length-prefixed, so moving a boundary between two fields cannot
+    // produce the digest of a different pair.
+    let persona = config.persona.id.as_bytes();
+    hasher.update(persona.len().to_le_bytes());
+    hasher.update(persona);
+    hasher.update(config.seed.to_le_bytes());
   }
   hasher
     .finalize()
@@ -178,30 +170,29 @@ pub fn forget_profile(profile_id: &str) {
 mod tests {
   use super::*;
 
-  fn profile_with(fingerprint: &str) -> BrowserProfile {
-    let mut profile = BrowserProfile {
+  fn profile_with(seed: u64) -> BrowserProfile {
+    BrowserProfile {
       id: uuid::Uuid::new_v4(),
       browser: "fury".into(),
+      fury_config: Some(crate::fury::persona::FuryConfig {
+        persona: crate::profile::fury_migration::persona_for_os(Some("windows")),
+        seed,
+      }),
       ..Default::default()
-    };
-    profile.wayfern_config = Some(crate::wayfern_config::WayfernConfig {
-      fingerprint: Some(fingerprint.to_string()),
-      ..Default::default()
-    });
-    profile
+    }
   }
 
   #[test]
   fn fingerprint_hash_changes_with_the_fingerprint() {
-    let a = profile_with(r#"{"timezone":"Europe/Berlin"}"#);
-    let b = profile_with(r#"{"timezone":"America/New_York"}"#);
+    let a = profile_with(7);
+    let b = profile_with(8);
     assert_ne!(fingerprint_hash(&a), fingerprint_hash(&b));
   }
 
   #[test]
   fn fingerprint_hash_is_stable_for_the_same_fingerprint() {
-    let a = profile_with(r#"{"timezone":"Europe/Berlin"}"#);
-    let b = profile_with(r#"{"timezone":"Europe/Berlin"}"#);
+    let a = profile_with(7);
+    let b = profile_with(7);
     assert_eq!(fingerprint_hash(&a), fingerprint_hash(&b));
   }
 
@@ -218,7 +209,7 @@ mod tests {
   fn acks_round_trip_and_rearm_on_change() {
     let _guard = crate::app_dirs::set_test_data_dir(tempfile::tempdir().expect("tempdir").keep());
 
-    let profile = profile_with(r#"{"timezone":"Europe/Berlin"}"#);
+    let profile = profile_with(7);
     assert!(!fingerprint_ack_matches(&profile, "http://gw:1"));
 
     ack_fingerprint(&profile, "http://gw:1");
@@ -229,7 +220,7 @@ mod tests {
     assert!(!fingerprint_ack_matches(&profile, "http://other:2"));
 
     // Regenerating the fingerprint re-arms it too.
-    let regenerated = profile_with(r#"{"timezone":"America/New_York"}"#);
+    let regenerated = profile_with(8);
     let mut same_id = regenerated.clone();
     same_id.id = profile.id;
     assert!(!fingerprint_ack_matches(&same_id, "http://gw:1"));
@@ -263,7 +254,7 @@ mod tests {
   fn forgetting_a_profile_clears_both_kinds_of_ack() {
     let _guard = crate::app_dirs::set_test_data_dir(tempfile::tempdir().expect("tempdir").keep());
 
-    let profile = profile_with(r#"{"timezone":"Europe/Berlin"}"#);
+    let profile = profile_with(7);
     let profile_id = profile.id.to_string();
     ack_fingerprint(&profile, "http://gw:1");
     ack_extensions(&profile_id, &["crx:aaaa".to_string()]);

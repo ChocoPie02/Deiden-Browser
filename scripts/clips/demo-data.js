@@ -60,7 +60,7 @@
   const P = (n, name, extra = {}) => ({
     id: uuid(n),
     name,
-    browser: "wayfern",
+    browser: "fury",
     version: "146.0.7680.31",
     release_type: "stable",
     created_at: now - DAY * (40 - n),
@@ -69,7 +69,16 @@
     tags: [],
     ...extra,
     sync_mode: (options.synced || []).includes(name) ? "Regular" : undefined,
-    wayfern_config: { os: extra.os || "windows" },
+    fury_config: {
+      persona: {
+        id: "demo",
+        os: {
+          ch_platform:
+            (extra.os || "windows") === "macos" ? "macOS" : "Windows",
+        },
+      },
+      seed: 7,
+    },
   });
   const profiles = [
     P(1, "Shop · US", {
@@ -220,7 +229,7 @@
           {
             id: uuid(31),
             name: "Test checkout",
-            browser: "wayfern",
+            browser: "fury",
             version: "146.0.7680.31",
             deleted_at: now - 6 * DAY,
             expires_at: now + 24 * DAY,
@@ -232,7 +241,7 @@
           {
             id: uuid(30),
             name: "Old storefront",
-            browser: "wayfern",
+            browser: "fury",
             version: "146.0.7680.31",
             deleted_at: now - 2 * DAY,
             expires_at: now + 28 * DAY,
@@ -253,7 +262,13 @@
           tags: ["store"],
           status_id: "st-warm",
           dns_blocklist: "pro",
-          wayfern_config: { os: "windows" },
+          fury_config: {
+            persona: {
+              id: "demo",
+              os: { ch_platform: "Windows" },
+            },
+            seed: 7,
+          },
         },
         position: 0,
         updated_at: now,
@@ -378,7 +393,7 @@
     const profile = {
       id: uuid(n),
       name,
-      browser: "wayfern",
+      browser: "fury",
       version: "146.0.7680.31",
       release_type: "stable",
       created_at: Math.floor(Date.now() / 1000),
@@ -389,7 +404,16 @@
       group_id: extra.group_id || undefined,
       status_id: extra.status_id || undefined,
       dns_blocklist: extra.dns_blocklist || undefined,
-      wayfern_config: { os: extra.os || "windows" },
+      fury_config: {
+        persona: {
+          id: "demo",
+          os: {
+            ch_platform:
+              (extra.os || "windows") === "macos" ? "macOS" : "Windows",
+          },
+        },
+        seed: 7,
+      },
     };
     demo.profiles.push(profile);
     window.__clipEmit("profiles-changed", null);
@@ -501,8 +525,6 @@
     observe_cloud_plan: false,
     get_sync_settings: { sync_server_url: null, sync_token: null },
     get_sync_sessions: [],
-    check_wayfern_terms_accepted: true,
-    check_wayfern_downloaded: true,
     check_browser_exists: true,
     ensure_active_browsers_downloaded: [],
     get_commercial_trial_status: { type: "Expired" },
@@ -553,7 +575,6 @@
         vpn_id: args.vpnId,
         group_id: args.groupId,
         dns_blocklist: args.dnsBlocklist,
-        os: args.wayfernConfig?.os,
       }),
     bulk_create_profiles: async (args) => {
       const settings = args.settings || {};
@@ -570,7 +591,6 @@
             tags: settings.tags,
             status_id: settings.status_id,
             dns_blocklist: settings.dns_blocklist,
-            os: settings.wayfern_config?.os,
           }),
         );
         window.__clipEmit("profiles-bulk-create-progress", {
@@ -744,7 +764,7 @@
       name,
       path: `/Users/you/Library/Application Support/${browser}/${name}`,
       description,
-      mapped_browser: "wayfern",
+      mapped_browser: "fury",
     })),
     import_browser_profiles: async (args) => {
       const results = [];

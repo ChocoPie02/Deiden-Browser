@@ -110,9 +110,7 @@ impl BrowserRegistry {
         log::warn!(
           "Browser exited before CDP was ready profile={profile_id} pid={pid} cdp_port={port} status=\"{status}\""
         );
-        return Err(
-          crate::backend_error_with_detail("WAYFERN_BROWSER_EXITED", status.to_string()).into(),
-        );
+        return Err(crate::backend_error_with_detail("BROWSER_EXITED", status.to_string()).into());
       }
       match self.http_client.get(&url).send().await {
         Ok(resp) if resp.status().is_success() => {
@@ -138,7 +136,7 @@ impl BrowserRegistry {
     );
     Err(
       serde_json::json!({
-        "code": "WAYFERN_NOT_RESPONDING",
+        "code": "BROWSER_NOT_RESPONDING",
         "params": {
           "seconds": limit.as_secs().to_string(),
           "detail": format!("CDP not ready on port {port}: {detail}"),
@@ -163,9 +161,7 @@ impl BrowserRegistry {
         log::warn!(
           "Browser exited before a page was ready profile={profile_id} pid={pid} cdp_port={port} status=\"{status}\""
         );
-        return Err(
-          crate::backend_error_with_detail("WAYFERN_BROWSER_EXITED", status.to_string()).into(),
-        );
+        return Err(crate::backend_error_with_detail("BROWSER_EXITED", status.to_string()).into());
       }
       let detail = match self.get_cdp_targets(port).await {
         Ok(mut targets) => {
@@ -838,7 +834,7 @@ mod tests {
     .await
     .expect("the wait ends at its limit")
     .unwrap_err();
-    assert_eq!(code_of(&error.to_string()), "WAYFERN_NOT_RESPONDING");
+    assert_eq!(code_of(&error.to_string()), "BROWSER_NOT_RESPONDING");
     force_kill_process(pid);
   }
 
@@ -864,7 +860,7 @@ mod tests {
     .await
     .unwrap()
     .unwrap_err();
-    assert_eq!(code_of(&error.to_string()), "WAYFERN_BROWSER_EXITED");
+    assert_eq!(code_of(&error.to_string()), "BROWSER_EXITED");
     stop.await.unwrap();
     server.abort();
   }

@@ -36,22 +36,29 @@ pub fn persona_for_os(os: Option<&str>) -> FuryPersona {
     .expect("at least one built-in persona")
 }
 
-/// The profile as Fury runs it. None when it is not a legacy profile.
+/// The profile as Fury runs it: the engine, a persona for a legacy profile,
+/// and the launch arguments its `wayfern_config` held. None when nothing
+/// changes.
 pub fn migrated(profile: &BrowserProfile) -> Option<BrowserProfile> {
-  if !LEGACY_ENGINES.contains(&profile.browser.as_str()) {
+  let legacy_engine = LEGACY_ENGINES.contains(&profile.browser.as_str());
+  if !legacy_engine && profile.legacy_wayfern.is_none() {
     return None;
   }
-  let os = profile
-    .wayfern_config
-    .as_ref()
-    .and_then(|c| c.os.as_deref());
   let mut moved = profile.clone();
-  moved.browser = "fury".to_string();
-  moved.version = crate::fury::release::FURY_VERSION.to_string();
-  if moved.fury_config.is_none() {
-    moved.fury_config = Some(FuryConfig::new(persona_for_os(os)));
+  let legacy = moved.legacy_wayfern.take().unwrap_or_default();
+  if moved.launch_args.is_empty() {
+    moved.launch_args = legacy.launch_args;
   }
-  moved.wayfern_config = None;
+  if moved.launch_options.is_default() {
+    moved.launch_options = legacy.options;
+  }
+  if legacy_engine {
+    moved.browser = "fury".to_string();
+    moved.version = crate::fury::release::FURY_VERSION.to_string();
+  }
+  if moved.fury_config.is_none() {
+    moved.fury_config = Some(FuryConfig::new(persona_for_os(legacy.os.as_deref())));
+  }
   Some(moved)
 }
 
@@ -107,13 +114,21 @@ pub fn migrate_all() -> usize {
       if stored.fury_config.is_none() {
         stored.fury_config = target.fury_config.clone();
       }
-      stored.wayfern_config = None;
+      if stored.launch_args.is_empty() {
+        stored.launch_args = target.launch_args.clone();
+      }
+      if stored.launch_options.is_default() {
+        stored.launch_options = target.launch_options.clone();
+      }
+      stored.legacy_wayfern = None;
       true
     });
     match result {
       Ok(_) => {
         moved += 1;
-        log::info!("Profile moved to Fury profile={} from={from}", profile.id);
+        if from != "fury" {
+          log::info!("Profile moved to Fury profile={} from={from}", profile.id);
+        }
       }
       Err(e) => log::error!(
         "Fury migration failed profile={} err=\"{}\"",
@@ -138,9 +153,13 @@ mod tests {
     }))
     .unwrap();
     if let Some(os) = os {
-      profile.wayfern_config = Some(crate::wayfern_config::WayfernConfig {
+      profile.legacy_wayfern = Some(crate::profile::types::LegacyWayfern {
         os: Some(os.to_string()),
-        ..Default::default()
+        launch_args: vec!["--disable-gpu".to_string()],
+        options: crate::profile::types::LaunchOptions {
+          block_images: Some(true),
+          ..Default::default()
+        },
       });
     }
     profile
@@ -151,7 +170,9 @@ mod tests {
     let moved = migrated(&profile("wayfern", Some("macos"))).unwrap();
     assert_eq!(moved.browser, "fury");
     assert_eq!(moved.version, crate::fury::release::FURY_VERSION);
-    assert!(moved.wayfern_config.is_none());
+    assert!(moved.legacy_wayfern.is_none());
+    assert_eq!(moved.launch_args, vec!["--disable-gpu"]);
+    assert_eq!(moved.launch_options.block_images, Some(true));
     let config = moved.fury_config.unwrap();
     assert_eq!(config.persona.os.ch_platform, "macOS");
     assert!(config.seed >= 2);
@@ -167,6 +188,10 @@ mod tests {
   #[test]
   fn a_fury_profile_and_its_persona_stay() {
     assert!(migrated(&profile("fury", None)).is_none());
+    let old_fury = migrated(&profile("fury", Some("windows"))).unwrap();
+    assert_eq!(old_fury.browser, "fury");
+    assert_eq!(old_fury.launch_args, vec!["--disable-gpu"]);
+    assert!(old_fury.legacy_wayfern.is_none());
     let mut chosen = profile("wayfern", Some("windows"));
     let kept = FuryConfig::new(persona_for_os(Some("macos")));
     chosen.fury_config = Some(kept.clone());

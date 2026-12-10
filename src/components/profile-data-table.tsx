@@ -341,7 +341,6 @@ interface TableMeta {
 
   // Overflow actions
   onAssignProfilesToGroup?: (profileIds: string[]) => void;
-  onConfigureWayfern?: (profile: BrowserProfile) => void;
   onCloneProfile?: (profile: BrowserProfile) => void;
   onCopyCookiesToProfile?: (profile: BrowserProfile) => void;
   onOpenCookieManagement?: (profile: BrowserProfile) => void;
@@ -2188,7 +2187,6 @@ interface ProfilesDataTableProps {
   onCloneProfile: (profile: BrowserProfile) => void | Promise<void>;
   onDeleteProfile: (profile: BrowserProfile) => void | Promise<void>;
   onRenameProfile: (profileId: string, newName: string) => Promise<void>;
-  onConfigureWayfern: (profile: BrowserProfile) => void;
   onCopyCookiesToProfile?: (profile: BrowserProfile) => void;
   onOpenCookieManagement?: (profile: BrowserProfile) => void;
   runningProfiles: Set<string>;
@@ -2284,7 +2282,6 @@ export function ProfilesDataTable({
   onCloneProfile,
   onDeleteProfile,
   onRenameProfile,
-  onConfigureWayfern,
   onCopyCookiesToProfile,
   onOpenCookieManagement,
   runningProfiles,
@@ -3181,7 +3178,6 @@ export function ProfilesDataTable({
             void onCloneProfile(profile);
           }
         : undefined,
-      onConfigureWayfern,
       onCopyCookiesToProfile,
       onOpenCookieManagement,
 
@@ -3280,7 +3276,6 @@ export function ProfilesDataTable({
       renameError,
       onAssignProfilesToGroup,
       onCloneProfile,
-      onConfigureWayfern,
       onCopyCookiesToProfile,
       onOpenCookieManagement,
       syncStatuses,
@@ -3348,7 +3343,7 @@ export function ProfilesDataTable({
             );
           }
           const crossOs = isCrossOsProfile(profile);
-          const os = profile.host_os || profile.wayfern_config?.os || "";
+          const os = profile.host_os || "";
           const Icon = crossOs ? getOSIcon(os) : getProfileIcon(profile);
           const message = crossOs
             ? t("crossOs.viewOnly", { os: getOSDisplayName(os) })
@@ -4907,9 +4902,7 @@ export function ProfilesDataTable({
                           const crossOsTitle = rowIsCrossOs
                             ? t("crossOs.viewOnly", {
                                 os: getOSDisplayName(
-                                  row.original.host_os ||
-                                    row.original.wayfern_config?.os ||
-                                    "",
+                                  row.original.host_os || "",
                                 ),
                               })
                             : undefined;
@@ -5057,7 +5050,6 @@ export function ProfilesDataTable({
                     vpnConfigs={vpnConfigs}
                     onOpenProfileSyncDialog={onOpenProfileSyncDialog}
                     onAssignProfilesToGroup={onAssignProfilesToGroup}
-                    onConfigureWayfern={onConfigureWayfern}
                     onCopyCookiesToProfile={onCopyCookiesToProfile}
                     onOpenCookieManagement={onOpenCookieManagement}
                     onAssignExtensionGroup={onAssignExtensionGroup}

@@ -158,7 +158,7 @@ export function useBrowserState(
       if (!isClient) return i18n.t("common.buttons.loading");
 
       if (isCrossOsProfile(profile)) {
-        const profileOs = profile.host_os || profile.wayfern_config?.os;
+        const profileOs = profile.host_os;
         if (profileOs) {
           return i18n.t("crossOs.cannotLaunch", {
             os: getOSDisplayName(profileOs),

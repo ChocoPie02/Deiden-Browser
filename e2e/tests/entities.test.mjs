@@ -2824,27 +2824,21 @@ test("custom launch arguments require Pro and can be cleared after access ends",
     "entities-launch-args-free",
     async (app) => {
       const profile = await createProfile(app, "Free Launch Arguments");
-      const error = await app.invokeError("update_wayfern_config", {
+      const error = await app.invokeError("update_profile_launch_args", {
         profileId: profile.id,
-        config: { ...profile.wayfern_config, launch_args: ["--disable-gpu"] },
+        launchArgs: ["--disable-gpu"],
       });
-      assert.match(error, /"code":"WAYFERN_LAUNCH_ARGS_REQUIRES_PRO"/);
+      assert.match(error, /"code":"LAUNCH_ARGS_REQUIRES_PRO"/);
       assert.deepEqual(
-        (await app.invoke("list_browser_profiles"))[0].wayfern_config
-          .launch_args ?? [],
+        (await app.invoke("list_browser_profiles"))[0].launch_args ?? [],
         [],
       );
       const createError = await app.invokeError("create_browser_profile_new", {
         name: "Refused Launch Arguments",
-        browserStr: "wayfern",
-        version: profile.version,
         releaseType: "stable",
-        wayfernConfig: {
-          identity_id: TEST_IDENTITY_ID,
-          launch_args: ["--disable-gpu"],
-        },
+        launchArgs: ["--disable-gpu"],
       });
-      assert.match(createError, /"code":"WAYFERN_LAUNCH_ARGS_REQUIRES_PRO"/);
+      assert.match(createError, /"code":"LAUNCH_ARGS_REQUIRES_PRO"/);
       assert.equal((await app.invoke("list_browser_profiles")).length, 1);
 
       const metadata = path.join(
@@ -2855,30 +2849,17 @@ test("custom launch arguments require Pro and can be cleared after access ends",
         "metadata.json",
       );
       const stored = JSON.parse(await readFile(metadata, "utf8"));
-      stored.wayfern_config.launch_args = ["--disable-gpu"];
+      stored.launch_args = ["--disable-gpu"];
       stored.updated_at = 1;
       await writeFile(metadata, JSON.stringify(stored));
-      await app.invoke("update_wayfern_config", {
+      await app.invoke("update_profile_launch_args", {
         profileId: profile.id,
-        config: { ...stored.wayfern_config, launch_args: [] },
+        launchArgs: [],
       });
       const cleared = (await app.invoke("list_browser_profiles"))[0];
-      assert.deepEqual(cleared.wayfern_config.launch_args ?? [], []);
+      assert.deepEqual(cleared.launch_args ?? [], []);
       assert.ok(cleared.updated_at > 1);
-      assert.equal(
-        cleared.wayfern_config.fingerprint,
-        profile.wayfern_config.fingerprint,
-      );
-      assert.match(
-        await app.invokeError("update_wayfern_config", {
-          profileId: profile.id,
-          config: {
-            ...cleared.wayfern_config,
-            fingerprint: '{"userAgent":"changed"}',
-          },
-        }),
-        /"code":"FINGERPRINT_REQUIRES_PRO"/,
-      );
+      assert.deepEqual(cleared.fury_config, profile.fury_config);
     },
     { extraEnv: { WAYFERN_TEST_TOKEN: "" } },
   );
@@ -2903,60 +2884,55 @@ test("Pro launch arguments persist, clone, validate, and update the edit time", 
         "--disable-gpu",
         "--autoplay-policy=no-user-gesture-required",
       ];
-      await app.invoke("update_wayfern_config", {
+      await app.invoke("update_profile_launch_args", {
         profileId: profile.id,
-        config: {
-          ...stored.wayfern_config,
-          launch_args: ["  --disable-gpu  ", "", custom[1]],
-        },
+        launchArgs: ["  --disable-gpu  ", "", custom[1]],
       });
       const saved = JSON.parse(await readFile(metadata, "utf8"));
-      assert.deepEqual(saved.wayfern_config.launch_args, custom);
+      assert.deepEqual(saved.launch_args, custom);
       assert.ok(saved.updated_at > 1);
       const cloned = await app.invoke("clone_profile", {
         profileId: profile.id,
         name: "Cloned Launch Arguments",
       });
-      assert.deepEqual(cloned.wayfern_config.launch_args, custom);
+      assert.deepEqual(cloned.launch_args, custom);
       saved.updated_at = 2;
       await writeFile(metadata, JSON.stringify(saved));
-      await app.invoke("update_wayfern_config", {
+      await app.invoke("update_profile_launch_args", {
         profileId: profile.id,
-        config: saved.wayfern_config,
+        launchArgs: saved.launch_args,
       });
       assert.equal(JSON.parse(await readFile(metadata, "utf8")).updated_at, 2);
       for (const [arg, code] of [
-        ["--user-data-dir=/tmp/other", "WAYFERN_LAUNCH_ARG_RESERVED"],
-        ["--window-size 800,600", "WAYFERN_LAUNCH_ARG_INVALID"],
-        ["--renderer-cmd-prefix=/tmp/x", "WAYFERN_LAUNCH_ARG_NOT_ALLOWED"],
-        ["--renderer-process-limit=999", "WAYFERN_LAUNCH_ARG_VALUE_INVALID"],
+        ["--user-data-dir=/tmp/other", "LAUNCH_ARG_RESERVED"],
+        ["--window-size 800,600", "LAUNCH_ARG_INVALID"],
+        ["--renderer-cmd-prefix=/tmp/x", "LAUNCH_ARG_NOT_ALLOWED"],
+        ["--renderer-process-limit=999", "LAUNCH_ARG_VALUE_INVALID"],
       ]) {
         assert.match(
-          await app.invokeError("update_wayfern_config", {
+          await app.invokeError("update_profile_launch_args", {
             profileId: profile.id,
-            config: { ...saved.wayfern_config, launch_args: [arg] },
+            launchArgs: [arg],
           }),
           new RegExp(`"code":"${code}"`),
         );
         assert.deepEqual(
-          JSON.parse(await readFile(metadata, "utf8")).wayfern_config
-            .launch_args,
+          JSON.parse(await readFile(metadata, "utf8")).launch_args,
           custom,
         );
       }
-      await app.invoke("update_wayfern_config", {
+      await app.invoke("update_profile_launch_args", {
         profileId: profile.id,
-        config: { ...saved.wayfern_config, launch_args: [] },
+        launchArgs: [],
       });
       assert.deepEqual(
-        JSON.parse(await readFile(metadata, "utf8")).wayfern_config
-          .launch_args ?? [],
+        JSON.parse(await readFile(metadata, "utf8")).launch_args ?? [],
         [],
       );
       assert.deepEqual(
         (await app.invoke("list_browser_profiles")).find(
           (p) => p.id === cloned.id,
-        ).wayfern_config.launch_args,
+        ).launch_args,
         custom,
       );
     },

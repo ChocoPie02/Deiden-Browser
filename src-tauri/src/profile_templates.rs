@@ -3,9 +3,9 @@
 //! from it gets its own.
 
 use crate::profile::patch::ProfilePatch;
+use crate::profile::types::{LaunchOptions, LegacyWayfern};
 use crate::profile::{BrowserProfile, ProfileManager};
 use crate::sync::config_entities::{self, ConfigEntity, ConfigKind, ConfigStore};
-use crate::wayfern_config::WayfernConfig;
 use serde::{Deserialize, Serialize};
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -51,13 +51,19 @@ pub struct TemplateSettings {
   pub ephemeral: bool,
   #[serde(default)]
   pub clear_on_close: bool,
-  /// Fingerprint settings (OS, screen bounds, WebRTC, images, WebGL,
-  /// session restore, launch arguments). The device fields are always empty.
-  #[serde(default)]
-  #[schema(value_type = Option<Object>)]
-  pub wayfern_config: Option<WayfernConfig>,
+  /// Chromium switches each new profile launches with.
+  #[serde(default, skip_serializing_if = "Vec::is_empty")]
+  pub launch_args: Vec<String>,
+  /// Images, WebGL, session restore and a new seed per launch.
+  #[serde(default, skip_serializing_if = "LaunchOptions::is_default")]
+  pub launch_options: LaunchOptions,
+  /// What a template saved before Fury kept as `wayfern_config`; read once
+  /// by `checked`, never written.
+  #[serde(default, rename = "wayfern_config", skip_serializing)]
+  #[schema(ignore)]
+  pub legacy_wayfern: Option<LegacyWayfern>,
   /// The Fury persona each new profile presents; each still gets a seed of
-  /// its own. None picks by the fingerprint OS, or this computer's.
+  /// its own. None picks this computer's OS.
   #[serde(default)]
   pub fury_persona: Option<String>,
 }
@@ -110,23 +116,6 @@ fn checked_name(name: &str) -> Result<String, String> {
   Ok(name.to_string())
 }
 
-/// What describes a kind of device, never one device: the fields that
-/// identify a device, and a camera file that only exists on this computer,
-/// stay out of a template.
-fn portable(mut config: WayfernConfig) -> WayfernConfig {
-  config.fingerprint = None;
-  config.identity_id = None;
-  config.identity_baseline = None;
-  config.identity_overrides = None;
-  config.persona = None;
-  config.location = None;
-  config.geo_proxy_signature = None;
-  config.proxy = None;
-  config.camera_file = None;
-  config.camera_crop = None;
-  config
-}
-
 impl TemplateSettings {
   /// Every value checked and in its stored form.
   pub async fn checked(self) -> Result<Self, String> {
@@ -165,10 +154,28 @@ impl TemplateSettings {
     }
     .validated()?;
 
-    let mut wayfern_config = self.wayfern_config.map(portable);
-    if let Some(config) = wayfern_config.as_mut() {
-      config.launch_args = crate::chromium_common::checked_launch_args(&config.launch_args).await?;
-    }
+    let legacy = self.legacy_wayfern.unwrap_or_default();
+    let launch_args = if self.launch_args.is_empty() {
+      legacy.launch_args
+    } else {
+      self.launch_args
+    };
+    let launch_args = crate::chromium_common::checked_launch_args(&launch_args).await?;
+    let launch_options = if self.launch_options.is_default() {
+      legacy.options
+    } else {
+      self.launch_options
+    };
+    let fury_persona = self
+      .fury_persona
+      .map(|id| id.trim().to_string())
+      .filter(|id| !id.is_empty())
+      .or_else(|| {
+        legacy
+          .os
+          .as_deref()
+          .map(|os| crate::profile::fury_migration::persona_for_os(Some(os)).id)
+      });
 
     Ok(Self {
       name_prefix,
@@ -188,11 +195,10 @@ impl TemplateSettings {
       ephemeral: self.ephemeral,
       // An ephemeral profile keeps nothing, so there is nothing to clear.
       clear_on_close: self.clear_on_close && !self.ephemeral,
-      wayfern_config,
-      fury_persona: self
-        .fury_persona
-        .map(|id| id.trim().to_string())
-        .filter(|id| !id.is_empty()),
+      launch_args,
+      launch_options,
+      legacy_wayfern: None,
+      fury_persona,
     })
   }
 
@@ -207,6 +213,10 @@ impl TemplateSettings {
         .then(|| self.proxy_bypass_rules.clone()),
       start_urls: (!self.start_urls.is_empty()).then(|| self.start_urls.clone()),
       clear_on_close: self.clear_on_close.then_some(true),
+      randomize_fingerprint_on_launch: self.launch_options.randomize_fingerprint_on_launch,
+      block_images: self.launch_options.block_images,
+      block_webgl: self.launch_options.block_webgl,
+      restore_session: self.launch_options.restore_session,
       ..Default::default()
     }
   }
@@ -231,7 +241,9 @@ impl TemplateSettings {
       launch_hook: profile.launch_hook.clone(),
       ephemeral: profile.ephemeral,
       clear_on_close: profile.clear_on_close,
-      wayfern_config: profile.wayfern_config.clone().map(portable),
+      launch_args: profile.launch_args.clone(),
+      launch_options: profile.launch_options.clone(),
+      legacy_wayfern: None,
       fury_persona: profile
         .fury_config
         .as_ref()
@@ -448,17 +460,7 @@ pub async fn create_profiles(
   if let Some(id) = settings.fury_persona.as_deref() {
     crate::profile::manager::fury_config_for(Some(id))?;
   }
-  let version = crate::profile::manager::ready_fury_core(app_handle).await?;
-  let os = settings
-    .wayfern_config
-    .as_ref()
-    .and_then(|c| c.os.as_deref());
-  if !crate::cloud_auth::CLOUD_AUTH
-    .is_fingerprint_os_allowed(os)
-    .await
-  {
-    return Err(code("FINGERPRINT_REQUIRES_PRO"));
-  }
+  crate::profile::manager::ready_fury_core(app_handle).await?;
   let routes: Vec<Option<String>> = if settings.proxy_ids.is_empty() {
     vec![settings.proxy_id.clone()]
   } else {
@@ -490,12 +492,15 @@ pub async fn create_profiles(
       .create_profile_with_group(
         app_handle,
         name,
-        "fury",
-        &version,
         "stable",
         routes[index % routes.len()].clone(),
         settings.vpn_id.clone(),
-        Some(settings.wayfern_config.clone().unwrap_or_default()),
+        settings
+          .fury_persona
+          .as_deref()
+          .map(|id| crate::profile::manager::fury_config_for(Some(id)))
+          .transpose()?,
+        settings.launch_args.clone(),
         settings.group_id.clone(),
         settings.ephemeral,
         settings.dns_blocklist.clone(),
@@ -504,13 +509,6 @@ pub async fn create_profiles(
       )
       .await
       .map_err(|e| e.to_string())
-      .and_then(|profile| match settings.fury_persona.as_deref() {
-        Some(id) => crate::profile::manager::attach_fury_config(
-          &profile,
-          crate::profile::manager::fury_config_for(Some(id))?,
-        ),
-        None => Ok(profile),
-      })
       .and_then(|profile| {
         manager
           .finish_new_profile(profile, &after)
@@ -650,37 +648,45 @@ mod tests {
 
   #[test]
   fn a_template_never_carries_a_device() {
-    let config = WayfernConfig {
-      fingerprint: Some("{\"a\":1}".to_string()),
-      identity_id: Some("id".to_string()),
-      identity_overrides: Some("{}".to_string()),
-      location: Some("{}".to_string()),
-      camera_file: Some("/Users/me/cam.png".to_string()),
-      os: Some("windows".to_string()),
-      block_images: Some(true),
-      ..Default::default()
-    };
-    let kept = portable(config);
-    assert!(kept.fingerprint.is_none() && kept.identity_id.is_none());
-    assert!(kept.identity_overrides.is_none() && kept.location.is_none());
-    assert!(kept.camera_file.is_none());
-    assert_eq!(kept.os.as_deref(), Some("windows"));
-    assert_eq!(kept.block_images, Some(true));
-
     let profile = BrowserProfile {
       name: "Shop".to_string(),
       note: Some("login for shop".to_string()),
       tags: vec!["shop".to_string()],
-      wayfern_config: Some(WayfernConfig {
-        fingerprint: Some("{}".to_string()),
+      fury_config: Some(crate::fury::persona::FuryConfig::new(
+        crate::profile::fury_migration::persona_for_os(Some("macos")),
+      )),
+      launch_options: LaunchOptions {
+        block_images: Some(true),
         ..Default::default()
-      }),
+      },
       ..Default::default()
     };
     let settings = TemplateSettings::from_profile(&profile);
     assert_eq!(settings.tags, ["shop"]);
     assert_eq!(settings.note, None, "a note belongs to its one profile");
-    assert!(settings.wayfern_config.unwrap().fingerprint.is_none());
+    assert_eq!(settings.launch_options.block_images, Some(true));
+    // The persona is kept, never the seed.
+    let stored = serde_json::to_value(&settings).unwrap();
+    assert!(stored.get("seed").is_none() && stored.get("fury_config").is_none());
+    assert!(settings.fury_persona.is_some());
+  }
+
+  #[tokio::test]
+  async fn a_template_from_before_fury_keeps_its_switches_and_os() {
+    let old: TemplateSettings = serde_json::from_value(serde_json::json!({
+      "wayfern_config": { "os": "macos", "launch_args": [], "block_webgl": true, "fingerprint": "{}" }
+    }))
+    .unwrap();
+    let settings = old.checked().await.unwrap();
+    assert_eq!(settings.launch_options.block_webgl, Some(true));
+    assert_eq!(
+      settings.fury_persona,
+      Some(crate::profile::fury_migration::persona_for_os(Some("macos")).id)
+    );
+    assert!(serde_json::to_value(&settings)
+      .unwrap()
+      .get("wayfern_config")
+      .is_none());
   }
 
   #[tokio::test]

@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { LuChevronRight, LuFileArchive, LuFolder } from "react-icons/lu";
 import { toast } from "sonner";
+import { FuryPersonaSelect } from "@/components/fury-settings-form";
 import { LoadingButton } from "@/components/loading-button";
 import { ImportProfileArchive } from "@/components/profile-transfer";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -40,7 +41,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { WayfernConfigForm } from "@/components/wayfern-config-form";
 import { useGroupEvents } from "@/hooks/use-group-events";
 import { useMotionAllowed } from "@/hooks/use-motion-allowed";
 import { useProxyEvents } from "@/hooks/use-proxy-events";
@@ -60,7 +60,6 @@ import type {
   ProfileImportBatchResult,
   ProfileImportProgress,
   ProfileImportReport,
-  WayfernConfig,
 } from "@/types";
 import { RippleButton } from "./ui/ripple";
 
@@ -200,7 +199,8 @@ export function ImportProfileDialog({
   const [proxyAssignment, setProxyAssignment] = useState<string>("none");
   // "none" | a VPN config id (applied to every imported profile)
   const [vpnAssignment, setVpnAssignment] = useState<string>("none");
-  const [wayfernConfig, setWayfernConfig] = useState<WayfernConfig>({});
+  // Empty: each profile takes the persona of this computer's OS.
+  const [furyPersona, setFuryPersona] = useState("");
   // Fingerprint + advanced options collapse behind disclosures — the default
   // path is just names + proxy/VPN.
   const [showFingerprint, setShowFingerprint] = useState(false);
@@ -449,7 +449,7 @@ export function ImportProfileDialog({
             items,
             groupId: selectedGroupId === "none" ? null : selectedGroupId,
             duplicateStrategy: duplicateStrategy,
-            wayfernConfig,
+            furyPersona: furyPersona || undefined,
             importId,
           },
         );
@@ -504,7 +504,7 @@ export function ImportProfileDialog({
       vpnAssignment,
       selectedGroupId,
       duplicateStrategy,
-      wayfernConfig,
+      furyPersona,
       motionAllowed,
       result,
       t,
@@ -550,7 +550,7 @@ export function ImportProfileDialog({
     setDuplicateStrategy("rename");
     setProxyAssignment("none");
     setVpnAssignment("none");
-    setWayfernConfig({});
+    setFuryPersona("");
     setShowFingerprint(false);
     setShowAdvanced(false);
     setProgress(null);
@@ -787,7 +787,7 @@ export function ImportProfileDialog({
                 <Alert>
                   <AlertDescription>
                     {t("importProfile.importedAs", {
-                      browser: getBrowserDisplayName("wayfern"),
+                      browser: getBrowserDisplayName("fury"),
                     })}
                   </AlertDescription>
                 </Alert>
@@ -1009,15 +1009,17 @@ export function ImportProfileDialog({
                     open={showFingerprint}
                     className="mt-3"
                   >
-                    <WayfernConfigForm
-                      config={wayfernConfig}
-                      onConfigChange={(key, value) => {
-                        setWayfernConfig((prev) => ({ ...prev, [key]: value }));
-                      }}
-                      isCreating={true}
-                      crossOsUnlocked={crossOsUnlocked}
-                      limitedMode={!crossOsUnlocked}
-                    />
+                    <div className="space-y-1.5">
+                      <Label htmlFor="import-fury-persona">
+                        {t("createProfile.fury.persona")}
+                      </Label>
+                      <FuryPersonaSelect
+                        id="import-fury-persona"
+                        value={furyPersona}
+                        onChange={setFuryPersona}
+                        disabled={isImporting}
+                      />
+                    </div>
                   </AnimatedDisclosureContent>
                 </div>
               </div>

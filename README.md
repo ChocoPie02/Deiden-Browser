@@ -27,7 +27,7 @@
 </picture>
 </p>
 
-Websites link accounts that come from the same device, and then one ban can take all of them. In Deiden Browser, each account runs in its own profile, and each profile shows websites a different device. The fingerprints come from [Wayfern](https://wayfern.com), a Chromium fork that sets them in the engine, with no scripts on the page.
+Websites link accounts that come from the same device, and then one ban can take all of them. In Deiden Browser, each account runs in its own profile, and each profile shows websites a different device. The fingerprints come from [Fury](https://github.com/furyteamtop/fury-antidetect-browser), a Chromium fork that sets them in the engine from a persona and a seed of the profile's own, with no scripts on the page.
 
 ## Install
 
@@ -185,7 +185,7 @@ Connect Claude, Cursor, Codex or another MCP client, or give a task to the built
 | Area | What you get |
 |---|---|
 | Profiles | Unlimited local profiles, groups, tags, statuses, templates, bulk create, and a trash that keeps a deleted profile for 30 days |
-| Fingerprints | Set in the Chromium engine by [Wayfern](https://wayfern.com), with an optional macOS, Windows or Linux identity on any computer |
+| Fingerprints | Set in the Chromium engine by [Fury](https://github.com/furyteamtop/fury-antidetect-browser), with a Windows or macOS persona on either computer |
 | Network | A proxy or VPN for each profile, a connection check with exit IP, country, latency and UDP, and a setting that blocks a launch with no proxy or VPN |
 | Ad blocking | A DNS blocklist for each profile that stops ads, trackers and malware domains |
 | Accounts | Cookie import and export, 2FA codes kept with the profile, and extension groups shared by many profiles |
@@ -209,7 +209,7 @@ await page.goto("https://example.com");
 
 AI agents connect over the [Model Context Protocol](https://modelcontextprotocol.io) (MCP). Deiden shows what each agent does, lets it ask you a question, and lets you take over a profile and give it back.
 
-Guides: [quickstart](https://deiden.example/docs/quickstart), [Playwright with Wayfern](https://deiden.example/docs/wayfern), [MCP](https://deiden.example/docs/mcp). Clients for the REST API: [Python](sdk/python) and [Node.js](sdk/node).
+Guides: [quickstart](https://deiden.example/docs/quickstart), [Playwright](https://deiden.example/docs/playwright), [MCP](https://deiden.example/docs/mcp). Clients for the REST API: [Python](sdk/python) and [Node.js](sdk/node).
 
 ## Privacy
 
@@ -259,19 +259,17 @@ Deiden Browser started as a copy of [Donut Browser](https://github.com/donutbrow
 - **Name and branding.** User-facing names, the app id (`com.deiden.browser`) and the data folders say Deiden. Many internal identifiers (`donutbrowser_lib`, `donut-proxy`, the `.donut-sync/` storage layout) keep their upstream names. [BRAND_NOTES.md](BRAND_NOTES.md) lists the details.
 - **No plan gates in the app.** Features that the upstream app shows only to paid accounts are open locally. Deiden does not use or resell Donut Browser's cloud services. Features that need a cloud server work only with a server you run.
 - **Sync server.** `donut-sync` is renamed `deiden-sync`, for self-hosting.
-- **New features.** A local MCP endpoint, a local script builder with recording and replay, and the Fury browser engine (being added). The plan is in [docs/architecture](docs/architecture).
+- **New features.** A local MCP endpoint, a local script builder with recording and replay, a local agent on your own model, and the Fury browser engine, which replaces the upstream engines Wayfern and Camoufox. Profiles made with those engines move to Fury at startup. The plan is in [docs/architecture](docs/architecture).
 
 ### Third-party browsers and components
 
 | Component | Used for | License | How Deiden gets it |
 |---|---|---|---|
-| [Wayfern](https://wayfern.com) | Chromium engine inherited from Donut Browser | Its own terms, which the app asks you to accept | Downloaded from wayfern.com at runtime, not part of this repository |
-| [Camoufox](https://github.com/daijro/camoufox) | Firefox engine inherited from Donut Browser | MPL-2.0 | Downloaded from its GitHub releases at runtime |
-| [Fury](https://github.com/furyteamtop/fury-antidetect-browser) | Chromium engine that will replace Wayfern and Camoufox | Core patches BSD-3-Clause, tooling AGPL-3.0-or-later, shared schema Apache-2.0 | A pinned release, checked by SHA-256, downloaded at runtime |
+| [Fury](https://github.com/furyteamtop/fury-antidetect-browser) | The browser engine of every profile | Core patches BSD-3-Clause, tooling AGPL-3.0-or-later, shared schema Apache-2.0 | A pinned release, checked by SHA-256, downloaded at runtime |
 | [Xray-core](https://github.com/XTLS/Xray-core) | VLESS, VMess, Trojan and Hysteria2 routes | MPL-2.0 | Bundled as a sidecar, with its license file |
 | [FingerprintJS](https://github.com/fingerprintjs/fingerprintjs) | Test harness that checks fingerprints | MIT | npm dependency, used in tests only |
 
-The licenses of the other npm and Cargo dependencies are listed in the app (generated into `src/generated/licenses.json`). Wayfern, Camoufox, Fury, Xray-core and FingerprintJS are separate projects. They do not endorse Deiden.
+The licenses of the other npm and Cargo dependencies are listed in the app (generated into `src/generated/licenses.json`). Fury, Xray-core and FingerprintJS are separate projects. They do not endorse Deiden. Deiden no longer downloads or runs Wayfern or Camoufox, the engines of upstream Donut Browser.
 
 ### Source code
 

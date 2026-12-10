@@ -5,7 +5,6 @@ use crate::events;
 use crate::file_stamp::FileStamp;
 use crate::profile::types::{get_host_os, is_host_os, BrowserProfile, SyncMode};
 use crate::proxy_manager::PROXY_MANAGER;
-use crate::wayfern_config::WayfernConfig;
 use std::fs::{self, create_dir_all};
 use std::path::{Path, PathBuf};
 use sysinfo::{Pid, ProcessRefreshKind, RefreshKind, UpdateKind};
@@ -44,7 +43,7 @@ fn holds_profile(content: &str, expected: &BrowserProfile) -> Result<bool, serde
   Ok(serde_json::to_value(&stored)? == serde_json::to_value(expected)?)
 }
 
-/// Where `content` stops being a profile, such as `wayfern_config.location`.
+/// Where `content` stops being a profile, such as `proxy_bypass_rules`.
 fn invalid_field(content: &str) -> String {
   let mut deserializer = serde_json::Deserializer::from_str(content);
   match serde_path_to_error::deserialize::<_, BrowserProfile>(&mut deserializer) {
@@ -164,7 +163,7 @@ fn load_metadata(metadata_file: &Path) -> Option<BrowserProfile> {
 /// with a fingerprint-only OS. Returns whether the profile changed.
 ///
 /// Only a real host OS may be stored here. The fallback in `resolved_os` reads
-/// `wayfern_config.os`, which is a fingerprint OS and may be "android"/"ios".
+/// the legacy `wayfern_config.os`, which is a fingerprint OS and may be "android"/"ios".
 /// Persisting that records a creating machine that cannot exist, with no way
 /// to undo it from the UI. Leaving `host_os` as None means "unknown", which is
 /// what it was before the field.
@@ -196,68 +195,6 @@ fn normalize_network_id(id: Option<String>) -> Option<String> {
 }
 
 pub struct ProfileManager;
-
-/// A clone is created on this machine, but its fingerprint keeps the OS its
-/// source claimed. An unset `os` means the source's native OS, which the
-/// clone's own native OS, this machine, would otherwise replace.
-fn keep_source_claim(config: &mut WayfernConfig, source_native_os: String) {
-  if config.os.is_none() && source_native_os != get_host_os() {
-    config.os = Some(source_native_os);
-  }
-}
-
-fn merge_submitted_wayfern_config(
-  stored: Option<&WayfernConfig>,
-  mut config: WayfernConfig,
-) -> WayfernConfig {
-  let mut keeps_identity_view = false;
-  if let Some(stored) = stored {
-    if config.identity_id.is_none()
-      && (config.fingerprint.is_some() || config.identity_overrides.is_some())
-    {
-      config.identity_id = stored.identity_id.clone();
-    }
-    keeps_identity_view = config.identity_id.is_some()
-      && stored.identity_id == config.identity_id
-      && stored.fingerprint.is_some()
-      && config.fingerprint.is_some();
-    if keeps_identity_view {
-      if config.identity_baseline.is_none() {
-        config.identity_baseline = stored.identity_baseline.clone();
-      }
-      if config.identity_overrides.is_none() {
-        config.identity_overrides = stored.identity_overrides.clone();
-      }
-      if config.location.is_none() {
-        config.location = stored.location.clone();
-      }
-    } else if config.identity_id.is_some() {
-      if config.location.is_none() {
-        config.location = stored.location.clone();
-      }
-      if config.identity_overrides.is_none() {
-        config.identity_overrides = stored.identity_overrides.clone();
-      }
-      if let Some(fingerprint) = config.fingerprint.take() {
-        if let Some(object) = crate::wayfern_config::fingerprint_object(&fingerprint) {
-          let overrides = crate::wayfern_config::overrides_from_explicit_fingerprint(&object);
-          config.identity_overrides = if overrides.is_empty() {
-            None
-          } else {
-            serde_json::to_string(&overrides).ok()
-          };
-          if config.location.is_none() {
-            config.location = crate::wayfern_config::location_of(&object);
-          }
-        }
-      }
-    }
-  }
-  if !keeps_identity_view {
-    config.identity_baseline = None;
-  }
-  config
-}
 
 /// Note a person's change to a team profile in the team activity log.
 /// Profiles that do not sync stay out of it: they are not the team's.
@@ -313,12 +250,11 @@ impl ProfileManager {
     &self,
     _app_handle: &tauri::AppHandle,
     name: &str,
-    _browser: &str,
-    _version: &str,
     release_type: &str,
     proxy_id: Option<String>,
     vpn_id: Option<String>,
-    mut wayfern_config: Option<WayfernConfig>,
+    fury_config: Option<crate::fury::persona::FuryConfig>,
+    launch_args: Vec<String>,
     group_id: Option<String>,
     ephemeral: bool,
     dns_blocklist: Option<String>,
@@ -346,9 +282,7 @@ impl ProfileManager {
 
     let launch_hook = Self::normalize_launch_hook(launch_hook)?;
 
-    if let Some(config) = wayfern_config.as_mut() {
-      config.launch_args = crate::chromium_common::checked_launch_args(&config.launch_args).await?;
-    }
+    let launch_args = crate::chromium_common::checked_launch_args(&launch_args).await?;
 
     // Sync cloud proxy credentials if the profile uses a cloud or cloud-derived proxy
     if let Some(ref pid) = proxy_id {
@@ -358,13 +292,11 @@ impl ProfileManager {
       }
     }
 
-    // Fury is the one engine: a request for Wayfern or Camoufox (older
-    // clients, templates, imports) makes a Fury profile, with the built-in
-    // persona of the OS its fingerprint asked for.
-    let fury_config =
-      crate::fury::persona::FuryConfig::new(crate::profile::fury_migration::persona_for_os(
-        wayfern_config.as_ref().and_then(|c| c.os.as_deref()),
-      ));
+    // Fury is the one engine. A caller that names no persona gets the
+    // built-in one of this computer's OS.
+    let fury_config = fury_config.unwrap_or_else(|| {
+      crate::fury::persona::FuryConfig::new(crate::profile::fury_migration::persona_for_os(None))
+    });
     let persona_id = fury_config.persona.id.clone();
     let fury_version = crate::fury::release::FURY_VERSION;
     let (browser, version) = ("fury", fury_version);
@@ -408,7 +340,9 @@ impl ProfileManager {
       process_id: None,
       last_launch: None,
       release_type: release_type.to_string(),
-      wayfern_config: None,
+      launch_args,
+      launch_options: Default::default(),
+      legacy_wayfern: None,
       group_id: group_id.clone(),
       tags: Vec::new(),
       note: None,
@@ -1353,7 +1287,7 @@ impl ProfileManager {
     Ok(profile)
   }
 
-  /// Replaces the Wayfern launch arguments. Takes effect at the next launch.
+  /// Replaces the profile's launch arguments. Takes effect at the next launch.
   pub async fn update_profile_launch_args(
     &self,
     profile_id: &str,
@@ -1361,11 +1295,10 @@ impl ProfileManager {
   ) -> Result<BrowserProfile, Box<dyn std::error::Error>> {
     let launch_args = crate::chromium_common::checked_launch_args(&launch_args).await?;
     let mut profile = self.find_profile(profile_id)?;
-    let config = profile.wayfern_config.get_or_insert_with(Default::default);
-    if config.launch_args == launch_args {
+    if profile.launch_args == launch_args {
       return Ok(profile);
     }
-    config.launch_args = launch_args;
+    profile.launch_args = launch_args;
     profile.updated_at = Some(crate::proxy_manager::now_secs());
     self.save_profile(&profile)?;
     crate::sync::queue_profile_sync_if_eligible(&profile);
@@ -1599,7 +1532,6 @@ impl ProfileManager {
     }
 
     let new_id = uuid::Uuid::new_v4();
-    let source_native_os = source.native_os();
     let clone_name = match custom_name {
       Some(name) if !name.trim().is_empty() => name.trim().to_string(),
       _ => self.generate_clone_name(&source.name)?,
@@ -1621,8 +1553,14 @@ impl ProfileManager {
       fs::create_dir_all(&dest_dir)?;
     }
 
-    let mut new_profile = BrowserProfile {
-      fury_config: None,
+    // A clone presents the same persona with a seed of its own, so it is not
+    // linkable to its source. NOTE: the user-data-dir copy above still
+    // duplicates cookies, localStorage and TLS state, which the user must
+    // clear for full isolation between a clone and its source.
+    let new_profile = BrowserProfile {
+      fury_config: source
+        .fury_config
+        .map(|config| crate::fury::persona::FuryConfig::new(config.persona)),
       id: new_id,
       name: clone_name,
       browser: source.browser,
@@ -1633,7 +1571,9 @@ impl ProfileManager {
       process_id: None,
       last_launch: None,
       release_type: source.release_type,
-      wayfern_config: source.wayfern_config,
+      launch_args: source.launch_args,
+      launch_options: source.launch_options,
+      legacy_wayfern: None,
       group_id: source.group_id,
       tags: source.tags,
       note: source.note,
@@ -1663,18 +1603,6 @@ impl ProfileManager {
       updated_at: Some(crate::proxy_manager::now_secs()),
     };
 
-    // A clone must NOT be linkable to its source, so it gets a new
-    // fingerprint: the fingerprint and the identity are cleared and the launch
-    // path generates new ones, as create_profile does. NOTE: the user-data-dir
-    // copy above still duplicates cookies, localStorage and TLS state, which
-    // the user must clear for full isolation between a clone and its source.
-    if let Some(cfg) = new_profile.wayfern_config.as_mut() {
-      cfg.fingerprint = None;
-      cfg.identity_id = None;
-      cfg.identity_baseline = None;
-      keep_source_claim(cfg, source_native_os);
-    }
-
     self.save_profile(&new_profile)?;
     crate::profile::origin::record(&new_profile.id, crate::profile::origin::Origin::Cloned);
 
@@ -1683,102 +1611,6 @@ impl ProfileManager {
     }
 
     Ok(new_profile)
-  }
-
-  pub async fn update_wayfern_config(
-    &self,
-    app_handle: tauri::AppHandle,
-    profile_id: &str,
-    mut config: WayfernConfig,
-  ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
-    // Find the profile by ID
-    let profile_uuid = uuid::Uuid::parse_str(profile_id).map_err(
-      |_| -> Box<dyn std::error::Error + Send + Sync> {
-        crate::backend_error("INVALID_PROFILE_ID").into()
-      },
-    )?;
-    let mut profile = self
-      .lookup_profile(&profile_uuid)
-      .map_err(|e| -> Box<dyn std::error::Error + Send + Sync> {
-        crate::backend_error_with_detail("INTERNAL_ERROR", e).into()
-      })?
-      .ok_or_else(|| -> Box<dyn std::error::Error + Send + Sync> {
-        crate::backend_error("PROFILE_NOT_FOUND").into()
-      })?;
-
-    // Check if the browser is currently running using the comprehensive status check
-    let is_running = self
-      .check_browser_status(app_handle.clone(), &profile)
-      .await?;
-
-    if is_running {
-      return Err(crate::backend_error("PROFILE_RUNNING").into());
-    }
-
-    // Only new arguments are checked. Arguments an older version stored, which
-    // the launch now leaves out, must not refuse a fingerprint edit.
-    let stored_args = profile
-      .wayfern_config
-      .as_ref()
-      .map(|c| c.launch_args.as_slice())
-      .unwrap_or_default();
-    if config.launch_args != stored_args {
-      config.launch_args = crate::chromium_common::checked_launch_args(&config.launch_args).await?;
-    }
-
-    let config = merge_submitted_wayfern_config(profile.wayfern_config.as_ref(), config);
-
-    let stored = profile.wayfern_config.as_ref();
-    let fingerprint_changed = config.fingerprint.is_some()
-      && config.fingerprint.as_ref() != stored.and_then(|c| c.fingerprint.as_ref());
-    let overrides_changed = config.identity_overrides.is_some()
-      && config.identity_overrides.as_ref() != stored.and_then(|c| c.identity_overrides.as_ref());
-    if (fingerprint_changed || overrides_changed)
-      && !CLOUD_AUTH.can_use_cross_os_fingerprints().await
-    {
-      return Err(crate::backend_error("FINGERPRINT_REQUIRES_PRO").into());
-    }
-    // Only a new claim is checked: a profile created on another OS keeps the
-    // claim it arrived with, and editing anything else must not refuse it.
-    let os_changed = config.os != stored.and_then(|c| c.os.clone());
-    if os_changed
-      && !CLOUD_AUTH
-        .is_fingerprint_os_allowed(config.os.as_deref())
-        .await
-    {
-      return Err(crate::backend_error("FINGERPRINT_REQUIRES_PRO").into());
-    }
-
-    // Update the Wayfern configuration
-    if profile
-      .wayfern_config
-      .as_ref()
-      .map(serde_json::to_value)
-      .transpose()?
-      != Some(serde_json::to_value(&config)?)
-    {
-      profile.updated_at = Some(crate::proxy_manager::now_secs());
-    }
-    profile.wayfern_config = Some(config);
-
-    // Save the updated profile
-    self
-      .save_profile(&profile)
-      .map_err(|e| -> Box<dyn std::error::Error + Send + Sync> {
-        crate::backend_error_with_detail("INTERNAL_ERROR", e).into()
-      })?;
-
-    crate::sync::queue_profile_sync_if_eligible(&profile);
-    report_team_edit(&profile, "profile.update", &["fingerprint"]);
-
-    log::info!("Wayfern config updated profile={profile_id}");
-
-    // Emit profile config update event
-    if let Err(e) = events::emit_empty("profiles-changed") {
-      log::warn!("Event emit failed event=profiles-changed err=\"{e}\"");
-    }
-
-    Ok(())
   }
 
   pub async fn update_profile_proxy(
@@ -2237,90 +2069,6 @@ mod tests {
     assert_eq!(catalog["personas"].as_array().unwrap().len(), 2);
   }
 
-  const VIEW: &str = r#"{"platform":"Win32","hardwareConcurrency":8,"timezone":"Europe/Berlin"}"#;
-  const EDITED_VIEW: &str =
-    r#"{"platform":"Win32","hardwareConcurrency":16,"timezone":"Europe/Berlin"}"#;
-
-  fn stored_view() -> WayfernConfig {
-    WayfernConfig {
-      identity_id: Some("id-1".to_string()),
-      fingerprint: Some(VIEW.to_string()),
-      identity_baseline: Some(VIEW.to_string()),
-      ..Default::default()
-    }
-  }
-
-  #[test]
-  fn a_submitted_config_keeps_a_stored_identity_view() {
-    let stored = stored_view();
-    let submitted = WayfernConfig {
-      fingerprint: Some(VIEW.to_string()),
-      identity_overrides: Some(r#"{"doNotTrack":"1"}"#.to_string()),
-      ..Default::default()
-    };
-    let merged = merge_submitted_wayfern_config(Some(&stored), submitted);
-    assert_eq!(merged.identity_id.as_deref(), Some("id-1"));
-    assert_eq!(merged.fingerprint.as_deref(), Some(VIEW));
-    assert_eq!(merged.identity_baseline.as_deref(), Some(VIEW));
-    assert_eq!(
-      merged.identity_overrides.as_deref(),
-      Some(r#"{"doNotTrack":"1"}"#)
-    );
-
-    let edited = WayfernConfig {
-      fingerprint: Some(EDITED_VIEW.to_string()),
-      ..Default::default()
-    };
-    let merged = merge_submitted_wayfern_config(Some(&stored), edited);
-    assert_eq!(merged.fingerprint.as_deref(), Some(EDITED_VIEW));
-    assert_eq!(merged.identity_baseline.as_deref(), Some(VIEW));
-    assert!(merged.identity_overrides.is_none());
-  }
-
-  #[test]
-  fn a_submitted_fingerprint_for_a_plain_identity_becomes_overrides() {
-    let stored = WayfernConfig {
-      identity_id: Some("id-1".to_string()),
-      location: Some(r#"{"timezone":"Europe/Berlin"}"#.to_string()),
-      ..Default::default()
-    };
-    let submitted = WayfernConfig {
-      fingerprint: Some(EDITED_VIEW.to_string()),
-      ..Default::default()
-    };
-    let merged = merge_submitted_wayfern_config(Some(&stored), submitted);
-    assert_eq!(merged.identity_id.as_deref(), Some("id-1"));
-    assert!(merged.fingerprint.is_none());
-    assert!(merged.identity_baseline.is_none());
-    let overrides = crate::wayfern_config::stored_object(merged.identity_overrides.as_deref());
-    assert_eq!(
-      overrides.get("hardwareConcurrency"),
-      Some(&serde_json::json!(16))
-    );
-    assert!(overrides.get("timezone").is_none());
-    assert_eq!(
-      merged.location.as_deref(),
-      Some(r#"{"timezone":"Europe/Berlin"}"#)
-    );
-  }
-
-  #[test]
-  fn a_submitted_payload_without_a_stored_identity_stays_a_payload() {
-    let stored = WayfernConfig {
-      fingerprint: Some(VIEW.to_string()),
-      ..Default::default()
-    };
-    let submitted = WayfernConfig {
-      fingerprint: Some(EDITED_VIEW.to_string()),
-      identity_baseline: Some(VIEW.to_string()),
-      ..Default::default()
-    };
-    let merged = merge_submitted_wayfern_config(Some(&stored), submitted);
-    assert!(merged.identity_id.is_none());
-    assert_eq!(merged.fingerprint.as_deref(), Some(EDITED_VIEW));
-    assert!(merged.identity_baseline.is_none());
-  }
-
   #[test]
   fn a_file_an_older_version_wrote_holds_the_profile_it_reads_as() {
     // No `temporary` and none of the newer Wayfern fields, as v0.30 wrote it.
@@ -2335,7 +2083,7 @@ mod tests {
     assert!(holds_profile(legacy, &expected).unwrap());
 
     let mut changed = expected.clone();
-    changed.wayfern_config.as_mut().unwrap().identity_id = Some("id-1".to_string());
+    changed.launch_args = vec!["--disable-gpu".to_string()];
     assert!(!holds_profile(legacy, &changed).unwrap());
   }
 
@@ -2348,22 +2096,19 @@ mod tests {
       "version": "158.0.8127.37",
       "wayfern_config": {
         "identity_id": "id-1",
-        "identity_overrides": { "brand": "Google Chrome" }
+        "identity_overrides": { "brand": "Google Chrome" },
+        "launch_args": ["--mute-audio"]
       }
     }"#;
     let profile: BrowserProfile = serde_json::from_str(edited).unwrap();
     assert_eq!(
-      profile
-        .wayfern_config
-        .unwrap()
-        .identity_overrides
-        .as_deref(),
-      Some(r#"{"brand":"Google Chrome"}"#)
+      profile.legacy_wayfern.unwrap().launch_args,
+      vec!["--mute-audio"]
     );
 
-    let broken = edited.replace(r#""identity_id": "id-1""#, r#""identity_id": 7"#);
+    let broken = edited.replace(r#"["--mute-audio"]"#, "7");
     assert!(serde_json::from_str::<BrowserProfile>(&broken).is_err());
-    assert_eq!(invalid_field(&broken), "wayfern_config.identity_id");
+    assert_eq!(invalid_field(&broken), "wayfern_config.launch_args");
   }
 
   fn create_test_profile_manager() -> (&'static ProfileManager, TempDir) {
@@ -2376,34 +2121,6 @@ mod tests {
 
     let profile_manager = ProfileManager::instance();
     (profile_manager, temp_dir)
-  }
-
-  #[test]
-  fn a_clone_keeps_the_os_its_source_claimed() {
-    let host = get_host_os();
-    let other = if host == "windows" {
-      "macos"
-    } else {
-      "windows"
-    };
-
-    let mut from_elsewhere = WayfernConfig::default();
-    keep_source_claim(&mut from_elsewhere, other.to_string());
-    assert_eq!(from_elsewhere.os.as_deref(), Some(other));
-
-    let mut from_here = WayfernConfig::default();
-    keep_source_claim(&mut from_here, host.clone());
-    assert_eq!(
-      from_here.os, None,
-      "a clone made where its source was made is unchanged"
-    );
-
-    let mut explicit = WayfernConfig {
-      os: Some("android".to_string()),
-      ..WayfernConfig::default()
-    };
-    keep_source_claim(&mut explicit, other.to_string());
-    assert_eq!(explicit.os.as_deref(), Some("android"));
   }
 
   fn temporary_profile(name: &str, process_id: Option<u32>) -> BrowserProfile {
@@ -2733,44 +2450,6 @@ pub fn checked_start_urls(urls: Vec<String>) -> Result<Vec<String>, String> {
     .collect()
 }
 
-#[allow(clippy::too_many_arguments)]
-#[tauri::command]
-pub async fn create_browser_profile_with_group(
-  app_handle: tauri::AppHandle,
-  name: String,
-  browser: String,
-  version: String,
-  release_type: String,
-  proxy_id: Option<String>,
-  vpn_id: Option<String>,
-  wayfern_config: Option<WayfernConfig>,
-  group_id: Option<String>,
-  ephemeral: bool,
-  dns_blocklist: Option<String>,
-  dns_server: Option<String>,
-  launch_hook: Option<String>,
-) -> Result<BrowserProfile, String> {
-  let profile_manager = ProfileManager::instance();
-  profile_manager
-    .create_profile_with_group(
-      &app_handle,
-      &name,
-      &browser,
-      &version,
-      &release_type,
-      proxy_id,
-      vpn_id,
-      wayfern_config,
-      group_id,
-      ephemeral,
-      dns_blocklist,
-      dns_server,
-      launch_hook,
-    )
-    .await
-    .map_err(|e| crate::wrap_backend_error(e, "Failed to create profile"))
-}
-
 /// Run blocking work on the blocking pool. A test's data folder is set per
 /// thread, so it goes along to the pool thread.
 pub(crate) async fn run_blocking<T: Send + 'static>(
@@ -2968,6 +2647,19 @@ pub async fn update_profile_dns_blocklist(
   .await
 }
 
+/// Replaces a profile's own launch arguments; they take effect at the next
+/// launch.
+#[tauri::command]
+pub async fn update_profile_launch_args(
+  profile_id: String,
+  launch_args: Vec<String>,
+) -> Result<BrowserProfile, String> {
+  ProfileManager::instance()
+    .update_profile_launch_args(&profile_id, launch_args)
+    .await
+    .map_err(|e| crate::wrap_backend_error(e, "Failed to update launch arguments"))
+}
+
 #[tauri::command]
 pub async fn bulk_update_profiles(
   profile_ids: Vec<String>,
@@ -3038,12 +2730,10 @@ pub async fn rename_profile(
 pub async fn create_browser_profile_new(
   app_handle: tauri::AppHandle,
   name: String,
-  browser_str: String,
-  version: String,
   release_type: String,
   proxy_id: Option<String>,
   vpn_id: Option<String>,
-  wayfern_config: Option<WayfernConfig>,
+  launch_args: Option<Vec<String>>,
   group_id: Option<String>,
   ephemeral: Option<bool>,
   dns_blocklist: Option<String>,
@@ -3054,54 +2744,29 @@ pub async fn create_browser_profile_new(
 ) -> Result<BrowserProfile, String> {
   // Checked before anything is created, so a bad page leaves nothing behind.
   let start_urls = start_urls.map(checked_start_urls).transpose()?;
-  let is_fury = browser_str == "fury";
-  let fury_config = if is_fury {
-    Some(fury_config_for(fury_persona.as_deref())?)
-  } else {
-    None
-  };
-  // A Fury profile takes its fingerprint from the persona, and always runs
-  // the pinned core.
-  let (version, wayfern_config) = if is_fury {
-    (crate::fury::release::FURY_VERSION.to_string(), None)
-  } else {
-    (version, wayfern_config)
-  };
-  let fingerprint_os = wayfern_config.as_ref().and_then(|c| c.os.as_deref());
-
-  if !crate::cloud_auth::CLOUD_AUTH
-    .is_fingerprint_os_allowed(fingerprint_os)
-    .await
-  {
-    return Err(serde_json::json!({ "code": "FINGERPRINT_REQUIRES_PRO" }).to_string());
-  }
+  let fury_config = fury_config_for(fury_persona.as_deref())?;
 
   // A dead/unreachable proxy or VPN (or a 402 from an expired proxy
   // subscription) cancels creation with a translatable error.
   crate::validate_profile_network(proxy_id.as_deref(), vpn_id.as_deref()).await?;
 
-  let browser_type =
-    BrowserType::from_str(&browser_str).map_err(|e| format!("Invalid browser type: {e}"))?;
-  let profile = create_browser_profile_with_group(
-    app_handle,
-    name,
-    browser_type.as_str().to_string(),
-    version,
-    release_type,
-    proxy_id,
-    vpn_id,
-    wayfern_config,
-    group_id,
-    ephemeral.unwrap_or(false),
-    dns_blocklist,
-    dns_server,
-    launch_hook,
-  )
-  .await?;
-  let profile = match fury_config {
-    Some(config) => attach_fury_config(&profile, config)?,
-    None => profile,
-  };
+  let profile = ProfileManager::instance()
+    .create_profile_with_group(
+      &app_handle,
+      &name,
+      &release_type,
+      proxy_id,
+      vpn_id,
+      Some(fury_config),
+      launch_args.unwrap_or_default(),
+      group_id,
+      ephemeral.unwrap_or(false),
+      dns_blocklist,
+      dns_server,
+      launch_hook,
+    )
+    .await
+    .map_err(|e| crate::wrap_backend_error(e, "Failed to create profile"))?;
   match start_urls.filter(|urls| !urls.is_empty()) {
     Some(urls) => ProfileManager::instance()
       .update_profile_start_urls(&profile.id.to_string(), urls)
@@ -3122,19 +2787,6 @@ pub(crate) async fn ready_fury_core(app_handle: &tauri::AppHandle) -> Result<Str
       .map_err(|e| e.to_string())?;
   }
   Ok(version)
-}
-
-/// Give a just-created profile its Fury persona and seed.
-pub(crate) fn attach_fury_config(
-  profile: &BrowserProfile,
-  config: crate::fury::persona::FuryConfig,
-) -> Result<BrowserProfile, String> {
-  ProfileManager::instance()
-    .update_stored(&profile.id, |stored| {
-      stored.fury_config = Some(config);
-      true
-    })
-    .map_err(|e| crate::wrap_backend_error(e, "Failed to save the persona"))
 }
 
 /// The persona a new Fury profile presents, with a seed of its own: the one
@@ -3169,19 +2821,6 @@ pub fn list_fury_personas() -> FuryCatalog {
     version: crate::fury::release::FURY_VERSION,
     personas: crate::fury::persona::builtin_personas(),
   }
-}
-
-#[tauri::command]
-pub async fn update_wayfern_config(
-  app_handle: tauri::AppHandle,
-  profile_id: String,
-  config: WayfernConfig,
-) -> Result<(), String> {
-  let profile_manager = ProfileManager::instance();
-  profile_manager
-    .update_wayfern_config(app_handle, &profile_id, config)
-    .await
-    .map_err(|e| crate::wrap_backend_error(e, "Failed to update Wayfern config"))
 }
 
 /// Async: the clone copies the whole profile folder.

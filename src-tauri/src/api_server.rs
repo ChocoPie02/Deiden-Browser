@@ -75,12 +75,11 @@ pub struct ApiProfile {
   pub host_os: Option<String>,
   /// True when the profile cannot be launched on this machine because a
   /// browser bound to its OS created it on another OS; such a profile can only
-  /// run on a remote host of its own OS. Always false for Wayfern profiles,
+  /// run on a remote host of its own OS. Always false for Fury profiles,
   /// which sync their data and launch on every OS.
   pub is_cross_os: bool,
-  /// The fingerprint operating system set at creation via `wayfern_config.os`
-  /// (`"windows"`, `"macos"`, `"linux"`, `"android"` or `"ios"`), or `null`
-  /// when the fingerprint was generated for the host. This is what the browser
+  /// The operating system the profile's Fury persona presents (`"windows"`
+  /// or `"macos"`), or `null` without a persona. This is what the browser
   /// reports to sites; `host_os` is the machine the profile was created on and
   /// is a different thing.
   pub fingerprint_os: Option<String>,
@@ -117,7 +116,7 @@ impl From<&crate::profile::types::BrowserProfile> for ApiProfile {
       cloud_sync_enabled: profile.is_sync_enabled(),
       host_os: profile.resolved_os().map(|os| os.to_string()),
       is_cross_os: profile.is_cross_os(),
-      fingerprint_os: profile.wayfern_config.as_ref().and_then(|c| c.os.clone()),
+      fingerprint_os: profile.persona_os().map(str::to_string),
     }
   }
 }
@@ -135,25 +134,27 @@ pub struct ApiProfileResponse {
 
 #[derive(Debug, Serialize, Deserialize, ToSchema)]
 pub struct ApiProfileFingerprintResponse {
-  /// The device the profile presents, as a JSON-encoded object: the shape
-  /// `wayfern_config.fingerprint` takes on create. `null` when there is none
-  /// to show.
+  /// The device the profile presents, as a JSON-encoded object: its Fury
+  /// persona and seed. `null` when there is none to show.
   pub fingerprint: Option<String>,
+}
+
+fn default_browser() -> String {
+  "fury".to_string()
 }
 
 #[derive(Debug, Serialize, Deserialize, ToSchema)]
 pub struct CreateProfileRequest {
   pub name: String,
-  /// Browser engine: `"wayfern"` or `"fury"` (anti-detect Chromium). Any
-  /// other value (e.g. `"chromium"`) is rejected with 400.
+  /// Browser engine: `"fury"`, the only one, and the default. `"wayfern"`
+  /// from older clients makes a Fury profile too; anything else is a 400.
+  #[serde(default = "default_browser")]
   pub browser: String,
-  /// Fury persona id (see the personas the app lists). Only with `"fury"`;
-  /// omit it for the first built-in persona. Each profile gets its own seed.
+  /// Fury persona id (see the personas the app lists). Omit it for the first
+  /// built-in persona. Each profile gets its own seed.
   #[serde(default)]
   pub fury_persona: Option<String>,
-  /// Optional. Omit (or pass `"latest"`) to use the newest already-downloaded
-  /// version of the chosen browser. A concrete version must already be
-  /// downloaded; the create path does not fetch new versions.
+  /// Ignored: a profile always runs the pinned Fury core.
   #[serde(default)]
   pub version: Option<String>,
   /// Optional stored-proxy id. Omit it, send `null`, or send an empty string
@@ -164,12 +165,10 @@ pub struct CreateProfileRequest {
   pub vpn_id: Option<String>,
   pub launch_hook: Option<String>,
   pub release_type: Option<String>,
-  /// Wayfern fingerprint/config. Send only when `browser` is `"wayfern"`.
-  /// Omit it, or pass an empty object `{}`, to have a fresh fingerprint
-  /// generated automatically at creation. Provide a `fingerprint` field to
-  /// pin a specific one.
-  #[schema(value_type = Option<Object>)]
-  pub wayfern_config: Option<serde_json::Value>,
+  /// Chromium switches the profile launches with: up to 64 `--name` or
+  /// `--name=value` strings, on plans with browser automation.
+  #[serde(default)]
+  pub launch_args: Option<Vec<String>>,
   pub group_id: Option<String>,
   pub tags: Option<Vec<String>>,
   /// Keep the profile's browsing data in memory only, so nothing it browses
@@ -231,9 +230,9 @@ pub struct UpdateProfileRequest {
   /// Replaces the start pages; an empty list removes them. Omitted or `null`
   /// leaves them unchanged.
   pub start_urls: Option<Vec<String>>,
-  /// Replaces the Wayfern launch arguments; an empty list removes them.
-  /// Omitted or `null` leaves them unchanged. Same rules as
-  /// `wayfern_config.launch_args` on create. Takes effect at the next launch.
+  /// Replaces the profile's launch arguments; an empty list removes them.
+  /// Omitted or `null` leaves them unchanged. Same rules as `launch_args` on
+  /// create. Takes effect at the next launch.
   pub launch_args: Option<Vec<String>>,
 }
 
@@ -782,10 +781,10 @@ struct ImportProfilesRequest {
   /// How to handle an already-taken profile name: "skip" or "rename"
   /// (auto-suffix). Defaults to "rename".
   duplicate_strategy: Option<crate::profile_importer::DuplicateStrategy>,
-  /// Wayfern fingerprint/config applied to every imported profile. Omit to
-  /// have fresh fingerprints generated automatically.
-  #[schema(value_type = Option<Object>)]
-  wayfern_config: Option<serde_json::Value>,
+  /// Built-in Fury persona every imported profile presents, each with its
+  /// own seed. Omit it for the persona of this computer's OS.
+  #[serde(default)]
+  fury_persona: Option<String>,
 }
 
 #[derive(Debug, Deserialize, ToSchema)]
@@ -1709,24 +1708,13 @@ fn manager_error_response(err: impl std::fmt::Display) -> (StatusCode, String) {
         // Mapping them here lets the gate live in the shared manager instead of
         // being re-implemented in each handler to get the status right.
         StatusCode::PAYMENT_REQUIRED
-      } else if code == "WAYFERN_CROSS_OS_PRIMARY_DEVICE" {
-        StatusCode::FORBIDDEN
-      } else if code == "WAYFERN_INSTANCE_LIMIT_REACHED"
-        || code == "TOO_MANY_BROWSERS_RUNNING"
-        || code == "WAYFERN_GENERATION_LIMIT_REACHED"
-        || code == "PROFILE_GENERATION_LIMIT_REACHED"
-      {
+      } else if code == "TOO_MANY_BROWSERS_RUNNING" || code == "PROFILE_GENERATION_LIMIT_REACHED" {
         StatusCode::TOO_MANY_REQUESTS
-      } else if code == "WAYFERN_PLAN_CHECK_UNAVAILABLE"
-        || code == "WAYFERN_GENERATION_UNAVAILABLE"
-        || code == "WAYFERN_BROWSER_BUSY"
-      {
-        StatusCode::SERVICE_UNAVAILABLE
-      } else if code == "WAYFERN_BROWSER_EXITED" {
+      } else if code == "BROWSER_EXITED" {
         StatusCode::INTERNAL_SERVER_ERROR
       } else {
         // Validation-style codes (NAME_CANNOT_BE_EMPTY, GROUP_ALREADY_EXISTS,
-        // WAYFERN_VERSION_NOT_AVAILABLE, ...).
+        // LAUNCH_ARG_INVALID, ...).
         StatusCode::BAD_REQUEST
       };
       return (status, msg);
@@ -1844,8 +1832,7 @@ async fn get_profile(
   }
 }
 
-/// The device a Wayfern profile presents. Reading it can start the profile's
-/// browser version headless for a moment.
+/// The device a profile presents: its Fury persona and seed.
 #[utoipa::path(
   get,
   path = "/v1/profiles/{id}/fingerprint",
@@ -1854,12 +1841,9 @@ async fn get_profile(
   ),
   responses(
     (status = 200, description = "The device the profile presents", body = ApiProfileFingerprintResponse),
-    (status = 400, description = "The browser could not read the device"),
     (status = 401, description = "Unauthorized"),
-    (status = 402, description = "The profile's fingerprint OS needs a paid plan"),
     (status = 404, description = "Profile not found"),
-    (status = 500, description = "Internal server error"),
-    (status = 503, description = "The device could not be read right now; try again")
+    (status = 500, description = "Internal server error")
   ),
   security(
     ("bearer_auth" = [])
@@ -1882,24 +1866,15 @@ async fn get_profile_fingerprint_api(
 
 /// Create a profile.
 ///
-/// - `browser` must be `"wayfern"` or `"fury"`; any other value is rejected
-///   with 400. A Fury profile runs the pinned Fury core, downloaded first when
-///   missing, takes its fingerprint from `fury_persona`, ignores `version`
-///   and refuses `wayfern_config`.
-/// - `version` is optional: omit it or pass `"latest"` to use the newest
-///   already-downloaded version of that browser. The version must be present
-///   locally (this endpoint does not download new versions); 400 if none is.
-/// - Omitting the matching `wayfern_config`, or passing an
-///   empty object `{}`, generates a fresh fingerprint automatically.
-/// - `wayfern_config.os` picks the fingerprint OS (`"windows"`, `"macos"`,
-///   `"linux"`, `"android"`, `"ios"`). Omit it to match the host. An OS the
-///   plan does not include is refused with 402.
-///   A `wayfern_config` that fails to parse is a 400, never a silent default.
-/// - `wayfern_config.launch_args` accepts up to 64 `--name` or
-///   `--name=value` strings on plans with browser automation (402 otherwise).
-///   Each string is one argument. Only supported switches are accepted (for
-///   example `--disable-gpu`, `--mute-audio`, `--disable-features=Name`);
-///   anything else, including the switches Donut manages, is refused with 400.
+/// - Every profile is Fury: it runs the pinned Fury core, downloaded first
+///   when missing, and presents `fury_persona` with a seed of its own.
+///   `browser` may be omitted; `"fury"` and `"wayfern"` (older clients) are
+///   accepted, anything else is a 400. `version` is ignored.
+/// - `launch_args` accepts up to 64 `--name` or `--name=value` strings on
+///   plans with browser automation (402 otherwise). Each string is one
+///   argument. Only supported switches are accepted (for example
+///   `--disable-gpu`, `--mute-audio`, `--disable-features=Name`); anything
+///   else, including the switches Deiden manages, is refused with 400.
 /// - At the profile generation limit the request is refused with 429 and a
 ///   `retryAfterSeconds` in the body.
 #[utoipa::path(
@@ -1908,9 +1883,9 @@ async fn get_profile_fingerprint_api(
   request_body = CreateProfileRequest,
   responses(
     (status = 200, description = "Profile created successfully", body = ApiProfileResponse),
-    (status = 400, description = "Invalid browser, invalid wayfern_config or fury_persona, invalid dns_server, or no downloaded version available"),
+    (status = 400, description = "Invalid browser, fury_persona, launch_args or dns_server"),
     (status = 401, description = "Unauthorized"),
-    (status = 402, description = "Selected proxy requires payment, or the plan does not include the fingerprint OS or custom launch arguments"),
+    (status = 402, description = "Selected proxy requires payment, or the plan does not include custom launch arguments"),
     (status = 429, description = "Profile generation limit reached; the body carries retryAfterSeconds"),
     (status = 500, description = "Internal server error")
   ),
@@ -1925,95 +1900,24 @@ async fn create_profile(
 ) -> Result<Json<ApiProfileResponse>, (StatusCode, String)> {
   let profile_manager = ProfileManager::instance();
 
-  // Only Wayfern profiles are launchable; the rest of the system
-  // (fingerprint generation, launch, run) supports nothing else. Reject anything
-  // else up front — otherwise the profile is created with no fingerprint and an
-  // unrecognized browser, then crashes with a 500 on /run. Mirrors the MCP
-  // create_profile validation.
-  let is_fury = request.browser == "fury";
-  if request.browser != "wayfern" && !is_fury {
+  if request.browser != "fury" && request.browser != "wayfern" {
     return Err((
       StatusCode::BAD_REQUEST,
       format!(
-        "Invalid browser \"{}\". Must be \"wayfern\" or \"fury\" (anti-detect Chromium).",
+        "Invalid browser \"{}\". Must be \"fury\" (anti-detect Chromium).",
         request.browser
       ),
     ));
   }
-  if is_fury && request.wayfern_config.is_some() {
-    return Err((
-      StatusCode::BAD_REQUEST,
-      "wayfern_config does not apply to a Fury profile; pick a fury_persona".to_string(),
-    ));
-  }
-  if !is_fury && request.fury_persona.is_some() {
-    return Err((
-      StatusCode::BAD_REQUEST,
-      "fury_persona applies to a Fury profile only".to_string(),
-    ));
-  }
-  let fury_config = if is_fury {
-    Some(
-      crate::profile::manager::fury_config_for(request.fury_persona.as_deref())
-        .map_err(|e| (StatusCode::BAD_REQUEST, e))?,
-    )
-  } else {
-    None
-  };
-
-  // Resolve the version. Omitted, empty, or "latest" means "newest version
-  // already downloaded for this browser". The create path generates the
-  // fingerprint by launching that binary, so the version must be present
-  // locally — we don't fetch new versions here. 400 if none is downloaded.
-  let version = match request.version.as_deref() {
-    _ if is_fury => crate::profile::manager::ready_fury_core(&state.app_handle)
+  let fury_config = crate::profile::manager::fury_config_for(request.fury_persona.as_deref())
+    .map_err(|e| (StatusCode::BAD_REQUEST, e))?;
+  let launch_args =
+    crate::chromium_common::checked_launch_args(request.launch_args.as_deref().unwrap_or_default())
       .await
-      .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?,
-    Some(v) if !v.is_empty() && v != "latest" => v.to_string(),
-    _ => {
-      let registry = crate::downloaded_browsers_registry::DownloadedBrowsersRegistry::instance();
-      let mut versions = registry.get_downloaded_versions(&request.browser);
-      // browsers is a HashMap, so keys are unordered — sort newest-first by
-      // semver before taking the latest.
-      versions.sort_by(|a, b| crate::api_client::compare_versions(b, a));
-      match versions.into_iter().next() {
-        Some(v) => v,
-        None => {
-          return Err((
-            StatusCode::BAD_REQUEST,
-            format!(
-              "No downloaded version of \"{}\" is available. Download the browser in Deiden Browser first — this endpoint does not download browsers.",
-              request.browser
-            ),
-          ));
-        }
-      }
-    }
-  };
-
-  // Parse wayfern config if provided. A malformed config is a 400, never a
-  // silent fallback: swallowing it here produced a host-OS profile from a
-  // request that explicitly asked for another OS, with a 200 and no diagnostic.
-  let wayfern_config: Option<crate::wayfern_config::WayfernConfig> = match &request.wayfern_config {
-    Some(config) => Some(serde_json::from_value(config.clone()).map_err(|e| {
-      (
-        StatusCode::BAD_REQUEST,
-        format!("Invalid wayfern_config: {e}"),
-      )
-    })?),
-    None => None,
-  };
-
-  // Refuse a fingerprint OS the plan does not include.
-  if !crate::cloud_auth::CLOUD_AUTH
-    .is_fingerprint_os_allowed(wayfern_config.as_ref().and_then(|c| c.os.as_deref()))
+      .map_err(manager_error_response)?;
+  crate::profile::manager::ready_fury_core(&state.app_handle)
     .await
-  {
-    return Err((
-      StatusCode::PAYMENT_REQUIRED,
-      serde_json::json!({ "code": "FINGERPRINT_REQUIRES_PRO" }).to_string(),
-    ));
-  }
+    .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
 
   // Reject a dead/unreachable proxy or VPN before creating the profile. A 402
   // (expired proxy subscription) maps to 402; anything else is a 400.
@@ -2052,12 +1956,11 @@ async fn create_profile(
     .create_profile_with_group(
       &state.app_handle,
       &request.name,
-      &request.browser,
-      &version,
       request.release_type.as_deref().unwrap_or("stable"),
       request.proxy_id.clone(),
       request.vpn_id.clone(),
-      wayfern_config,
+      Some(fury_config),
+      launch_args,
       request.group_id.clone(),
       request.ephemeral.unwrap_or(false) || request.temporary.unwrap_or(false),
       None,
@@ -2067,12 +1970,6 @@ async fn create_profile(
     .await
   {
     Ok(mut profile) => {
-      if let Some(config) = fury_config {
-        match crate::profile::manager::attach_fury_config(&profile, config) {
-          Ok(updated) => profile = updated,
-          Err(e) => return Err(manager_error_response(e)),
-        }
-      }
       if let Some(status_id) = request.status_id.clone().filter(|id| !id.is_empty()) {
         if let Err(e) =
           profile_manager.set_profiles_status(&[profile.id.to_string()], Some(status_id.clone()))
@@ -5337,8 +5234,7 @@ async fn detect_import_profiles(
 }
 
 // API Handler - Bulk-import browser profiles from on-disk profile folders.
-// Free (parity with create_profile), except a fingerprint OS the plan does not
-// include.
+// Free, like create_profile.
 // Items are isolated — one failure doesn't stop the rest.
 #[utoipa::path(
   post,
@@ -5346,9 +5242,8 @@ async fn detect_import_profiles(
   request_body = ImportProfilesRequest,
   responses(
     (status = 200, description = "Batch import completed; inspect per-item results", body = crate::profile_importer::ProfileImportBatchResult),
-    (status = 400, description = "No items, or invalid input"),
+    (status = 400, description = "No items, an unknown fury_persona, or invalid input"),
     (status = 401, description = "Unauthorized"),
-    (status = 402, description = "The fingerprint OS needs a paid plan"),
     (status = 404, description = "Group not found"),
     (status = 500, description = "Internal server error")
   ),
@@ -5361,20 +5256,6 @@ async fn import_profiles_api(
   State(state): State<ApiServerState>,
   Json(request): Json<ImportProfilesRequest>,
 ) -> Result<Json<crate::profile_importer::ProfileImportBatchResult>, (StatusCode, String)> {
-  // A malformed config is a 400, never a silent default.
-  let wayfern_config: Option<crate::wayfern_config::WayfernConfig> =
-    match request.wayfern_config.as_ref() {
-      Some(config) => Some(serde_json::from_value(config.clone()).map_err(|e| {
-        (
-          StatusCode::BAD_REQUEST,
-          format!("Invalid wayfern_config: {e}"),
-        )
-      })?),
-      None => None,
-    };
-
-  // The fingerprint OS check lives inside import_profiles, so every surface
-  // inherits it; manager_error_response maps the code to 402.
   let importer = crate::profile_importer::ProfileImporter::instance();
   importer
     .import_profiles(
@@ -5382,7 +5263,7 @@ async fn import_profiles_api(
       request.items,
       request.group_id,
       request.duplicate_strategy.unwrap_or_default(),
-      wayfern_config,
+      request.fury_persona,
     )
     .await
     .map(Json)
@@ -6349,29 +6230,16 @@ mod tests {
   }
 
   #[test]
-  fn create_profile_request_allows_omitting_version_and_configs() {
-    // Minimal body: no version, no wayfern_config. Must
-    // deserialize (version resolves to latest-downloaded at the handler; an
-    // absent config triggers fresh-fingerprint generation).
-    let json = r#"{"name": "p", "browser": "wayfern"}"#;
+  fn create_profile_request_needs_only_a_name() {
+    let json = r#"{"name": "p"}"#;
     let parsed: CreateProfileRequest =
-      serde_json::from_str(json).expect("version and configs are optional");
-    assert_eq!(parsed.browser, "wayfern");
+      serde_json::from_str(json).expect("browser, version and launch_args are optional");
+    assert_eq!(parsed.browser, "fury");
     assert!(parsed.version.is_none());
-    assert!(parsed.wayfern_config.is_none());
-  }
-
-  #[test]
-  fn wayfern_config_os_survives_the_untyped_request_field() {
-    // `wayfern_config` arrives as an untyped Value and is only turned into a
-    // WayfernConfig inside the handler. That second hop is where an `os` used
-    // to be lost, so assert it round-trips.
-    let json = r#"{"name": "p", "browser": "wayfern", "wayfern_config": {"os": "android"}}"#;
-    let parsed: CreateProfileRequest = serde_json::from_str(json).expect("body must parse");
-    let config: crate::wayfern_config::WayfernConfig =
-      serde_json::from_value(parsed.wayfern_config.expect("config present"))
-        .expect("a well-formed config must parse");
-    assert_eq!(config.os.as_deref(), Some("android"));
+    assert!(parsed.launch_args.is_none());
+    // An older client's Wayfern settings are ignored, not refused.
+    let old = r#"{"name": "p", "browser": "wayfern", "wayfern_config": {"os": "android"}}"#;
+    assert!(serde_json::from_str::<CreateProfileRequest>(old).is_ok());
   }
 
   #[test]
@@ -6387,15 +6255,12 @@ mod tests {
       .unwrap()
       .contains("launch arguments"));
     for (code, expected) in [
-      (
-        "WAYFERN_LAUNCH_ARGS_REQUIRES_PRO",
-        StatusCode::PAYMENT_REQUIRED,
-      ),
-      ("WAYFERN_LAUNCH_ARG_INVALID", StatusCode::BAD_REQUEST),
-      ("WAYFERN_LAUNCH_ARG_RESERVED", StatusCode::BAD_REQUEST),
-      ("WAYFERN_LAUNCH_ARG_NOT_ALLOWED", StatusCode::BAD_REQUEST),
-      ("WAYFERN_LAUNCH_ARG_VALUE_INVALID", StatusCode::BAD_REQUEST),
-      ("WAYFERN_LAUNCH_ARGS_LIMIT", StatusCode::BAD_REQUEST),
+      ("LAUNCH_ARGS_REQUIRES_PRO", StatusCode::PAYMENT_REQUIRED),
+      ("LAUNCH_ARG_INVALID", StatusCode::BAD_REQUEST),
+      ("LAUNCH_ARG_RESERVED", StatusCode::BAD_REQUEST),
+      ("LAUNCH_ARG_NOT_ALLOWED", StatusCode::BAD_REQUEST),
+      ("LAUNCH_ARG_VALUE_INVALID", StatusCode::BAD_REQUEST),
+      ("LAUNCH_ARGS_LIMIT", StatusCode::BAD_REQUEST),
     ] {
       assert_eq!(
         manager_error_response(crate::backend_error(code)).0,
@@ -6405,13 +6270,10 @@ mod tests {
 
     let request: CreateProfileRequest = serde_json::from_value(serde_json::json!({
       "name": "With launch arguments",
-      "browser": "wayfern",
-      "wayfern_config": { "launch_args": ["--disable-gpu"] }
+      "launch_args": ["--disable-gpu"]
     }))
     .unwrap();
-    let config: crate::wayfern_config::WayfernConfig =
-      serde_json::from_value(request.wayfern_config.unwrap()).unwrap();
-    assert_eq!(config.launch_args, vec!["--disable-gpu"]);
+    assert_eq!(request.launch_args.unwrap(), vec!["--disable-gpu"]);
 
     let update = &spec["paths"]["/v1/profiles/{id}"]["put"];
     assert!(update["responses"]["402"]["description"]
@@ -6426,31 +6288,6 @@ mod tests {
     let request: UpdateProfileRequest =
       serde_json::from_value(serde_json::json!({ "launch_args": [] })).unwrap();
     assert_eq!(request.launch_args, Some(Vec::new()));
-  }
-
-  #[test]
-  fn malformed_wayfern_config_is_an_error_not_a_default() {
-    // The handler must surface a config that does not parse as a 400:
-    // previously `.ok()` threw the whole config away, dropping the caller's
-    // `os` with it and returning a host-OS profile with 200 and no diagnostic.
-    let parse = |json: &str| {
-      serde_json::from_value::<crate::wayfern_config::WayfernConfig>(
-        serde_json::from_str(json).expect("value parses"),
-      )
-    };
-    assert!(
-      parse(r#"{"os": "android", "screen_max_width": "wide"}"#).is_err(),
-      "a malformed config must not silently deserialize"
-    );
-    // A fingerprint sent as the object itself, not as its JSON text, is read
-    // as that text, and the `os` next to it stays.
-    let config = parse(r#"{"os": "android", "fingerprint": {"platform": "Linux armv81"}}"#)
-      .expect("an object fingerprint is read as its text");
-    assert_eq!(config.os.as_deref(), Some("android"));
-    assert_eq!(
-      config.fingerprint.as_deref(),
-      Some(r#"{"platform":"Linux armv81"}"#)
-    );
   }
 
   #[test]
@@ -7461,37 +7298,15 @@ mod tests {
   }
 
   #[test]
-  fn wayfern_refusals_carry_a_status_a_client_can_act_on() {
+  fn browser_refusals_carry_a_status_a_client_can_act_on() {
     for (code, expected) in [
-      (
-        "WAYFERN_CROSS_OS_REQUIRES_PLAN",
-        StatusCode::PAYMENT_REQUIRED,
-      ),
-      (
-        "WAYFERN_CUSTOM_FINGERPRINT_REQUIRES_PLAN",
-        StatusCode::PAYMENT_REQUIRED,
-      ),
-      ("WAYFERN_CROSS_OS_PRIMARY_DEVICE", StatusCode::FORBIDDEN),
-      (
-        "WAYFERN_INSTANCE_LIMIT_REACHED",
-        StatusCode::TOO_MANY_REQUESTS,
-      ),
       ("TOO_MANY_BROWSERS_RUNNING", StatusCode::TOO_MANY_REQUESTS),
       (
-        "WAYFERN_GENERATION_LIMIT_REACHED",
+        "PROFILE_GENERATION_LIMIT_REACHED",
         StatusCode::TOO_MANY_REQUESTS,
       ),
-      (
-        "WAYFERN_PLAN_CHECK_UNAVAILABLE",
-        StatusCode::SERVICE_UNAVAILABLE,
-      ),
-      (
-        "WAYFERN_GENERATION_UNAVAILABLE",
-        StatusCode::SERVICE_UNAVAILABLE,
-      ),
-      ("WAYFERN_BROWSER_BUSY", StatusCode::SERVICE_UNAVAILABLE),
-      ("WAYFERN_BROWSER_EXITED", StatusCode::INTERNAL_SERVER_ERROR),
-      ("WAYFERN_IDENTITY_REFUSED", StatusCode::BAD_REQUEST),
+      ("BROWSER_EXITED", StatusCode::INTERNAL_SERVER_ERROR),
+      ("LAUNCH_ARG_INVALID", StatusCode::BAD_REQUEST),
     ] {
       let (status, body) = manager_error_response(serde_json::json!({ "code": code }).to_string());
       assert_eq!(status, expected, "{code}");

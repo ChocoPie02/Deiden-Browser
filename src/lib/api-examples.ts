@@ -212,7 +212,7 @@ export const LOCAL_API_EXAMPLES: readonly ApiExample<LocalApiExampleId>[] = [
           {
             id: "6f1c…",
             name: "Shopping",
-            browser: "wayfern",
+            browser: "fury",
             proxy_id: null,
             tags: ["eu"],
             is_running: false,
@@ -332,7 +332,7 @@ export const REMOTE_MCP_EXAMPLES: readonly ApiExample<
           tools: [
             {
               name: "list_profiles",
-              description: "List all Wayfern browser profiles",
+              description: "List all browser profiles",
             },
           ],
         },

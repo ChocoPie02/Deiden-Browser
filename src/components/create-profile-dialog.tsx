@@ -91,6 +91,12 @@ import { useVpnEvents } from "@/hooks/use-vpn-events";
 import { translateBackendError } from "@/lib/backend-errors";
 import { getOSDisplayName, getOSIcon } from "@/lib/browser-utils";
 import { DNS_BLOCKLIST_LEVELS } from "@/lib/dns-blocklist-levels";
+import {
+  type CatalogPersona,
+  type FuryCatalog,
+  getCurrentOS,
+  personaOs as personaOsOf,
+} from "@/lib/fury-personas";
 import { linesFromText } from "@/lib/lines";
 import { MOTION_DURATION, MOTION_EASE_OUT, MOTION_SPRING } from "@/lib/motion";
 import { notifySystem } from "@/lib/system-notify";
@@ -98,48 +104,18 @@ import { showErrorToast, showSuccessToast } from "@/lib/toast-utils";
 import { cn } from "@/lib/utils";
 import type {
   BulkCreateResult,
-  FuryPersona,
+  FingerprintOS,
   ProfileTemplate,
   TemplateSettings,
-  WayfernOS,
 } from "@/types";
 
 const PASSWORD_MIN_LEN = 8;
 /** The most profiles one bulk creation makes; the backend holds the same cap. */
 const MAX_BULK_CREATE = 100;
 
-const getCurrentOS = (): WayfernOS => {
-  if (typeof navigator === "undefined") return "linux";
-  const platform = navigator.platform.toLowerCase();
-  if (platform.includes("win")) return "windows";
-  if (platform.includes("mac")) return "macos";
-  return "linux";
-};
-
-/** What `list_fury_personas` answers. */
-interface FuryCatalog {
-  version: string;
-  personas: Array<
-    FuryPersona & {
-      os: { name: string; version: string };
-      screen: { width: number; height: number };
-    }
-  >;
-}
-
-type CatalogPersona = FuryCatalog["personas"][number];
-
-/** The OS a persona claims, from its Client Hints platform. */
-const personaOs = (persona: CatalogPersona): WayfernOS => {
-  const platform = String(
-    (persona.os as { ch_platform?: string }).ch_platform ?? persona.os.name,
-  ).toLowerCase();
-  if (platform.startsWith("win")) return "windows";
-  if (platform.startsWith("mac")) return "macos";
-  if (platform.startsWith("android")) return "android";
-  if (platform.startsWith("ios")) return "ios";
-  return "linux";
-};
+/** The OS a catalog persona claims; every built-in persona names one. */
+const personaOs = (persona: CatalogPersona): FingerprintOS =>
+  personaOsOf(persona) ?? "linux";
 
 interface CreateProfileDialogProps {
   isOpen: boolean;
@@ -349,7 +325,7 @@ export function CreateProfileDialog({
   const selectedOs = selectedPersona ? personaOs(selectedPersona) : hostOs;
   const osOptions = [
     ...new Set((furyCatalog?.personas ?? []).map(personaOs)),
-  ] as WayfernOS[];
+  ] as FingerprintOS[];
   const crossOs = selectedOs !== hostOs;
   const SelectedOsIcon = getOSIcon(selectedOs);
 
@@ -405,7 +381,6 @@ export function CreateProfileDialog({
       start_urls: linesFromText(startPages),
       launch_hook: launchHook.trim() || null,
       ephemeral,
-      wayfern_config: null,
       fury_persona: furyPersona || null,
     };
   };
@@ -419,13 +394,9 @@ export function CreateProfileDialog({
         ? `vpn-${settings.vpn_id}`
         : (settings.proxy_ids?.[0] ?? settings.proxy_id ?? undefined),
     );
-    const templatePersona =
-      furyCatalog?.personas.find(
-        (persona) => persona.id === settings.fury_persona,
-      ) ??
-      furyCatalog?.personas.find(
-        (persona) => personaOs(persona) === settings.wayfern_config?.os,
-      );
+    const templatePersona = furyCatalog?.personas.find(
+      (persona) => persona.id === settings.fury_persona,
+    );
     if (templatePersona) setFuryPersona(templatePersona.id);
     setDnsBlocklist(settings.dns_blocklist ?? "");
     setDnsServer(settings.dns_server ?? "");

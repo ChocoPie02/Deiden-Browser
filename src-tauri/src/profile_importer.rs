@@ -10,7 +10,6 @@ use crate::profile::types::{get_host_os, BrowserProfile, SyncMode};
 use crate::profile::ProfileManager;
 use crate::profile_import::report::ProfileImportReport;
 use crate::proxy_manager::PROXY_MANAGER;
-use crate::wayfern_config::WayfernConfig;
 
 /// Prefix for temp directories that hold extracted profile archives. Cleanup
 /// refuses to delete anything outside the system temp dir with this prefix.
@@ -822,7 +821,7 @@ impl ProfileImporter {
     items: Vec<ImportProfileItem>,
     group_id: Option<String>,
     duplicate_strategy: DuplicateStrategy,
-    wayfern_config: Option<WayfernConfig>,
+    fury_persona: Option<String>,
   ) -> Result<ProfileImportBatchResult, Box<dyn std::error::Error>> {
     self
       .import_profiles_cancellable(
@@ -830,7 +829,7 @@ impl ProfileImporter {
         items,
         group_id,
         duplicate_strategy,
-        wayfern_config,
+        fury_persona,
         None,
       )
       .await
@@ -844,7 +843,7 @@ impl ProfileImporter {
     items: Vec<ImportProfileItem>,
     group_id: Option<String>,
     duplicate_strategy: DuplicateStrategy,
-    wayfern_config: Option<WayfernConfig>,
+    fury_persona: Option<String>,
     import_id: Option<String>,
   ) -> Result<ProfileImportBatchResult, Box<dyn std::error::Error>> {
     if items.is_empty() {
@@ -866,20 +865,9 @@ impl ProfileImporter {
       }
     }
 
-    // Gate the paid fingerprint-OS override here rather than at each call site.
-    // `wayfern_config` is only ever consumed by this function, so a caller that
-    // forgets the check (the REST and MCP surfaces each had their own copy)
-    // would bypass the restriction with no compile error.
-    let fingerprint_os = wayfern_config.as_ref().and_then(|c| c.os.as_deref());
-    if !crate::cloud_auth::CLOUD_AUTH
-      .is_fingerprint_os_allowed(fingerprint_os)
-      .await
-    {
-      return Err(
-        serde_json::json!({ "code": "FINGERPRINT_REQUIRES_PRO" })
-          .to_string()
-          .into(),
-      );
+    // A persona the build does not have fails the batch before any copy.
+    if let Some(id) = fury_persona.as_deref() {
+      crate::profile::manager::fury_config_for(Some(id))?;
     }
 
     // A profile routes through a proxy or a VPN, never both: create_profile_with_group
@@ -914,7 +902,7 @@ impl ProfileImporter {
       import_id.as_deref(),
       |item, final_name| {
         let group_id = group_id.clone();
-        let wayfern_config = wayfern_config.clone();
+        let fury_persona = fury_persona.clone();
         async move {
           self
             .import_profile(
@@ -925,7 +913,7 @@ impl ProfileImporter {
               item.proxy_id.clone(),
               item.vpn_id.clone(),
               group_id,
-              wayfern_config,
+              fury_persona,
               item.allow_running.unwrap_or(false),
             )
             .await
@@ -951,7 +939,7 @@ impl ProfileImporter {
     proxy_id: Option<String>,
     vpn_id: Option<String>,
     group_id: Option<String>,
-    wayfern_config: Option<WayfernConfig>,
+    fury_persona: Option<String>,
     allow_running: bool,
   ) -> Result<(BrowserProfile, ProfileImportReport), Box<dyn std::error::Error>> {
     let source_path = Path::new(source_path);
@@ -1040,11 +1028,13 @@ impl ProfileImporter {
       }
     };
 
-    // The persona follows the OS the import asked for, else this machine's.
-    let fury_config =
-      crate::fury::persona::FuryConfig::new(crate::profile::fury_migration::persona_for_os(
-        wayfern_config.as_ref().and_then(|c| c.os.as_deref()),
-      ));
+    // The persona the import asked for, else the one of this machine's OS.
+    let fury_config = match fury_persona.as_deref() {
+      Some(id) => crate::profile::manager::fury_config_for(Some(id))?,
+      None => {
+        crate::fury::persona::FuryConfig::new(crate::profile::fury_migration::persona_for_os(None))
+      }
+    };
     let version = crate::fury::release::FURY_VERSION.to_string();
 
     let profile = BrowserProfile {
@@ -1059,7 +1049,9 @@ impl ProfileImporter {
       process_id: None,
       last_launch: None,
       release_type: "stable".to_string(),
-      wayfern_config: None,
+      launch_args: Vec::new(),
+      launch_options: Default::default(),
+      legacy_wayfern: None,
       group_id,
       tags: Vec::new(),
       note: None,
@@ -1182,10 +1174,9 @@ pub async fn import_browser_profiles(
   items: Vec<ImportProfileItem>,
   group_id: Option<String>,
   duplicate_strategy: Option<DuplicateStrategy>,
-  wayfern_config: Option<WayfernConfig>,
+  fury_persona: Option<String>,
   import_id: Option<String>,
 ) -> Result<ProfileImportBatchResult, String> {
-  // The Pro gate for fingerprint OS spoofing lives inside import_profiles.
   let importer = ProfileImporter::instance();
   importer
     .import_profiles_cancellable(
@@ -1193,7 +1184,7 @@ pub async fn import_browser_profiles(
       items,
       group_id,
       duplicate_strategy.unwrap_or_default(),
-      wayfern_config,
+      fury_persona,
       import_id,
     )
     .await

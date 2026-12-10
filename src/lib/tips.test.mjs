@@ -242,17 +242,29 @@ test("a tip for a feature already in use is skipped", () => {
   ]);
   assert.deepEqual(
     skipped(
-      withProfile({ host_os: "macos", wayfern_config: { os: "windows" } }),
+      withProfile({
+        host_os: "macos",
+        fury_config: { persona: { os: { ch_platform: "Windows" } } },
+      }),
     ),
     ["crossOs"],
   );
   assert.deepEqual(
-    skipped(withProfile({ wayfern_config: { os: "windows" } })),
+    skipped(
+      withProfile({
+        fury_config: { persona: { os: { ch_platform: "Windows" } } },
+      }),
+    ),
     ["crossOs"],
     "without a recorded host, this desktop's OS is the native one",
   );
   assert.deepEqual(
-    skipped(withProfile({ host_os: "macos", wayfern_config: { os: "macos" } })),
+    skipped(
+      withProfile({
+        host_os: "macos",
+        fury_config: { persona: { os: { ch_platform: "macOS" } } },
+      }),
+    ),
     [],
     "a native fingerprint is not a cross-OS one",
   );

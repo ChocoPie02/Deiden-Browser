@@ -683,7 +683,7 @@ export function profileSearchFieldValue(
     case "dns":
       return one(profile.dns_blocklist);
     case "os":
-      return one(profile.host_os ?? profile.wayfern_config?.os);
+      return one(profile.host_os ?? personaOsOf(profile));
     case "sync":
       return one(profile.sync_mode ?? "Disabled");
     case "status":
@@ -791,4 +791,17 @@ export function matchesProfile(
     if (!hit) return false;
   }
   return true;
+}
+
+/** The OS a profile's Fury persona presents, from its Client Hints platform. */
+function personaOsOf(
+  profile: Pick<BrowserProfile, "fury_config">,
+): string | undefined {
+  const os = profile.fury_config?.persona.os as
+    | { ch_platform?: string }
+    | undefined;
+  const platform = (os?.ch_platform ?? "").toLowerCase();
+  if (platform.startsWith("win")) return "windows";
+  if (platform.startsWith("mac")) return "macos";
+  return undefined;
 }
