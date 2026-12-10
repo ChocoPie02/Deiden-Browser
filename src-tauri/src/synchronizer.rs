@@ -18,8 +18,8 @@ fn syncable(profile: &BrowserProfile) -> bool {
 /// Maximum number of profiles to launch concurrently
 const MAX_CONCURRENT_LAUNCHES: usize = 5;
 
-/// Event captured from the leader browser via Wayfern.inputCaptured CDP events.
-/// Fields up to `timestamp` match the Wayfern.inputCaptured event schema; the
+/// Input captured from the leader browser by the page capture script.
+/// Fields up to `timestamp` are what the script reports; the
 /// rest are added on the leader side before the event fans out.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct CapturedEvent {
@@ -629,8 +629,10 @@ impl FollowerLink {
   }
 }
 
-/// The leader's input as `Wayfern.inputCaptured` reports it, for a browser
-/// without that domain. Installed before the page's own scripts on every
+/// The event name a captured input of the leader is handled under.
+const INPUT_CAPTURED: &str = "input";
+
+/// A page script that reports the leader's input. Installed before the page's own scripts on every
 /// document; the binding is taken off `window` at once, so the page does not
 /// find it there. Only the top frame reports: frame coordinates are not the
 /// viewport's.
@@ -1343,62 +1345,33 @@ impl SynchronizerManager {
       anchor_in_quads(selector, &quads_of(&quads?), x, y)
     }
 
-    // Wayfern captures the user's input natively. A browser without that
-    // (Fury) gets a page script that reports the same events, in the same
-    // shape, through a binding.
-    send_cmd(
-      &mut ws_stream,
-      &mut cmd_id,
-      &mut pending_events,
-      "Page.enable",
-      serde_json::json!({}),
-    )
-    .await
-    .map_err(|e| format!("Page.enable failed: {e}"))?;
-    let page_binding: Option<String> = match send_cmd(
-      &mut ws_stream,
-      &mut cmd_id,
-      &mut pending_events,
-      "Wayfern.enableInputCapture",
-      // Pointer moves are needed for hover menus, drags and selections.
-      serde_json::json!({ "trackMouseMove": true }),
-    )
-    .await
-    {
-      Ok(_) => None,
-      Err(e) if e.contains("-32601") => {
-        let binding = format!("__s{:016x}", rand::random::<u64>());
-        let script = PAGE_INPUT_CAPTURE_JS.replace("__BINDING__", &binding);
-        for (method, params) in [
-          ("Runtime.enable", serde_json::json!({})),
-          ("Runtime.addBinding", serde_json::json!({ "name": binding })),
-          (
-            "Page.addScriptToEvaluateOnNewDocument",
-            serde_json::json!({ "source": script }),
-          ),
-          (
-            "Runtime.evaluate",
-            serde_json::json!({ "expression": script }),
-          ),
-        ] {
-          send_cmd(
-            &mut ws_stream,
-            &mut cmd_id,
-            &mut pending_events,
-            method,
-            params,
-          )
-          .await
-          .map_err(|e| format!("{method} failed: {e}"))?;
-        }
-        log::info!(
-          "Synchronizer leader captures input with a page script session={}",
-          ShortId(&session_id)
-        );
-        Some(binding)
-      }
-      Err(e) => return Err(format!("Wayfern.enableInputCapture failed: {e}")),
-    };
+    // A page script reports the user's input through a binding.
+    let binding = format!("__s{:016x}", rand::random::<u64>());
+    let script = PAGE_INPUT_CAPTURE_JS.replace("__BINDING__", &binding);
+    for (method, params) in [
+      ("Page.enable", serde_json::json!({})),
+      ("Runtime.enable", serde_json::json!({})),
+      ("Runtime.addBinding", serde_json::json!({ "name": binding })),
+      (
+        "Page.addScriptToEvaluateOnNewDocument",
+        serde_json::json!({ "source": script }),
+      ),
+      (
+        "Runtime.evaluate",
+        serde_json::json!({ "expression": script }),
+      ),
+    ] {
+      send_cmd(
+        &mut ws_stream,
+        &mut cmd_id,
+        &mut pending_events,
+        method,
+        params,
+      )
+      .await
+      .map_err(|e| format!("{method} failed: {e}"))?;
+    }
+    let page_binding = binding;
 
     // Same-document navigations are reported per frame; only the main frame's
     // move the leader to another page.
@@ -1534,7 +1507,7 @@ impl SynchronizerManager {
     // The pointer of the wheel burst in progress, and when it counts as over.
     let mut wheel_burst: Option<(f64, f64, tokio::time::Instant)> = None;
 
-    // Main event loop — listen for Wayfern.inputCaptured events
+    // Main event loop: captured input and page events
     let end_reason: String;
     loop {
       let value = if let Some(value) = backlog.pop_front() {
@@ -1587,17 +1560,17 @@ impl SynchronizerManager {
         }
       };
 
-      // The page script's report reads as the event Wayfern sends.
-      let value = match (&page_binding, value.get("method").and_then(|m| m.as_str())) {
-        (Some(binding), Some("Runtime.bindingCalled"))
-          if value["params"]["name"].as_str() == Some(binding.as_str()) =>
+      // The page script's report becomes a captured input.
+      let value = match value.get("method").and_then(|m| m.as_str()) {
+        Some("Runtime.bindingCalled")
+          if value["params"]["name"].as_str() == Some(page_binding.as_str()) =>
         {
           match value["params"]["payload"]
             .as_str()
             .and_then(|payload| serde_json::from_str::<serde_json::Value>(payload).ok())
           {
             Some(params) => {
-              serde_json::json!({ "method": "Wayfern.inputCaptured", "params": params })
+              serde_json::json!({ "method": INPUT_CAPTURED, "params": params })
             }
             None => continue,
           }
@@ -1615,7 +1588,7 @@ impl SynchronizerManager {
       }
 
       match method {
-        "Wayfern.inputCaptured" => {
+        INPUT_CAPTURED => {
           let Some(mut event) = value
             .get("params")
             .and_then(|params| serde_json::from_value::<CapturedEvent>(params.clone()).ok())

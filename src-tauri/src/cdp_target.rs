@@ -859,56 +859,49 @@ fn not_delivered(error: &CdpError) -> bool {
 /// (request interception, emulation, input capture, auto-attach) is closed
 /// after use, which ends its session and everything set on it.
 fn leaves_no_state(method: &str) -> bool {
-  method.starts_with("Vellum.")
-    || matches!(
-      method,
-      "Runtime.evaluate"
-        | "Runtime.callFunctionOn"
-        | "Runtime.getProperties"
-        | "Runtime.releaseObject"
-        | "Runtime.releaseObjectGroup"
-        | "Input.dispatchMouseEvent"
-        | "Input.dispatchKeyEvent"
-        | "Input.insertText"
-        | "Page.enable"
-        | "Page.disable"
-        | "Page.navigate"
-        | "Page.reload"
-        | "Page.getFrameTree"
-        | "Page.getLayoutMetrics"
-        | "Page.captureScreenshot"
-        | "Page.getNavigationHistory"
-        | "Page.navigateToHistoryEntry"
-        | "Page.handleJavaScriptDialog"
-        | "Page.bringToFront"
-        | "DOM.getDocument"
-        | "DOM.disable"
-        | "DOM.querySelector"
-        | "DOM.resolveNode"
-        | "DOM.describeNode"
-        | "DOM.getContentQuads"
-        | "DOM.scrollIntoViewIfNeeded"
-        | "DOM.getNodeForLocation"
-        | "DOM.setFileInputFiles"
-        | "Accessibility.getPartialAXTree"
-        | "Wayfern.resolveLocator"
-        | "Wayfern.capturePagePerception"
-        | "Wayfern.extractStructured"
-        | "Wayfern.getDownloads"
-        | "Wayfern.confirmDownload"
-        | "Storage.getCookies"
-        | "Storage.setCookies"
-        | "Target.getTargets"
-        | "Target.attachToTarget"
-        | "Browser.getVersion"
-    )
+  matches!(
+    method,
+    "Runtime.evaluate"
+      | "Runtime.callFunctionOn"
+      | "Runtime.getProperties"
+      | "Runtime.releaseObject"
+      | "Runtime.releaseObjectGroup"
+      | "Input.dispatchMouseEvent"
+      | "Input.dispatchKeyEvent"
+      | "Input.insertText"
+      | "Page.enable"
+      | "Page.disable"
+      | "Page.navigate"
+      | "Page.reload"
+      | "Page.getFrameTree"
+      | "Page.getLayoutMetrics"
+      | "Page.captureScreenshot"
+      | "Page.getNavigationHistory"
+      | "Page.navigateToHistoryEntry"
+      | "Page.handleJavaScriptDialog"
+      | "Page.bringToFront"
+      | "DOM.getDocument"
+      | "DOM.disable"
+      | "DOM.querySelector"
+      | "DOM.resolveNode"
+      | "DOM.describeNode"
+      | "DOM.getContentQuads"
+      | "DOM.scrollIntoViewIfNeeded"
+      | "DOM.getNodeForLocation"
+      | "DOM.setFileInputFiles"
+      | "Accessibility.getPartialAXTree"
+      | "Storage.getCookies"
+      | "Storage.setCookies"
+      | "Target.getTargets"
+      | "Target.attachToTarget"
+      | "Browser.getVersion"
+  )
 }
 
-/// Whether Wayfern counts `method` as acting on the page, which makes the
+/// Whether `method` acts on the page, which makes the
 /// page the one an agent drives until the session that sent it closes.
 fn drives_page(method: &str) -> bool {
   method.starts_with("Input.")
-    || method.starts_with("Vellum.")
     || matches!(
       method,
       "Page.navigate"
@@ -916,7 +909,6 @@ fn drives_page(method: &str) -> bool {
         | "Page.reload"
         | "Runtime.callFunctionOn"
         | "Runtime.evaluate"
-        | "Wayfern.extractStructured"
     )
 }
 
@@ -1663,7 +1655,7 @@ mod tests {
 
   #[test]
   fn an_unknown_command_is_told_apart_by_its_code() {
-    let unknown = r#"{"code":-32601,"message":"'Wayfern.getDownloads' wasn't found"}"#;
+    let unknown = r#"{"code":-32601,"message":"'Foo.bar' wasn't found"}"#;
     assert!(CdpError::Protocol(unknown.into()).is_unknown_method());
     let refused = r#"{"code":-32000,"message":"The download awaits no decision"}"#;
     assert!(!CdpError::Protocol(refused.into()).is_unknown_method());

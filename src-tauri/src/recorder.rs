@@ -1,9 +1,7 @@
 //! Recording what a person does, as a recipe.
 //!
-//! The browser reports the user's input (`Wayfern.enableInputCapture` /
-//! `Wayfern.inputCaptured`), so a recording sees what the user did. A browser
-//! without that domain (Fury) gets a capture script in the page instead
-//! ([`PageCapture`]), which reports the same events through a CDP binding. Each event is turned into the same typed step the agent recipes API
+//! A capture script in the page ([`PageCapture`]) reports the user's input
+//! through a CDP binding, so a recording sees what the user did. Each event is turned into the same typed step the agent recipes API
 //! validates, so a recording can be saved as a recipe and replayed unchanged.
 //!
 //! Two rules shape everything here:
@@ -283,26 +281,9 @@ pub async fn start_recipe_recording(
     .map_err(|e| crate::backend_error_with_detail("RECORDING_FAILED", e.to_string()))?;
   let _ = session.call("Accessibility.enable", json!({})).await;
   let _ = session.call("Page.enable", json!({})).await;
-  let page_capture = match session
-    .call(
-      "Wayfern.enableInputCapture",
-      json!({ "trackMouseMove": false }),
-    )
+  let page_capture = PageCapture::enable(&mut session)
     .await
-  {
-    Ok(_) => None,
-    Err(e) if e.is_unknown_method() => Some(
-      PageCapture::enable(&mut session)
-        .await
-        .map_err(|e| crate::backend_error_with_detail("RECORDING_FAILED", e.to_string()))?,
-    ),
-    Err(e) => {
-      return Err(crate::backend_error_with_detail(
-        "RECORDING_FAILED",
-        e.to_string(),
-      ))
-    }
-  };
+    .map_err(|e| crate::backend_error_with_detail("RECORDING_FAILED", e.to_string()))?;
 
   let (cancel_tx, cancel_rx) = tokio::sync::oneshot::channel();
   {
@@ -331,20 +312,20 @@ pub async fn start_recipe_recording(
 async fn read_events(
   app_handle: tauri::AppHandle,
   mut session: WayfernSession,
-  page_capture: Option<PageCapture>,
+  page_capture: PageCapture,
   mut cancel: tokio::sync::oneshot::Receiver<()>,
 ) {
   let reason = loop {
     let event = tokio::select! {
       _ = &mut cancel => break "stopped",
       event = session.await_any_event(
-        &["Wayfern.inputCaptured", "Page.frameNavigated", "Runtime.bindingCalled"],
+        &["Page.frameNavigated", "Runtime.bindingCalled"],
         std::time::Duration::from_secs(3600),
       ) => event,
     };
     match event {
       Ok(Some((method, params))) if method == "Runtime.bindingCalled" => {
-        if let Some(input) = page_capture.as_ref().and_then(|c| c.input(&params)) {
+        if let Some(input) = page_capture.input(&params) {
           handle_event(&app_handle, &mut session, INPUT_CAPTURED, &input).await;
         }
       }
@@ -357,12 +338,7 @@ async fn read_events(
     }
   };
 
-  match &page_capture {
-    Some(capture) => capture.disable(&mut session).await,
-    None => {
-      let _ = session.call("Wayfern.disableInputCapture", json!({})).await;
-    }
-  }
+  page_capture.disable(&mut session).await;
   session.close().await;
   {
     let mut state = RECORDER.lock().await;
@@ -452,17 +428,16 @@ async fn handle_event(
   }
 }
 
-const INPUT_CAPTURED: &str = "Wayfern.inputCaptured";
+/// The event name `handle_event` reads a captured input under.
+const INPUT_CAPTURED: &str = "input";
 
-/// The page's own input listeners, for a browser without input capture.
+/// The page's own input listeners.
 ///
 /// The script runs in the top frame of every document the tab loads, listens
 /// in the capture phase to trusted events only, and hands each to a binding
-/// whose name is drawn per recording. It reports what `Wayfern.inputCaptured`
-/// does: `mousedown` with viewport coordinates and the button, `keydown` with
+/// whose name is drawn per recording. It reports `mousedown` with viewport coordinates and the button, `keydown` with
 /// the key, and `char` with a printable key's text. Nothing is kept in the
-/// page, and a password field's characters go through the same rule as
-/// Wayfern's: the recorder drops them.
+/// page, and the recorder drops a password field's characters.
 struct PageCapture {
   binding: String,
   script_id: Option<String>,
@@ -516,7 +491,7 @@ impl PageCapture {
     Ok(Self { binding, script_id })
   }
 
-  /// The event a binding call carries, in the `Wayfern.inputCaptured` shape;
+  /// The event a binding call carries;
   /// `None` for another binding or a payload that is not one.
   fn input(&self, params: &Value) -> Option<Value> {
     if params["name"].as_str() != Some(self.binding.as_str()) {
