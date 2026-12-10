@@ -2889,17 +2889,16 @@
       "feedback": "Gửi phản hồi",
       "feedbackHint": "Báo lỗi hoặc chia sẻ ý tưởng",
       "previews": "Xem trước trực tiếp",
-      "previewsHint": "Mọi profile đang chạy trong một màn hình",
-      "scripts": "Kịch bản",
-      "scriptsHint": "Luồng tự động hóa trên thiết bị này"
+      "previewsHint": "Mọi profile đang chạy trong một màn hình"
     },
     "network": "Mạng",
     "integrations": "Tích hợp",
-    "account": "Tài khoản",
+    "account": "Máy chủ",
     "cookieBot": "Cookie Bot",
     "cookieBotRunning": "Cookie Bot: đang chạy",
     "agent": "Tác nhân",
-    "agentWaiting": "Tác nhân, yêu cầu đang chờ: {{count}}"
+    "agentWaiting": "Tác nhân, yêu cầu đang chờ: {{count}}",
+    "scripts": "Kịch bản"
   },
   "pageTitle": {
     "proxies": "Mạng",
@@ -2969,7 +2968,8 @@
       "connectionStatus": "Kết nối:",
       "statusUnknown": "Chưa kiểm tra",
       "testConnection": "Kiểm tra kết nối",
-      "disconnect": "Ngắt kết nối"
+      "disconnect": "Ngắt kết nối",
+      "setupHint": "Chạy deiden-sync trên máy bạn kiểm soát (Docker image hoặc tệp nhị phân, xem deiden-sync/README.md), rồi nhập URL của nó và token đã dùng khi khởi động."
     },
     "deviceOrdinal": "{{ordinal}} trên {{count}}",
     "automationPrimaryOnly": "Tự động hóa trình duyệt chỉ chạy trên thiết bị chính của bạn (Thiết bị 1). Đăng xuất ở đó để sử dụng tại đây.",
@@ -3013,11 +3013,9 @@
     "seePlans": "Xem các gói",
     "manageSubscription": "Quản lý gói đăng ký",
     "hoursLeftOf": "Còn {{left}} giờ trên {{total}} giờ",
-    "benefits": {
-      "sync": "Đồng bộ hồ sơ, proxy và nhóm giữa các thiết bị",
-      "backup": "Lưu bản sao mã hóa của hồ sơ trên đám mây",
-      "team": "Chia sẻ hồ sơ với nhóm",
-      "remote": "Chạy hồ sơ trên đám mây và giữ cookie bằng Cookie Bot"
+    "legacyCloud": {
+      "title": "Đang đăng nhập tài khoản đám mây Deiden",
+      "body": "Deiden giờ chỉ đồng bộ với máy chủ của riêng bạn. Đăng xuất {{email}} để kết nối thiết bị này với máy chủ đó."
     }
   },
   "shortcutsPage": {
@@ -3107,7 +3105,7 @@
       "goCookieBot": "cookie làm nóng bot duyệt web",
       "goAgent": "ai mcp trợ lý tự động hóa",
       "goIntegrations": "api mcp rest token tích hợp tự động hóa",
-      "goAccount": "tài khoản đám mây đăng nhập gói đăng ký thanh toán nhóm đồng bộ",
+      "goAccount": "máy chủ tự lưu trữ deiden-sync tài khoản đám mây đăng nhập gói đăng ký thanh toán nhóm đồng bộ",
       "goSettings": "tùy chọn giao diện chủ đề ngôn ngữ âm thanh",
       "goTrash": "thùng rác đã xóa khôi phục",
       "createProfile": "mới thêm profile trình duyệt",
@@ -3136,7 +3134,7 @@
     "goExtensions": "Đi đến Tiện ích",
     "goGroups": "Đi đến Nhóm",
     "goIntegrations": "Đi đến Tích hợp",
-    "goAccount": "Đi đến Tài khoản",
+    "goAccount": "Đi đến Máy chủ",
     "goSettings": "Đi đến Cài đặt",
     "goCookieBot": "Cookie Bot",
     "goTrash": "Đi tới Thùng rác",
@@ -3271,10 +3269,6 @@
       "schedule": "Lịch chạy",
       "activity": "Hoạt động",
       "team": "Nhóm"
-    },
-    "locked": {
-      "title": "Cookie Bot",
-      "hint": "Cookie Bot làm ấm hồ sơ của bạn trên máy từ xa vào những giờ bạn chọn, giúp chúng giữ được cookie và lịch sử mà không cần bật máy tính của bạn."
     },
     "empty": {
       "title": "Chưa có hồ sơ nào được đăng ký",
@@ -3595,6 +3589,14 @@
       "dueSoon_other": "{{count}} hồ sơ trong 24 giờ tới",
       "nothingScheduled": "Chưa lên lịch gì",
       "blocked": "Chưa có hồ sơ nào chạy được. Xem danh sách bên dưới."
+    },
+    "guide": {
+      "title": "Cookie Bot",
+      "body": "Các lần chạy Cookie Bot được lưu trữ cần đám mây Deiden, bản dựng này không dùng. Thay vào đó, hãy giữ cookie trên thiết bị này và đồng bộ qua máy chủ của bạn.",
+      "warmTitle": "Giữ cookie bằng kịch bản",
+      "warmBody": "Ghi hoặc tạo một kịch bản truy cập các trang của bạn, rồi chạy nó trên các hồ sơ. Một routine của agent có thể chạy nó theo lịch.",
+      "scriptsAction": "Mở Kịch bản",
+      "agentAction": "Mở Agent"
     }
   },
   "prelaunchGate": {
@@ -3820,9 +3822,6 @@
       "resumedToast": "Tác nhân đã tiếp tục"
     },
     "setup": {
-      "signedOutTitle": "Đăng nhập để làm việc với tác nhân của bạn",
-      "signedOutBody": "Tác nhân kết nối với Deiden qua tài khoản Deiden của bạn. Hãy đăng nhập để kết nối.",
-      "signedOutAction": "Mở tài khoản",
       "planTitle": "Gói của bạn không có điều khiển từ xa",
       "planBody": "Để kết nối tác nhân của riêng bạn, bạn cần gói có điều khiển từ xa.",
       "planAction": "Mở tài khoản",
@@ -3834,7 +3833,13 @@
       "waitingBody": "Thêm Deiden vào tác nhân, rồi dán hướng dẫn bên dưới vào đó để nó trao đổi với bạn trong khi làm việc.",
       "starterLabel": "Hướng dẫn cho tác nhân",
       "starter": "Bạn có thể điều khiển các hồ sơ Deiden Browser của tôi bằng các công cụ Deiden. Khi bắt đầu và giữa các bước, hãy gọi get_human_updates để đọc ghi chú của tôi và xem tôi đang dùng hồ sơ nào. Nếu không chắc phải làm gì, hãy hỏi tôi bằng ask_human. Nếu một trang cần đến người thật, chẳng hạn để đăng nhập, xác minh hoặc thanh toán, hãy gọi request_human_help và chờ đến khi tôi trả lại hồ sơ. Trong các công việc dài, hãy gọi report_progress để tôi biết bạn đã làm đến đâu.",
-      "starterCopied": "Đã sao chép hướng dẫn"
+      "starterCopied": "Đã sao chép hướng dẫn",
+      "guideTitle": "Thiết lập agent",
+      "guideBody": "Agent chạy trên thiết bị này, không cần tài khoản Deiden. Hãy kết nối máy chủ của bạn trước, rồi kết nối một agent.",
+      "connectTitle": "Kết nối agent",
+      "connectBody": "Thiết lập mô hình AI (tương thích OpenAI, như Ollama) để trò chuyện với agent trên trang này, hoặc thêm Deiden vào ứng dụng MCP như Claude Desktop hay Cursor.",
+      "modelAction": "Thiết lập mô hình AI",
+      "mcpAction": "Kết nối ứng dụng MCP"
     },
     "request": {
       "waitingCount": "Yêu cầu đang chờ bạn: {{count}}",
@@ -5443,5 +5448,12 @@
         "invalid": "Không hợp lệ, không chạy gì"
       }
     }
+  },
+  "selfHostGuide": {
+    "serverTitle": "Kết nối máy chủ của bạn",
+    "serverBody": "Chạy deiden-sync trên máy bạn kiểm soát, rồi nhập URL và token trong Máy chủ. Hồ sơ, proxy và kịch bản sẽ đồng bộ giữa các thiết bị của bạn.",
+    "serverDone": "Đã kết nối với {{host}}.",
+    "serverAction": "Mở Máy chủ",
+    "stepDone": "Xong"
   }
 }

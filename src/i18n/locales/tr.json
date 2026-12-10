@@ -2889,17 +2889,16 @@
       "feedback": "Geri bildirim gönder",
       "feedbackHint": "Hata bildirin veya fikir paylaşın",
       "previews": "Canlı önizlemeler",
-      "previewsHint": "Çalışan tüm profiller tek bakışta",
-      "scripts": "Betikler",
-      "scriptsHint": "Bu cihazdaki otomasyon akışları"
+      "previewsHint": "Çalışan tüm profiller tek bakışta"
     },
     "network": "Ağ",
     "integrations": "Entegrasyonlar",
-    "account": "Hesap",
+    "account": "Sunucu",
     "cookieBot": "Cookie Bot",
     "cookieBotRunning": "Cookie Bot: şu anda çalışıyor",
     "agent": "Ajan",
-    "agentWaiting": "Ajan, bekleyen istekler: {{count}}"
+    "agentWaiting": "Ajan, bekleyen istekler: {{count}}",
+    "scripts": "Betikler"
   },
   "pageTitle": {
     "proxies": "Ağ",
@@ -2969,7 +2968,8 @@
       "connectionStatus": "Bağlantı:",
       "statusUnknown": "Test edilmedi",
       "testConnection": "Bağlantıyı test et",
-      "disconnect": "Bağlantıyı kes"
+      "disconnect": "Bağlantıyı kes",
+      "setupHint": "deiden-sync'i kontrol ettiğiniz bir makinede çalıştırın (Docker imajı veya ikili dosya, bkz. deiden-sync/README.md), ardından URL'sini ve başlatıldığı token'ı girin."
     },
     "deviceOrdinal": "{{ordinal}} / {{count}}",
     "automationPrimaryOnly": "Tarayıcı otomasyonu yalnızca birincil cihazınızda (Cihaz 1) çalışır. Burada kullanmak için oradaki oturumu kapatın.",
@@ -3013,11 +3013,9 @@
     "seePlans": "Planları gör",
     "manageSubscription": "Aboneliği yönet",
     "hoursLeftOf": "{{total}} saatten {{left}} saat kaldı",
-    "benefits": {
-      "sync": "Profilleri, proxy'leri ve grupları cihazlarınız arasında eşitleyin",
-      "backup": "Profillerinizin şifreli bir kopyasını bulutta saklayın",
-      "team": "Profilleri ekibinizle paylaşın",
-      "remote": "Profilleri bulutta çalıştırın ve çerezlerini Cookie Bot ile canlı tutun"
+    "legacyCloud": {
+      "title": "Bir Deiden bulut hesabıyla oturum açık",
+      "body": "Deiden artık yalnızca kendi sunucunuzla senkronize olur. Bu cihazı ona bağlamak için {{email}} hesabından çıkış yapın."
     }
   },
   "shortcutsPage": {
@@ -3107,7 +3105,7 @@
       "goCookieBot": "çerezler ısıtma bot gezinme",
       "goAgent": "yapay zeka mcp asistan otomasyon",
       "goIntegrations": "api mcp rest token entegrasyonlar otomasyon",
-      "goAccount": "hesap bulut giriş abonelik plan fatura ekip senkronizasyon",
+      "goAccount": "sunucu kendi barındırılan deiden-sync hesap bulut giriş abonelik plan fatura ekip senkronizasyon",
       "goSettings": "tercihler seçenekler tema dil sesler görünüm",
       "goTrash": "çöp kutusu silinenler geri yükle",
       "createProfile": "yeni ekle profil tarayıcı",
@@ -3136,7 +3134,7 @@
     "goExtensions": "Uzantılar'a git",
     "goGroups": "Gruplar'a git",
     "goIntegrations": "Entegrasyonlar'a git",
-    "goAccount": "Hesap'a git",
+    "goAccount": "Sunucu'ya git",
     "goSettings": "Ayarlar'a git",
     "goCookieBot": "Cookie Bot",
     "goTrash": "Çöp Kutusuna git",
@@ -3271,10 +3269,6 @@
       "schedule": "Zamanlama",
       "activity": "Etkinlik",
       "team": "Ekip"
-    },
-    "locked": {
-      "title": "Cookie Bot",
-      "hint": "Cookie Bot, profillerinizi seçtiğiniz saatlerde uzak bir makinede ısıtır; böylece bilgisayarınız açık olmadan çerezlerini ve geçmişlerini korurlar."
     },
     "empty": {
       "title": "Kayıtlı profil yok",
@@ -3595,6 +3589,14 @@
       "dueSoon_other": "Önümüzdeki 24 saatte {{count}} profil",
       "nothingScheduled": "Zamanlanmış bir şey yok",
       "blocked": "Hiçbir profil çalışamıyor. Aşağıdaki listeye bakın."
+    },
+    "guide": {
+      "title": "Cookie Bot",
+      "body": "Barındırılan Cookie Bot çalıştırmaları Deiden bulutunu gerektirir ve bu sürüm onu kullanmaz. Bunun yerine çerezleri bu cihazda canlı tutun ve kendi sunucunuz üzerinden senkronize edin.",
+      "warmTitle": "Çerezleri bir betikle canlı tutun",
+      "warmBody": "Sitelerinizi ziyaret eden bir betik kaydedin veya oluşturun, ardından profillerinizde çalıştırın. Bir ajan rutini onu bir zamanlamayla çalıştırabilir.",
+      "scriptsAction": "Betikleri aç",
+      "agentAction": "Ajanı aç"
     }
   },
   "prelaunchGate": {
@@ -3820,9 +3822,6 @@
       "resumedToast": "Ajanlar devam ediyor"
     },
     "setup": {
-      "signedOutTitle": "Ajanınızla çalışmak için giriş yapın",
-      "signedOutBody": "Ajanınız Deiden'a Deiden hesabınız üzerinden ulaşır. Bağlamak için giriş yapın.",
-      "signedOutAction": "Hesabı aç",
       "planTitle": "Uzaktan kontrol planınıza dahil değil",
       "planBody": "Kendi ajanınızı bağlamak için uzaktan kontrol içeren bir plan gerekir.",
       "planAction": "Hesabı aç",
@@ -3834,7 +3833,13 @@
       "waitingBody": "Deiden'u ajanınıza ekleyin, ardından aşağıdaki talimatları ajana yapıştırın; böylece çalışırken sizinle iletişim kurar.",
       "starterLabel": "Ajanınız için talimatlar",
       "starter": "Deiden araçlarıyla Deiden Browser profillerimi kontrol edebilirsin. Başlarken ve adımlar arasında get_human_updates çağır; notlarımı oku ve hangi profilleri kullandığımı gör. Ne yapacağından emin değilsen bana ask_human ile sor. Bir sayfa bir insana ihtiyaç duyarsa, örneğin giriş, doğrulama veya ödeme için, request_human_help çağır ve profili sana geri verene kadar bekle. Uzun işler sırasında report_progress çağır ki ne kadar ilerlediğini göreyim.",
-      "starterCopied": "Talimatlar kopyalandı"
+      "starterCopied": "Talimatlar kopyalandı",
+      "guideTitle": "Ajanınızı kurun",
+      "guideBody": "Ajanlar bu cihazda, Deiden hesabı olmadan çalışır. Önce kendi sunucunuzu, sonra bir ajan bağlayın.",
+      "connectTitle": "Bir ajan bağlayın",
+      "connectBody": "Bu sayfada ajanla sohbet etmek için bir yapay zekâ modeli (Ollama gibi OpenAI uyumlu) kurun ya da Deiden'i Claude Desktop veya Cursor gibi bir MCP istemcisine ekleyin.",
+      "modelAction": "Yapay zekâ modelini kur",
+      "mcpAction": "MCP istemcisi bağla"
     },
     "request": {
       "waitingCount": "Sizi bekleyen istekler: {{count}}",
@@ -5443,5 +5448,12 @@
         "invalid": "Geçersiz, hiçbir şey çalışmadı"
       }
     }
+  },
+  "selfHostGuide": {
+    "serverTitle": "Kendi sunucunuzu bağlayın",
+    "serverBody": "deiden-sync'i kontrol ettiğiniz bir makinede çalıştırın, ardından Sunucu bölümüne URL'sini ve token'ını girin. Profiller, proxy'ler ve betikler cihazlarınız arasında senkronize olur.",
+    "serverDone": "{{host}} sunucusuna bağlı.",
+    "serverAction": "Sunucu'yu aç",
+    "stepDone": "Tamamlandı"
   }
 }

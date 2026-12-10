@@ -2908,17 +2908,16 @@
       "feedback": "Envoyer un avis",
       "feedbackHint": "Signaler un bug ou partager une idée",
       "previews": "Aperçus en direct",
-      "previewsHint": "Tous les profils lancés d'un coup d'œil",
-      "scripts": "Scripts",
-      "scriptsHint": "Flux d’automatisation sur cet appareil"
+      "previewsHint": "Tous les profils lancés d'un coup d'œil"
     },
     "network": "Réseau",
     "integrations": "Intégrations",
-    "account": "Compte",
+    "account": "Serveur",
     "cookieBot": "Cookie Bot",
     "cookieBotRunning": "Cookie Bot : en cours d'exécution",
     "agent": "Agent",
-    "agentWaiting": "Agent, demandes en attente : {{count}}"
+    "agentWaiting": "Agent, demandes en attente : {{count}}",
+    "scripts": "Scripts"
   },
   "pageTitle": {
     "proxies": "Réseau",
@@ -2988,7 +2987,8 @@
       "connectionStatus": "Connexion :",
       "statusUnknown": "Non testé",
       "testConnection": "Tester la connexion",
-      "disconnect": "Déconnecter"
+      "disconnect": "Déconnecter",
+      "setupHint": "Lancez deiden-sync sur une machine que vous contrôlez (image Docker ou binaire, voir deiden-sync/README.md), puis saisissez son URL et le jeton avec lequel il a été démarré."
     },
     "deviceOrdinal": "{{ordinal}} sur {{count}}",
     "automationPrimaryOnly": "L'automatisation du navigateur ne fonctionne que sur votre appareil principal (Appareil 1). Déconnectez-vous là-bas pour l'utiliser ici.",
@@ -3032,11 +3032,9 @@
     "seePlans": "Voir les offres",
     "manageSubscription": "Gérer l'abonnement",
     "hoursLeftOf": "{{left}} h restantes sur {{total}} h",
-    "benefits": {
-      "sync": "Synchronisez profils, proxys et groupes entre vos appareils",
-      "backup": "Gardez une copie chiffrée de vos profils dans le cloud",
-      "team": "Partagez des profils avec votre équipe",
-      "remote": "Lancez des profils dans le cloud et gardez leurs cookies à jour avec Cookie Bot"
+    "legacyCloud": {
+      "title": "Connecté à un compte cloud Deiden",
+      "body": "Deiden se synchronise désormais uniquement avec votre propre serveur. Déconnectez {{email}} pour y relier cet appareil."
     }
   },
   "shortcutsPage": {
@@ -3126,7 +3124,7 @@
       "goCookieBot": "cookies préchauffer bot navigation",
       "goAgent": "ia mcp assistant automatisation",
       "goIntegrations": "api mcp rest jeton intégrations automatisation",
-      "goAccount": "compte cloud connexion abonnement forfait facturation équipe synchronisation",
+      "goAccount": "serveur auto-hébergé deiden-sync compte cloud connexion abonnement forfait facturation équipe synchronisation",
       "goSettings": "préférences options thème langue sons apparence",
       "goTrash": "corbeille supprimés restaurer",
       "createProfile": "nouveau ajouter profil navigateur",
@@ -3155,7 +3153,7 @@
     "goExtensions": "Aller à Extensions",
     "goGroups": "Aller à Groupes",
     "goIntegrations": "Aller à Intégrations",
-    "goAccount": "Aller à Compte",
+    "goAccount": "Aller à Serveur",
     "goSettings": "Aller à Paramètres",
     "goCookieBot": "Cookie Bot",
     "goTrash": "Aller à la Corbeille",
@@ -3290,10 +3288,6 @@
       "schedule": "Planification",
       "activity": "Activité",
       "team": "Équipe"
-    },
-    "locked": {
-      "title": "Cookie Bot",
-      "hint": "Cookie Bot chauffe vos profils sur une machine distante aux heures que vous choisissez : ils conservent leurs cookies et leur historique sans que votre ordinateur soit allumé."
     },
     "empty": {
       "title": "Aucun profil inscrit",
@@ -3635,6 +3629,14 @@
       "dueSoon_many": "{{count}} profils dans les prochaines 24 h",
       "nothingScheduled": "Rien de planifié",
       "blocked": "Aucun profil ne peut s'exécuter. Voir la liste ci-dessous."
+    },
+    "guide": {
+      "title": "Cookie Bot",
+      "body": "Les exécutions hébergées de Cookie Bot nécessitent le cloud Deiden, que cette version n'utilise pas. Gardez plutôt les cookies actifs sur cet appareil et synchronisez-les via votre propre serveur.",
+      "warmTitle": "Gardez les cookies actifs avec un script",
+      "warmBody": "Enregistrez ou construisez un script qui visite vos sites, puis exécutez-le sur vos profils. Une routine d'agent peut l'exécuter selon un planning.",
+      "scriptsAction": "Ouvrir Scripts",
+      "agentAction": "Ouvrir Agent"
     }
   },
   "prelaunchGate": {
@@ -3867,9 +3869,6 @@
       "resumedToast": "Agents relancés"
     },
     "setup": {
-      "signedOutTitle": "Connectez-vous pour travailler avec votre agent",
-      "signedOutBody": "Votre agent accède à Deiden par votre compte Deiden. Connectez-vous pour le relier.",
-      "signedOutAction": "Ouvrir le compte",
       "planTitle": "Le contrôle à distance ne fait pas partie de votre offre",
       "planBody": "Pour connecter votre propre agent, il faut une offre qui inclut le contrôle à distance.",
       "planAction": "Ouvrir le compte",
@@ -3881,7 +3880,13 @@
       "waitingBody": "Ajoutez Deiden à votre agent, puis collez-lui les instructions ci-dessous pour qu'il vous tienne au courant pendant son travail.",
       "starterLabel": "Instructions pour votre agent",
       "starter": "Tu peux piloter mes profils Deiden Browser avec les outils Deiden. Au démarrage, et entre deux étapes, appelle get_human_updates pour lire mes notes et voir quels profils j'utilise. Si tu ne sais pas quoi faire, pose-moi la question avec ask_human. Si une page a besoin d'une personne, par exemple pour une connexion, une vérification ou un paiement, appelle request_human_help et attends que je te rende le profil. Pendant les tâches longues, appelle report_progress pour que je voie où tu en es.",
-      "starterCopied": "Instructions copiées"
+      "starterCopied": "Instructions copiées",
+      "guideTitle": "Configurez votre agent",
+      "guideBody": "Les agents tournent sur cet appareil, sans compte Deiden. Connectez d'abord votre propre serveur, puis un agent.",
+      "connectTitle": "Connectez un agent",
+      "connectBody": "Configurez un modèle d'IA (compatible OpenAI, comme Ollama) pour discuter avec l'agent sur cette page, ou ajoutez Deiden à un client MCP comme Claude Desktop ou Cursor.",
+      "modelAction": "Configurer le modèle d'IA",
+      "mcpAction": "Connecter un client MCP"
     },
     "request": {
       "waitingCount": "Demandes en attente : {{count}}",
@@ -5498,5 +5503,12 @@
         "invalid": "Non valide, rien n’a été exécuté"
       }
     }
+  },
+  "selfHostGuide": {
+    "serverTitle": "Connectez votre propre serveur",
+    "serverBody": "Lancez deiden-sync sur une machine que vous contrôlez, puis saisissez son URL et son jeton dans Serveur. Les profils, proxys et scripts se synchronisent alors entre vos appareils.",
+    "serverDone": "Connecté à {{host}}.",
+    "serverAction": "Ouvrir Serveur",
+    "stepDone": "Terminé"
   }
 }

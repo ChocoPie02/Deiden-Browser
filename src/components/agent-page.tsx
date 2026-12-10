@@ -1,12 +1,11 @@
 import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { LuLogIn } from "react-icons/lu";
+import { LuBot, LuCpu, LuPlug } from "react-icons/lu";
 import {
   type AgentView,
   AgentWorkspace,
   type ChatSeed,
 } from "@/components/agent-chat/workspace";
-import { SetupPanel } from "@/components/agent-console-parts";
 import { AgentShell } from "@/components/agent-shell";
 import {
   ConnectedAgentsNav,
@@ -14,6 +13,7 @@ import {
   type ConsoleTab,
   useConnectedAgents,
 } from "@/components/connected-agents";
+import { SetupGuide, useServerStep } from "@/components/self-host-guide";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { SoftFields } from "@/components/ui/field-variant";
@@ -41,6 +41,10 @@ interface AgentPageProps {
   /** Opens Integrations on its remote tab. */
   onConnectAgent: () => void;
   onOpenAccount: () => void;
+  /** Opens Settings on the AI agent section. */
+  onOpenAgentSettings: () => void;
+  /** Opens Integrations on its local API and MCP tab. */
+  onOpenLocalMcp: () => void;
   agent: AgentAvailability;
   /**
    * Opens a new chat, from a profile's menu or the command palette, or a run
@@ -64,6 +68,8 @@ export function AgentPage({
   agentConsole,
   onConnectAgent,
   onOpenAccount,
+  onOpenAgentSettings,
+  onOpenLocalMcp,
   agent,
   chatSeed,
 }: AgentPageProps) {
@@ -92,24 +98,50 @@ export function AgentPage({
     agentConsole,
   });
 
+  const needsSetup = !cloudUser && !agent.local;
+  const serverStep = useServerStep(isOpen && needsSetup, onOpenAccount);
+
   const body = () => {
-    if (!cloudUser && !agent.local) {
+    if (needsSetup) {
       return (
-        <SetupPanel
-          testId="agent-setup-signed-out"
-          icon={<LuLogIn />}
-          title={t("agent.setup.signedOutTitle")}
-          body={t("agent.setup.signedOutBody")}
-        >
-          <Button
-            size="sm"
-            className="h-8 rounded-lg text-xs"
-            data-testid="agent-setup-sign-in"
-            onClick={onOpenAccount}
-          >
-            {t("agent.setup.signedOutAction")}
-          </Button>
-        </SetupPanel>
+        <SetupGuide
+          testId="agent-setup-guide"
+          icon={<LuBot />}
+          title={t("agent.setup.guideTitle")}
+          body={t("agent.setup.guideBody")}
+          steps={[
+            serverStep,
+            {
+              id: "agent",
+              title: t("agent.setup.connectTitle"),
+              body: t("agent.setup.connectBody"),
+              actions: (
+                <>
+                  <Button
+                    size="sm"
+                    variant={serverStep.done ? "default" : "soft"}
+                    data-testid="agent-setup-model"
+                    className="h-8 gap-1.5 rounded-lg text-xs"
+                    onClick={onOpenAgentSettings}
+                  >
+                    <LuCpu className="size-3.5" />
+                    {t("agent.setup.modelAction")}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="soft"
+                    data-testid="agent-setup-mcp"
+                    className="h-8 gap-1.5 rounded-lg text-xs"
+                    onClick={onOpenLocalMcp}
+                  >
+                    <LuPlug className="size-3.5" />
+                    {t("agent.setup.mcpAction")}
+                  </Button>
+                </>
+              ),
+            },
+          ]}
+        />
       );
     }
     if (agent.entitled) {
