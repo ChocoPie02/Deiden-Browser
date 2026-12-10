@@ -2988,6 +2988,7 @@
     "agentPlanRequired": "에이전트 크레딧은 유료 플랜에 포함됩니다.",
     "taskBudget": "작업이 크레딧 한도에 도달했습니다.",
     "agentUnsupported": "이 브라우저 버전은 에이전트를 실행할 수 없습니다. Wayfern을 업데이트하세요.",
+    "agentFuryNeedsModel": "Fury 프로필에서는 직접 설정한 모델로 에이전트가 작동합니다. 설정 > AI 에이전트에서 설정하세요.",
     "agentBusy": "이 프로필은 이미 작업을 실행 중입니다.",
     "agentTokenRequired": "에이전트가 로그인하지 못했습니다. 다시 시도하세요.",
     "agentEngineFailed": "에이전트가 그 작업을 하지 못했습니다.",

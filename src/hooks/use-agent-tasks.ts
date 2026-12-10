@@ -1,3 +1,4 @@
+import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -17,18 +18,46 @@ import { hasAgentAccess } from "@/lib/entitlements";
 import type { CloudUser } from "@/types";
 
 /**
- * The agent on this device: whether the account has the `agent` rollout flag.
- * Nothing is asked of the backend without it, so an account without it sees
- * and sends nothing new.
+ * The agent on this device: whether the account has the `agent` rollout flag,
+ * and whether it runs on a model the person configured (`local`), where the
+ * cloud-only parts (webhooks, result subscriptions) are not offered.
  */
 export interface AgentAvailability {
   entitled: boolean;
+  local: boolean;
+}
+
+/** Whether a local or OpenAI-compatible model is configured, live. */
+function useLocalAgentModel(): boolean {
+  const [configured, setConfigured] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    const read = () => {
+      invoke<{ configured: boolean }>("get_agent_model_settings")
+        .then((settings) => {
+          if (!cancelled) setConfigured(settings.configured);
+        })
+        .catch((error: unknown) => {
+          console.warn("Failed to read the agent model settings:", error);
+        });
+    };
+    read();
+    const unlisten = listen("agent-model-changed", read);
+    return () => {
+      cancelled = true;
+      void unlisten.then((off) => {
+        off();
+      });
+    };
+  }, []);
+  return configured;
 }
 
 export function useAgentAvailability(
   cloudUser: CloudUser | null,
 ): AgentAvailability {
-  return { entitled: hasAgentAccess(cloudUser) };
+  const local = useLocalAgentModel();
+  return { entitled: hasAgentAccess(cloudUser), local };
 }
 
 /** Every run this session, newest first, live. */

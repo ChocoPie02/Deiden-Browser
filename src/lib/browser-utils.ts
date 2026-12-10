@@ -124,6 +124,14 @@ export function isCrossOsProfile(profile: {
   return profileOs !== getCurrentOS();
 }
 
+/**
+ * Whether the agent can work in this profile: a Chromium engine it drives
+ * over CDP (Wayfern, or Fury with the local engine and page fallbacks).
+ */
+export function isAgentProfile(profile: { browser: string }): boolean {
+  return profile.browser === "wayfern" || profile.browser === "fury";
+}
+
 export function getOSDisplayName(os: string): string {
   switch (os) {
     case "macos":

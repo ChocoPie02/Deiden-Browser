@@ -3008,6 +3008,7 @@
     "agentPlanRequired": "Les crédits de l’agent sont inclus dans une offre payante.",
     "taskBudget": "La tâche a atteint son plafond de crédits.",
     "agentUnsupported": "Cette version du navigateur ne peut pas exécuter l’agent. Mettez Wayfern à jour.",
+    "agentFuryNeedsModel": "L’agent fonctionne dans les profils Fury avec votre propre modèle. Configurez-en un dans Paramètres > Agent IA.",
     "agentBusy": "Ce profil exécute déjà une tâche.",
     "agentTokenRequired": "L’agent n’a pas pu se connecter. Réessayez.",
     "agentEngineFailed": "L’agent n’a pas pu faire cela.",

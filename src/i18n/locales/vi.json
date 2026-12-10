@@ -2988,6 +2988,7 @@
     "agentPlanRequired": "Tín dụng tác tử đi kèm gói trả phí.",
     "taskBudget": "Tác vụ đã chạm giới hạn tín dụng.",
     "agentUnsupported": "Phiên bản trình duyệt này không chạy được tác tử. Hãy cập nhật Wayfern.",
+    "agentFuryNeedsModel": "Tác tử chạy trong hồ sơ Fury bằng mô hình của riêng bạn. Hãy thiết lập trong Cài đặt > Tác tử AI.",
     "agentBusy": "Hồ sơ này đang chạy một tác vụ.",
     "agentTokenRequired": "Tác tử không đăng nhập được. Hãy thử lại.",
     "agentEngineFailed": "Tác tử không làm được việc đó.",

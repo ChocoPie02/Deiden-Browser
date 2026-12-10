@@ -99,6 +99,11 @@ pub async fn send(task_id: &str, profile_id: &str, options: &RunOptions) -> Resu
     super::mock::task_settings(&id, body);
     return Ok(());
   }
+  // The local engine reads the options from the task itself.
+  if super::local_store::active() {
+    let _ = body;
+    return Ok(());
+  }
   let url = format!("{}/tasks/{id}", super::cloud::base());
   let outcome =
     super::cloud::call::<Option<Value>>("task_settings", reqwest::Method::PUT, url, Some(body))
@@ -147,6 +152,12 @@ pub async fn get_agent_action_usage(profile_id: String) -> Result<ActionUsage, S
   #[cfg(feature = "e2e")]
   if super::mock::active() {
     return Ok(super::mock::usage(&profile_id));
+  }
+  if super::local_store::active() {
+    return Ok(ActionUsage {
+      day: chrono::Utc::now().format("%Y-%m-%d").to_string(),
+      ..ActionUsage::default()
+    });
   }
   let url = format!(
     "{}/usage/actions?profileId={}",

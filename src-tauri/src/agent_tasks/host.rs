@@ -296,7 +296,7 @@ async fn prepare(method: &str, params: &Value) -> Result<Prepared, Refusal> {
   }
   match method {
     "profiles.list" => Ok(Prepared::Answer(profiles_view(
-      &wayfern_profiles()?,
+      &agent_profiles()?,
       &group_names(),
     ))),
     "routines.list" => {
@@ -345,20 +345,20 @@ async fn prepare(method: &str, params: &Value) -> Result<Prepared, Refusal> {
   }
 }
 
-fn wayfern_profiles() -> Result<Vec<crate::profile::BrowserProfile>, Refusal> {
+fn agent_profiles() -> Result<Vec<crate::profile::BrowserProfile>, Refusal> {
   Ok(
     crate::profile::ProfileManager::instance()
       .list_profiles()
       .map_err(|_| FAILED)?
       .into_iter()
-      .filter(|profile| profile.browser == "wayfern")
+      .filter(|profile| super::ensure_drivable(profile).is_ok())
       .collect(),
   )
 }
 
 fn known_profiles() -> Result<HashSet<String>, Refusal> {
   Ok(
-    wayfern_profiles()?
+    agent_profiles()?
       .iter()
       .map(|profile| profile.id.to_string())
       .collect(),

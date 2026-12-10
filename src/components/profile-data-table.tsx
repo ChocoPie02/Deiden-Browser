@@ -172,6 +172,7 @@ import {
   getOSDisplayName,
   getOSIcon,
   getProfileIcon,
+  isAgentProfile,
   isCrossOsProfile,
 } from "@/lib/browser-utils";
 import { type CoachAnchorId, tipAnchor } from "@/lib/coach-mark";
@@ -3949,7 +3950,7 @@ export function ProfilesDataTable({
           const profile = row.original;
           if (
             !meta.agentActivity ||
-            profile.browser !== "wayfern" ||
+            !isAgentProfile(profile) ||
             isCrossOsProfile(profile)
           ) {
             return null;
