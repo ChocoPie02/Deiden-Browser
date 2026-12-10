@@ -5,8 +5,8 @@ import { mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
-import test from "node:test";
-import { appFromEnvironment } from "../lib/app.mjs";
+import test, { afterEach } from "node:test";
+import { appFromEnvironment, disposeSessions } from "../lib/app.mjs";
 import { CdpClient } from "../lib/cdp.mjs";
 import { personaMismatches } from "../lib/fingerprint.mjs";
 import {
@@ -15,6 +15,9 @@ import {
   writeUnpackedExtension,
 } from "../lib/fixtures.mjs";
 import { mcpClient } from "../lib/mcp.mjs";
+
+// A failed test leaves its browsers and engine copy behind otherwise.
+afterEach(disposeSessions);
 
 const fixtureUrl = process.env.DONUT_E2E_FIXTURE_URL;
 
