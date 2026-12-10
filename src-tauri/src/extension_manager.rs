@@ -1774,7 +1774,7 @@ impl ExtensionManager {
   ) -> Result<(), Box<dyn std::error::Error>> {
     let group = self.get_group(group_id)?;
     let browser_type = match browser {
-      "wayfern" => "chromium",
+      "fury" => "chromium",
       _ => return Err(format!("Extensions are not supported for browser '{browser}'").into()),
     };
 
@@ -1814,7 +1814,7 @@ impl ExtensionManager {
       return Ok(Vec::new());
     }
 
-    if profile.browser.as_str() != "wayfern" {
+    if profile.browser.as_str() != "fury" {
       return Ok(Vec::new());
     }
 
@@ -2588,7 +2588,7 @@ mod tests {
       .unwrap();
 
     assert!(mgr
-      .validate_group_compatibility(&chrome_group.id, "wayfern")
+      .validate_group_compatibility(&chrome_group.id, "fury")
       .is_ok());
   }
 
@@ -2626,7 +2626,7 @@ mod tests {
     crate::profile::BrowserProfile {
       id: uuid::Uuid::new_v4(),
       name: name.to_string(),
-      browser: "wayfern".to_string(),
+      browser: "fury".to_string(),
       version: "150.0.7871.100".to_string(),
       extension_group_id: Some(group_id.to_string()),
       ..Default::default()

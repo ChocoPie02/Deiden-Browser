@@ -264,7 +264,7 @@ async fn drive(target: CdpTarget) {
   let profile = BrowserProfile {
     id: uuid::Uuid::new_v4(),
     name: "fleet test".to_string(),
-    browser: "wayfern".to_string(),
+    browser: "fury".to_string(),
     version,
     ..Default::default()
   };
@@ -495,7 +495,7 @@ async fn drive_form(target: CdpTarget) {
   let profile = BrowserProfile {
     id: uuid::Uuid::new_v4(),
     name: "fleet test".to_string(),
-    browser: "wayfern".to_string(),
+    browser: "fury".to_string(),
     version,
     ..Default::default()
   };
@@ -648,7 +648,7 @@ async fn drive_tabs(target: CdpTarget) {
   let profile = BrowserProfile {
     id: uuid::Uuid::new_v4(),
     name: "fleet test".to_string(),
-    browser: "wayfern".to_string(),
+    browser: "fury".to_string(),
     version,
     ..Default::default()
   };

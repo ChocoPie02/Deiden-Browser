@@ -181,10 +181,10 @@ mod tests {
   fn profile_with(fingerprint: &str) -> BrowserProfile {
     let mut profile = BrowserProfile {
       id: uuid::Uuid::new_v4(),
-      browser: "wayfern".into(),
+      browser: "fury".into(),
       ..Default::default()
     };
-    profile.wayfern_config = Some(crate::wayfern_manager::WayfernConfig {
+    profile.wayfern_config = Some(crate::wayfern_config::WayfernConfig {
       fingerprint: Some(fingerprint.to_string()),
       ..Default::default()
     });

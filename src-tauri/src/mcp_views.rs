@@ -407,7 +407,7 @@ mod tests {
     BrowserProfile {
       id: uuid::Uuid::new_v4(),
       name: name.to_string(),
-      browser: "wayfern".to_string(),
+      browser: "fury".to_string(),
       ..Default::default()
     }
   }
@@ -425,7 +425,7 @@ mod tests {
     shop.tags = vec!["eu".into()];
     shop.note = Some("x".repeat(500));
     shop.launch_hook = Some("https://hook.example/?token=secret".into());
-    shop.wayfern_config = Some(crate::wayfern_manager::WayfernConfig {
+    shop.wayfern_config = Some(crate::wayfern_config::WayfernConfig {
       identity_overrides: Some("{\"a\":\"".to_string() + &"z".repeat(4000) + "\"}"),
       ..Default::default()
     });
@@ -458,13 +458,13 @@ mod tests {
   #[test]
   fn the_detail_shows_launch_arguments_even_when_there_are_none() {
     let mut shop = profile("Shop");
-    shop.wayfern_config = Some(crate::wayfern_manager::WayfernConfig::default());
+    shop.wayfern_config = Some(crate::wayfern_config::WayfernConfig::default());
     let names = Names::default();
     assert_eq!(
       profile_detail(&shop, &names)["wayfern_config"]["launch_args"],
       json!([])
     );
-    shop.wayfern_config = Some(crate::wayfern_manager::WayfernConfig {
+    shop.wayfern_config = Some(crate::wayfern_config::WayfernConfig {
       launch_args: vec!["--disable-gpu".into()],
       ..Default::default()
     });

@@ -224,15 +224,14 @@ fn language_matches_country(cc: &str, language: &str) -> Option<bool> {
 /// Extract (timezone, language) from a profile's stored location, or from its
 /// stored fingerprint.
 ///
-/// Read through `WayfernManager::fingerprint_object`, the accessor the
-/// launcher uses, so both stored shapes (the bare object and the
-/// `{ "fingerprint": {...} }` wrapper) read the same here and at launch.
+/// Both stored shapes (the bare object and the `{ "fingerprint": {...} }`
+/// wrapper) read the same.
 fn fingerprint_locale(profile: &BrowserProfile) -> (Option<String>, Option<String>) {
   let Some(fp) = profile
     .wayfern_config
     .as_ref()
     .and_then(|config| config.location.as_deref().or(config.fingerprint.as_deref()))
-    .and_then(crate::wayfern_manager::WayfernManager::fingerprint_object)
+    .and_then(crate::wayfern_config::fingerprint_object)
   else {
     return (None, None);
   };
@@ -324,8 +323,11 @@ fn cached_exit(key: &ExitCacheKey) -> Option<CachedExit> {
 
 /// The comparison a measured exit supports. An exit the database could not
 /// place has nothing to disagree with, so it is skipped, not compared.
+///
+/// A Fury profile takes its timezone and language from the exit at every
+/// launch, so there is nothing that could disagree.
 fn consistency_of(profile: &BrowserProfile, exit: CachedExit) -> ConsistencyResult {
-  if exit.timezone.is_none() && exit.country_code.is_none() {
+  if profile.drives_over_cdp() || (exit.timezone.is_none() && exit.country_code.is_none()) {
     return ConsistencyResult::skip();
   }
   compare_exit_to_fingerprint(profile, exit.timezone, exit.country_code, exit.ip)
@@ -479,68 +481,23 @@ pub async fn probe_direct_and_check(profile: &BrowserProfile) -> Result<Consiste
   }
 }
 
-/// Rewrite a profile's stored fingerprint so its geolocation (timezone,
-/// language, coordinates) matches `exit_ip`, and persist it. This is the
-/// on-demand resolution for the consistency warning: launches no longer rewrite
-/// the fingerprint silently, so the user opts into matching it here.
-///
-/// `exit_ip` is the exit the consistency check already resolved, applied via
-/// MaxMind directly — no second proxy round-trip — and it forces geolocation
-/// even when the profile has geo spoofing disabled, since the user explicitly
-/// asked to match. Takes effect on the next launch of the profile.
+/// The on-demand resolution for the consistency warning. A Fury profile takes
+/// its timezone and language from the exit at every launch, so there is
+/// nothing to rewrite: the stored verdict is dropped and the next check
+/// measures again.
 #[tauri::command]
 pub async fn match_profile_fingerprint_to_exit(
   profile_id: String,
   exit_ip: String,
 ) -> Result<(), String> {
-  let manager = crate::profile::ProfileManager::instance();
-  let mut profile = manager
+  let _ = exit_ip;
+  let profile = crate::profile::ProfileManager::instance()
     .list_profiles()
     .map_err(|e| e.to_string())?
     .into_iter()
     .find(|p| p.id.to_string() == profile_id)
     .ok_or_else(|| serde_json::json!({ "code": "PROFILE_NOT_FOUND" }).to_string())?;
-
-  let mut config = profile
-    .wayfern_config
-    .clone()
-    .filter(|c| c.fingerprint.is_some() || c.identity_id.is_some())
-    .ok_or_else(|| serde_json::json!({ "code": "FINGERPRINT_MATCH_FAILED" }).to_string())?;
-
-  let geoip_override = serde_json::Value::String(exit_ip);
-  if let Some(fingerprint) = config.fingerprint.clone() {
-    // A stored fingerprint keeps the location inside it.
-    let refreshed = crate::wayfern_manager::WayfernManager::refresh_fingerprint_geolocation(
-      &fingerprint,
-      None,
-      Some(&geoip_override),
-    )
-    .await
-    .ok_or_else(|| serde_json::json!({ "code": "FINGERPRINT_MATCH_FAILED" }).to_string())?;
-    config.fingerprint = Some(refreshed);
-  } else {
-    // An identity profile: only the location changes.
-    let location = config.location.clone().unwrap_or_else(|| "{}".to_string());
-    let refreshed = crate::wayfern_manager::WayfernManager::refresh_fingerprint_geolocation(
-      &location,
-      None,
-      Some(&geoip_override),
-    )
-    .await
-    .ok_or_else(|| serde_json::json!({ "code": "FINGERPRINT_MATCH_FAILED" }).to_string())?;
-    config.location = crate::wayfern_manager::WayfernManager::fingerprint_object(&refreshed)
-      .and_then(|object| crate::wayfern_manager::WayfernManager::location_of(&object));
-  }
-  profile.wayfern_config = Some(config);
-  manager.save_profile(&profile).map_err(|e| {
-    serde_json::json!({ "code": "INTERNAL_ERROR", "params": { "detail": e.to_string() } })
-      .to_string()
-  })?;
-
-  // The stored verdict was computed against the fingerprint we just rewrote.
-  // Leaving it would re-block the very launch this fix exists to unblock.
   invalidate_exit_cache(&profile);
-
   Ok(())
 }
 
@@ -666,10 +623,10 @@ mod tests {
     let mut profile = BrowserProfile {
       id: uuid::Uuid::new_v4(),
       name: "p".into(),
-      browser: "wayfern".into(),
+      browser: "fury".into(),
       ..Default::default()
     };
-    profile.wayfern_config = Some(crate::wayfern_manager::WayfernConfig {
+    profile.wayfern_config = Some(crate::wayfern_config::WayfernConfig {
       fingerprint: Some(
         serde_json::json!({ "timezone": timezone, "language": language }).to_string(),
       ),
@@ -722,7 +679,7 @@ mod tests {
     // reported as a mismatch and so must never block a launch.
     let profile = BrowserProfile {
       id: uuid::Uuid::new_v4(),
-      browser: "wayfern".into(),
+      browser: "fury".into(),
       ..Default::default()
     };
     let result = compare_exit_to_fingerprint(
@@ -744,10 +701,10 @@ mod tests {
     let mut profile = BrowserProfile {
       id: uuid::Uuid::new_v4(),
       name: "p".into(),
-      browser: "wayfern".into(),
+      browser: "fury".into(),
       ..Default::default()
     };
-    profile.wayfern_config = Some(crate::wayfern_manager::WayfernConfig {
+    profile.wayfern_config = Some(crate::wayfern_config::WayfernConfig {
       fingerprint: Some(fingerprint.to_string()),
       ..Default::default()
     });

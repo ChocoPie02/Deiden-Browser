@@ -173,11 +173,11 @@ mod auto_updater;
 mod automation_rate_limiter;
 mod bookmark_import;
 mod browser;
+mod browser_registry;
 mod browser_runner;
 mod browser_tabs;
 mod browser_version_manager;
 pub mod bypass_rules;
-mod camoufox;
 mod cdp_target;
 mod checksum;
 mod chromium_common;
@@ -247,10 +247,7 @@ mod synchronizer;
 mod system_proxy;
 pub mod traffic_stats;
 mod wayfern_cdp;
-mod wayfern_identity_storage;
-mod wayfern_manager;
-mod wayfern_persona;
-mod wayfern_terms;
+mod wayfern_config;
 mod whats_new;
 mod window_decorations;
 // mod theme_detector; // removed: theme detection handled in webview via CSS prefers-color-scheme
@@ -391,8 +388,6 @@ use group_manager::{
 use proxy_distribution::{distribute_proxies_to_profiles, plan_proxy_distribution};
 
 use geoip_downloader::{check_missing_geoip_database, GeoIPDownloader};
-
-use browser_version_manager::get_browser_release_types;
 
 use api_server::{get_api_server_status, start_api_server, stop_api_server};
 
@@ -777,23 +772,6 @@ async fn export_profile_cookies(profile_id: String, format: String) -> Result<St
 }
 
 #[tauri::command]
-fn check_wayfern_terms_accepted() -> bool {
-  wayfern_terms::WayfernTermsManager::instance().is_terms_accepted()
-}
-
-#[tauri::command]
-fn check_wayfern_downloaded() -> bool {
-  wayfern_terms::WayfernTermsManager::instance().is_wayfern_downloaded()
-}
-
-#[tauri::command]
-async fn accept_wayfern_terms() -> Result<(), String> {
-  wayfern_terms::WayfernTermsManager::instance()
-    .accept_terms()
-    .await
-}
-
-#[tauri::command]
 async fn get_commercial_trial_status(
   app_handle: tauri::AppHandle,
 ) -> Result<commercial_license::TrialStatus, String> {
@@ -921,7 +899,7 @@ async fn check_integration_connection(
 
 /// Open the remote-control bridge to Donut cloud.
 ///
-/// Gated on being signed in and on the Wayfern terms. Everything else, whether
+/// Gated on being signed in. Everything else, whether
 /// the plan includes remote
 /// control, and whether another instance already holds the slot, is the
 /// relay's answer to give, so the app asks rather than guessing from a cached
@@ -930,9 +908,6 @@ async fn check_integration_connection(
 async fn start_mcp_remote_bridge(
   app_handle: tauri::AppHandle,
 ) -> Result<mcp_remote::McpRemoteStatus, String> {
-  if !wayfern_terms::WayfernTermsManager::instance().is_terms_accepted() {
-    return Err(backend_error("WAYFERN_TERMS_REQUIRED"));
-  }
   if !cloud_auth::CLOUD_AUTH.is_logged_in().await {
     return Err(backend_error("MCP_REMOTE_REQUIRES_SIGN_IN"));
   }
@@ -2113,103 +2088,6 @@ async fn list_active_vpn_connections() -> Result<Vec<vpn::VpnStatus>, String> {
       })
       .collect(),
   )
-}
-
-/// What the fingerprint form gets back from `generate_sample_fingerprint`.
-///
-/// The identity fields travel with the fingerprint: the form writes all three
-/// into the profile's Wayfern config in one edit, and the launch path replaces
-/// a fingerprint stored without its identity.
-#[derive(serde::Serialize)]
-struct SampleFingerprint {
-  fingerprint: String,
-  identity_id: Option<String>,
-  location: Option<String>,
-}
-
-#[tauri::command]
-async fn generate_sample_fingerprint(
-  app_handle: tauri::AppHandle,
-  browser: String,
-  version: String,
-  config_json: String,
-) -> Result<SampleFingerprint, String> {
-  let temp_profile = crate::profile::BrowserProfile {
-    fury_config: None,
-    id: uuid::Uuid::new_v4(),
-    name: "temp_fingerprint_gen".to_string(),
-    browser: browser.clone(),
-    version: version.clone(),
-    process_id: None,
-    proxy_id: None,
-    vpn_id: None,
-    launch_hook: None,
-    last_launch: None,
-    release_type: "stable".to_string(),
-    wayfern_config: None,
-    group_id: None,
-    tags: Vec::new(),
-    note: None,
-    window_color: None,
-    sync_mode: crate::profile::types::SyncMode::Disabled,
-    encryption_salt: None,
-    last_sync: None,
-    host_os: None,
-    ephemeral: false,
-    temporary: false,
-    extension_group_id: None,
-    proxy_bypass_rules: Vec::new(),
-    created_by_id: None,
-    created_by_email: None,
-    dns_blocklist: None,
-    dns_server: None,
-    status_id: None,
-    start_urls: Vec::new(),
-    password_protected: false,
-    clear_on_close: false,
-    created_at: None,
-    updated_at: None,
-  };
-
-  if browser == "wayfern" {
-    let config: crate::wayfern_manager::WayfernConfig =
-      serde_json::from_str(&config_json).map_err(|e| format!("Failed to parse config: {e}"))?;
-    let manager = crate::wayfern_manager::WayfernManager::instance();
-    manager
-      .generate_fingerprint_config(&app_handle, &temp_profile, &config)
-      .await
-      .map(|generated| SampleFingerprint {
-        fingerprint: generated.fingerprint,
-        identity_id: Some(generated.identity_id),
-        location: generated.location,
-      })
-      .map_err(|e| {
-        crate::wayfern_manager::wayfern_failure(
-          &e.to_string(),
-          "WAYFERN_FINGERPRINT_GENERATION_FAILED",
-          config.os.as_deref(),
-        )
-      })
-  } else {
-    Err(format!(
-      "Unsupported browser for fingerprint generation: {browser}"
-    ))
-  }
-}
-
-/// The device the fingerprint form shows for a saved profile, as a JSON
-/// object string, or `None` when there is none to show.
-#[tauri::command]
-async fn get_profile_fingerprint(profile_id: String) -> Result<Option<String>, String> {
-  let profile = crate::profile::ProfileManager::instance()
-    .list_profiles()
-    .map_err(|e| crate::backend_error_with_detail("INTERNAL_ERROR", e))?
-    .into_iter()
-    .find(|profile| profile.id.to_string() == profile_id)
-    .ok_or_else(|| crate::backend_error("PROFILE_NOT_FOUND"))?;
-  crate::wayfern_manager::WayfernManager::instance()
-    .profile_fingerprint(&profile)
-    .await
 }
 
 // --- Remote sessions --------------------------------------------------------
@@ -3624,7 +3502,6 @@ pub fn run_with_builder(
       fetch_browser_versions_with_count_cached_first,
       get_downloaded_browser_versions,
       get_all_tags,
-      get_browser_release_types,
       update_profile_proxy,
       update_profile_vpn,
       update_profile_tags,
@@ -3738,10 +3615,6 @@ pub fn run_with_builder(
       parse_txt_proxies,
       import_proxies_from_parsed,
       update_wayfern_config,
-      generate_sample_fingerprint,
-      wayfern_manager::get_wayfern_screen_options,
-      wayfern_manager::release_wayfern_screen_helper,
-      get_profile_fingerprint,
       get_profile_groups,
       get_groups_with_profile_counts,
       create_profile_group,
@@ -3789,7 +3662,6 @@ pub fn run_with_builder(
       get_traffic_stats_for_period,
       fingerprint_consistency::match_profile_fingerprint_to_exit,
       launch_gate::get_profile_pre_launch_checks,
-      wayfern_persona::get_profile_persona,
       recorder::start_recipe_recording,
       recorder::stop_recipe_recording,
       recorder::get_recipe_recording,
@@ -3830,9 +3702,6 @@ pub fn run_with_builder(
       analyze_pasted_cookies,
       import_pasted_cookies,
       export_profile_cookies,
-      check_wayfern_terms_accepted,
-      check_wayfern_downloaded,
-      accept_wayfern_terms,
       get_commercial_trial_status,
       acknowledge_trial_expiration,
       has_acknowledged_trial_expiration,
@@ -3909,7 +3778,6 @@ pub fn run_with_builder(
       rotate_mcp_remote_credential,
       forget_mcp_remote_credential,
       refresh_mcp_agents,
-      wayfern_manager::get_profile_creation_allowance,
       // VPN commands
       import_vpn_config,
       list_vpn_configs,
@@ -4041,7 +3909,6 @@ pub fn run_with_builder(
         mcp_remote::stop(None);
         tauri::async_runtime::block_on(discard_stale_ephemeral_dirs());
         ephemeral_dirs::detach_unused_ram_disk();
-        wayfern_manager::release_screen_helper_at_exit();
         log::info!("Deiden exiting {}", process_report::summary());
         tauri::async_runtime::block_on(
           team_lock::PROFILE_LOCK.release_all_held_within(team_lock::SHUTDOWN_RELEASE_TIMEOUT),
@@ -4264,14 +4131,6 @@ mod tests {
       "abort_script_batch",
       // A recipe as a script; the script editor (Fase 7) offers it.
       "convert_agent_recipe_to_script",
-      // Wayfern-only, called by the e2e suites; they go with
-      // wayfern_manager in step 6.8c.
-      "get_browser_release_types",
-      "get_wayfern_screen_options",
-      "release_wayfern_screen_helper",
-      "check_wayfern_terms_accepted",
-      "check_wayfern_downloaded",
-      "accept_wayfern_terms",
     ];
 
     // Extract command names from the generate_handler! macro in this file

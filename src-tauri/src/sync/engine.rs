@@ -5429,11 +5429,11 @@ mod tests {
   }
 
   #[test]
-  fn a_wayfern_profile_from_another_os_syncs_its_browser_files() {
+  fn a_fury_profile_from_another_os_syncs_its_browser_files() {
     for os in ["macos", "windows", "linux"] {
       assert!(
-        syncs_browser_files(&synced_profile("wayfern", os)),
-        "a Wayfern profile created on {os} must sync its data here"
+        syncs_browser_files(&synced_profile("fury", os)),
+        "a Fury profile created on {os} must sync its data here"
       );
     }
   }
@@ -5500,7 +5500,7 @@ mod tests {
   #[test]
   fn a_metadata_only_copy_from_another_os_awaits_its_first_download() {
     let profiles_dir = tempfile::TempDir::new().unwrap();
-    let profile = synced_profile("wayfern", other_host_os());
+    let profile = synced_profile("fury", other_host_os());
     let uuid_dir = profiles_dir.path().join(profile.id.to_string());
     fs::create_dir_all(&uuid_dir).unwrap();
     fs::write(uuid_dir.join("metadata.json"), b"{}").unwrap();
@@ -5520,10 +5520,10 @@ mod tests {
   fn only_a_synced_profile_from_another_os_waits_for_a_download() {
     let profiles_dir = tempfile::TempDir::new().unwrap();
     // A new profile created here launches on an empty directory.
-    let local = synced_profile("wayfern", &crate::profile::types::get_host_os());
+    let local = synced_profile("fury", &crate::profile::types::get_host_os());
     assert!(!awaits_first_download(&local, profiles_dir.path()));
     // Without sync there is nothing to download.
-    let mut unsynced = synced_profile("wayfern", other_host_os());
+    let mut unsynced = synced_profile("fury", other_host_os());
     unsynced.sync_mode = SyncMode::Disabled;
     assert!(!awaits_first_download(&unsynced, profiles_dir.path()));
     // A profile bound to another OS never launches here at all.
@@ -5717,7 +5717,7 @@ mod tests {
       let profile = BrowserProfile {
         id: uuid::Uuid::new_v4(),
         name: "synced".to_string(),
-        browser: "wayfern".to_string(),
+        browser: "fury".to_string(),
         sync_mode: SyncMode::Regular,
         proxy_id: proxy_id.map(str::to_string),
         last_launch: Some(77),

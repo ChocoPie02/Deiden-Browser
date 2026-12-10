@@ -66,11 +66,14 @@ pub fn locale_selector() -> Option<&'static LocaleSelector> {
 
 #[derive(Debug, Clone)]
 pub struct Locale {
+  /// Read by the tests; the app takes only the region.
+  #[cfg_attr(not(test), allow(dead_code))]
   pub language: String,
   pub region: Option<String>,
 }
 
 impl Locale {
+  #[cfg(test)]
   pub fn as_string(&self) -> String {
     if let Some(region) = &self.region {
       format!("{}-{}", self.language, region)

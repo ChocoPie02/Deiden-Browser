@@ -6,7 +6,7 @@ fn make_profile(name: &str) -> BrowserProfile {
   BrowserProfile {
     id: uuid::Uuid::new_v4(),
     name: name.to_string(),
-    browser: "wayfern".to_string(),
+    browser: "fury".to_string(),
     version: "1.0".to_string(),
     release_type: "stable".to_string(),
     ..Default::default()

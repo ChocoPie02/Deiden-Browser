@@ -9,10 +9,10 @@ use crate::log_redaction::ShortId;
 use crate::profile::manager::ProfileManager;
 use crate::profile::types::BrowserProfile;
 
-/// The engines whose input the synchronizer can capture and replay: both are
-/// Chromium driven over CDP.
+/// Whether the synchronizer can capture and replay this profile's input:
+/// Fury, driven over CDP.
 fn syncable(profile: &BrowserProfile) -> bool {
-  matches!(profile.browser.as_str(), "wayfern" | "fury")
+  profile.drives_over_cdp()
 }
 
 /// Maximum number of profiles to launch concurrently
@@ -375,11 +375,9 @@ struct ShortcutEditing {
 impl ShortcutEditing {
   fn for_profile(follower: &BrowserProfile) -> Self {
     let follower_apple = follower
-      .wayfern_config
+      .fury_config
       .as_ref()
-      .and_then(|config| config.os.as_deref())
-      .and_then(crate::wayfern_manager::WayfernManager::normalize_os_name)
-      .is_some_and(|os| os == "macos" || os == "ios");
+      .is_some_and(|config| config.persona.os.ch_platform.eq_ignore_ascii_case("macOS"));
     Self {
       follower_apple,
       host_mac: cfg!(target_os = "macos"),
@@ -944,7 +942,7 @@ impl SynchronizerManager {
     leader_profile_id: String,
     follower_profile_ids: Vec<String>,
   ) -> Result<SyncSessionInfo, String> {
-    // Validate: leader must be wayfern
+    // Validate: leader must be a Fury profile
     let profiles = ProfileManager::instance()
       .list_profiles()
       .map_err(|e| format!("Failed to list profiles: {e}"))?;
@@ -956,7 +954,7 @@ impl SynchronizerManager {
       .clone();
 
     if !syncable(&leader) {
-      return Err("Synchronizer only supports Wayfern and Fury profiles.".to_string());
+      return Err("Synchronizer only supports Fury profiles.".to_string());
     }
 
     // Check leader is not already running
@@ -980,7 +978,7 @@ impl SynchronizerManager {
         .clone();
       if !syncable(&fp) {
         return Err(format!(
-          "Profile '{}' is not a Wayfern or Fury profile. Only those can be synchronized.",
+          "Profile '{}' is not a Fury profile. Only those can be synchronized.",
           fp.name
         ));
       }
@@ -2269,7 +2267,7 @@ impl SynchronizerManager {
       return Ok(info);
     }
 
-    let (screen_width, screen_height) = crate::wayfern_manager::host_screen_size(&app_handle)
+    let (screen_width, screen_height) = host_screen_size(&app_handle)
       .ok_or_else(|| serde_json::json!({ "code": "SYNC_DISPLAY_UNAVAILABLE" }).to_string())?;
 
     let rects = layout_windows(layout, window_ids.len(), screen_width, screen_height);
@@ -2411,7 +2409,7 @@ impl SynchronizerManager {
       if attempt > 0 {
         tokio::time::sleep(std::time::Duration::from_secs(1)).await;
       }
-      let port = crate::wayfern_manager::WayfernManager::instance()
+      let port = crate::browser_registry::BrowserRegistry::instance()
         .cdp_port_for_profile(profile)
         .await;
       if let Some(p) = port {
@@ -2525,6 +2523,17 @@ pub async fn arrange_sync_windows(
   SynchronizerManager::instance()
     .arrange_windows(app_handle, &session_id, layout)
     .await
+}
+
+/// The primary display's size in CSS pixels, which is what a page reads.
+fn host_screen_size(app_handle: &tauri::AppHandle) -> Option<(u32, u32)> {
+  let monitor = app_handle.primary_monitor().ok().flatten()?;
+  let scale = monitor.scale_factor();
+  let size = monitor.size().to_logical::<f64>(scale);
+  if size.width < 1.0 || size.height < 1.0 {
+    return None;
+  }
+  Some((size.width as u32, size.height as u32))
 }
 
 #[cfg(test)]

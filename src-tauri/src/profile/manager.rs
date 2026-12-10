@@ -5,7 +5,7 @@ use crate::events;
 use crate::file_stamp::FileStamp;
 use crate::profile::types::{get_host_os, is_host_os, BrowserProfile, SyncMode};
 use crate::proxy_manager::PROXY_MANAGER;
-use crate::wayfern_manager::WayfernConfig;
+use crate::wayfern_config::WayfernConfig;
 use std::fs::{self, create_dir_all};
 use std::path::{Path, PathBuf};
 use sysinfo::{Pid, ProcessRefreshKind, RefreshKind, UpdateKind};
@@ -195,9 +195,7 @@ fn normalize_network_id(id: Option<String>) -> Option<String> {
   id.filter(|id| !id.is_empty())
 }
 
-pub struct ProfileManager {
-  wayfern_manager: &'static crate::wayfern_manager::WayfernManager,
-}
+pub struct ProfileManager;
 
 /// A clone is created on this machine, but its fingerprint keeps the OS its
 /// source claimed. An unset `os` means the source's native OS, which the
@@ -241,18 +239,15 @@ fn merge_submitted_wayfern_config(
         config.identity_overrides = stored.identity_overrides.clone();
       }
       if let Some(fingerprint) = config.fingerprint.take() {
-        if let Some(object) =
-          crate::wayfern_manager::WayfernManager::fingerprint_object(&fingerprint)
-        {
-          let overrides =
-            crate::wayfern_manager::WayfernManager::overrides_from_explicit_fingerprint(&object);
+        if let Some(object) = crate::wayfern_config::fingerprint_object(&fingerprint) {
+          let overrides = crate::wayfern_config::overrides_from_explicit_fingerprint(&object);
           config.identity_overrides = if overrides.is_empty() {
             None
           } else {
             serde_json::to_string(&overrides).ok()
           };
           if config.location.is_none() {
-            config.location = crate::wayfern_manager::WayfernManager::location_of(&object);
+            config.location = crate::wayfern_config::location_of(&object);
           }
         }
       }
@@ -279,9 +274,7 @@ fn report_team_edit(profile: &BrowserProfile, action: &str, fields: &[&str]) {
 
 impl ProfileManager {
   fn new() -> Self {
-    Self {
-      wayfern_manager: crate::wayfern_manager::WayfernManager::instance(),
-    }
+    Self
   }
 
   pub fn instance() -> &'static ProfileManager {
@@ -421,7 +414,7 @@ impl ProfileManager {
       note: None,
       // A random-looking pastel derived from the (random) profile id, so every
       // new profile gets a distinct, stable window color it can later override.
-      window_color: Some(crate::wayfern_manager::derive_profile_color(&profile_id)),
+      window_color: Some(crate::browser_registry::derive_profile_color(&profile_id)),
       sync_mode: SyncMode::Disabled,
       encryption_salt: None,
       last_sync: None,
@@ -1960,9 +1953,9 @@ impl ProfileManager {
     app_handle: tauri::AppHandle,
     profile: &BrowserProfile,
   ) -> Result<bool, Box<dyn std::error::Error + Send + Sync>> {
-    // Chromium profiles (Wayfern, Fury) are tracked by the WayfernManager
+    // Fury profiles are tracked by the browser registry
     if profile.drives_over_cdp() {
-      return self.check_wayfern_status(&app_handle, profile).await;
+      return self.check_cdp_browser_status(&app_handle, profile).await;
     }
 
     // For non-wayfern browsers, use the existing PID-based logic
@@ -2111,20 +2104,20 @@ impl ProfileManager {
     Ok(is_running)
   }
 
-  // Check Wayfern status using WayfernManager
-  async fn check_wayfern_status(
+  // Status of a browser the app drives over CDP, from the process registry
+  async fn check_cdp_browser_status(
     &self,
     app_handle: &tauri::AppHandle,
     profile: &BrowserProfile,
   ) -> Result<bool, Box<dyn std::error::Error + Send + Sync>> {
-    let manager = self.wayfern_manager;
+    let manager = crate::browser_registry::BrowserRegistry::instance();
     let profiles_dir = self.get_profiles_dir();
     let profile_data_path =
       crate::ephemeral_dirs::get_effective_profile_path(profile, &profiles_dir);
     let profile_path_str = profile_data_path.to_string_lossy();
 
     // Check if there's a running Wayfern instance for this profile
-    match manager.find_wayfern_by_profile(&profile_path_str).await {
+    match manager.find_by_profile(&profile_path_str).await {
       Some(wayfern_process) => {
         // Found a running instance, update profile with process info if changed
         let profiles_dir = self.get_profiles_dir();
@@ -2299,8 +2292,7 @@ mod tests {
     assert_eq!(merged.identity_id.as_deref(), Some("id-1"));
     assert!(merged.fingerprint.is_none());
     assert!(merged.identity_baseline.is_none());
-    let overrides =
-      crate::wayfern_manager::WayfernManager::stored_object(merged.identity_overrides.as_deref());
+    let overrides = crate::wayfern_config::stored_object(merged.identity_overrides.as_deref());
     assert_eq!(
       overrides.get("hardwareConcurrency"),
       Some(&serde_json::json!(16))
@@ -2418,7 +2410,7 @@ mod tests {
     BrowserProfile {
       id: uuid::Uuid::new_v4(),
       name: name.to_string(),
-      browser: "wayfern".to_string(),
+      browser: "fury".to_string(),
       temporary: true,
       ephemeral: true,
       process_id,

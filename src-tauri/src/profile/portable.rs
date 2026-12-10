@@ -614,7 +614,7 @@ mod tests {
     BrowserProfile {
       id: uuid::Uuid::new_v4(),
       name: "Shop".to_string(),
-      browser: "wayfern".to_string(),
+      browser: "fury".to_string(),
       version: "152.0.7977.64".to_string(),
       proxy_id: Some("proxy-1".to_string()),
       group_id: Some("group-1".to_string()),

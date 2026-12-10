@@ -622,9 +622,6 @@
     "browsersDownloading": "Les navigateurs sont encore en cours de téléchargement. La création de profils sera disponible une fois un téléchargement terminé.",
     "advancedOptions": "Options avancées",
     "moreOptions": "Plus d'options",
-    "hourlyLimit": {
-      "reached": "Vous avez atteint la limite de nouveaux profils de votre offre. Vous pourrez créer le suivant dans environ {{minutes}} min."
-    },
     "group": {
       "notFound": "Aucun groupe trouvé."
     },
@@ -2076,9 +2073,6 @@
     "fewer": "Moins",
     "more": "Plus",
     "namesHint": "Les profils s'appellent {{name}} 1, {{name}} 2 et ainsi de suite, après les numéros déjà utilisés.",
-    "allowanceLeft_one": "Vous pouvez encore en créer {{count}} pour le moment.",
-    "allowanceLeft_many": "Vous pouvez encore en créer {{count}} pour le moment.",
-    "allowanceLeft_other": "Vous pouvez encore en créer {{count}} pour le moment.",
     "progress": "Création de {{done}} sur {{total}}",
     "stop": "Arrêter",
     "created_one": "{{count}} profil créé",

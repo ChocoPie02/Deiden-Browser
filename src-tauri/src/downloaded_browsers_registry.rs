@@ -1575,7 +1575,6 @@ pub async fn ensure_active_browsers_downloaded(
   }
 
   let registry = DownloadedBrowsersRegistry::instance();
-  let version_manager = crate::browser_version_manager::BrowserVersionManager::instance();
   let mut downloaded = Vec::new();
 
   // Fury is the one engine Deiden ships; Wayfern is no longer fetched.
@@ -1586,60 +1585,14 @@ pub async fn ensure_active_browsers_downloaded(
       continue;
     }
 
-    // Resolve the version to download. For wayfern, only the currently
-    // published version is downloadable, so ask the API fresh — the release-type
-    // cache can be stale right after a new version is published, and the
-    // downloader rejects requests for versions that are no longer available.
-    let version = if *browser == "fury" {
-      crate::fury::release::FURY_VERSION.to_string()
-    } else if *browser == "wayfern" {
-      match crate::api_client::ApiClient::instance()
-        .fetch_wayfern_version_with_caching(true)
-        .await
-      {
-        Ok(info) => info.version,
-        Err(e) => {
-          log::warn!(
-            "Browser version lookup failed browser={browser} err=\"{}\"",
-            crate::log_redaction::text(&e.to_string())
-          );
-          // The first-run screen listens for this. Without it the screen
-          // waits at 0% for a download that never starts (issue #625).
-          let _ = crate::events::emit(
-            "download-progress",
-            crate::downloader::DownloadProgress::failed(browser, "", Some(e.to_string())),
-          );
-          continue;
-        }
-      }
-    } else {
-      // Get the latest release type for this browser
-      let release_types = match version_manager.get_browser_release_types(browser).await {
-        Ok(rt) => rt,
-        Err(e) => {
-          log::warn!(
-            "Browser release lookup failed browser={browser} err=\"{}\"",
-            crate::log_redaction::text(&e.to_string())
-          );
-          continue;
-        }
-      };
-
-      // Use stable version (the only release type for these browsers)
-      match release_types.stable {
-        Some(v) => v,
-        None => {
-          log::debug!("No stable version available for {browser} on this platform, skipping");
-          continue;
-        }
-      }
-    };
+    // The Fury core is pinned: the version to fetch is the one the app ships.
+    let version = crate::fury::release::FURY_VERSION.to_string();
 
     // Retry transient failures a few times. An attempt that stops moving is
     // dropped, so a hang anywhere in the pipeline (version resolution, a stalled
     // stream, extraction) cannot block the next browser forever. Only a stall
     // counts: a fixed limit cut off every slow connection in the middle of
-    // Wayfern's gigabyte.
+    // a large browser archive.
     const MAX_ATTEMPTS: u32 = 3;
     const ATTEMPT_STALL: std::time::Duration = std::time::Duration::from_secs(600);
     let mut succeeded = false;

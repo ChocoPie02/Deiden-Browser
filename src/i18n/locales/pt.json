@@ -622,9 +622,6 @@
     "browsersDownloading": "Os navegadores ainda estão sendo baixados. A criação de perfis ficará disponível assim que um download terminar.",
     "advancedOptions": "Opções avançadas",
     "moreOptions": "Mais opções",
-    "hourlyLimit": {
-      "reached": "Você atingiu o limite de novos perfis do seu plano. Poderá criar o próximo em cerca de {{minutes}} min."
-    },
     "group": {
       "notFound": "Nenhum grupo encontrado."
     },
@@ -2076,9 +2073,6 @@
     "fewer": "Menos",
     "more": "Mais",
     "namesHint": "Os perfis recebem os nomes {{name}} 1, {{name}} 2 e assim por diante, depois dos números já usados.",
-    "allowanceLeft_one": "Por enquanto, você pode criar mais {{count}}.",
-    "allowanceLeft_many": "Por enquanto, você pode criar mais {{count}}.",
-    "allowanceLeft_other": "Por enquanto, você pode criar mais {{count}}.",
     "progress": "Criando {{done}} de {{total}}",
     "stop": "Parar",
     "created_one": "{{count}} perfil criado",

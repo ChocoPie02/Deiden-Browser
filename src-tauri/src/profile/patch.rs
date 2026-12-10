@@ -132,7 +132,7 @@ impl ProfilePatch {
       let mode = match trimmed(mode) {
         None => None,
         Some(mode) => Some(
-          crate::wayfern_manager::WebRtcMode::parse(&mode)
+          crate::wayfern_config::WebRtcMode::parse(&mode)
             .ok_or_else(|| code("WEBRTC_MODE_INVALID"))?
             .switch_value()
             .to_string(),
@@ -318,7 +318,7 @@ mod tests {
   #[test]
   fn a_new_device_drops_the_stored_identity_and_nothing_else() {
     let mut profile = BrowserProfile {
-      wayfern_config: Some(crate::wayfern_manager::WayfernConfig {
+      wayfern_config: Some(crate::wayfern_config::WayfernConfig {
         identity_id: Some("id".into()),
         identity_overrides: Some("{}".into()),
         location: Some("{\"timezone\":\"Europe/Berlin\"}".into()),

@@ -5,13 +5,12 @@ use std::fs::{self, create_dir_all, File};
 use std::io;
 use std::path::{Path, PathBuf};
 
-use crate::downloaded_browsers_registry::DownloadedBrowsersRegistry;
 use crate::events;
 use crate::profile::types::{get_host_os, BrowserProfile, SyncMode};
 use crate::profile::ProfileManager;
 use crate::profile_import::report::ProfileImportReport;
 use crate::proxy_manager::PROXY_MANAGER;
-use crate::wayfern_manager::WayfernConfig;
+use crate::wayfern_config::WayfernConfig;
 
 /// Prefix for temp directories that hold extracted profile archives. Cleanup
 /// refuses to delete anything outside the system temp dir with this prefix.
@@ -106,8 +105,8 @@ struct ProfileImportProgress {
 }
 
 fn map_browser_type(_browser: &str) -> &str {
-  // Every import source maps to Wayfern — the only launchable engine.
-  "wayfern"
+  // Every import source maps to Fury, the only engine.
+  "fury"
 }
 
 /// Convert an importer error into the structured `{"code": …}` string the
@@ -328,18 +327,14 @@ struct BrowserSource {
 
 pub struct ProfileImporter {
   base_dirs: BaseDirs,
-  downloaded_browsers_registry: &'static DownloadedBrowsersRegistry,
   profile_manager: &'static ProfileManager,
-  wayfern_manager: &'static crate::wayfern_manager::WayfernManager,
 }
 
 impl ProfileImporter {
   fn new() -> Self {
     Self {
       base_dirs: BaseDirs::new().expect("Failed to get base directories"),
-      downloaded_browsers_registry: DownloadedBrowsersRegistry::instance(),
       profile_manager: ProfileManager::instance(),
-      wayfern_manager: crate::wayfern_manager::WayfernManager::instance(),
     }
   }
 
@@ -814,7 +809,7 @@ impl ProfileImporter {
       "yandex" => "Yandex Browser",
       "zen" => "Zen Browser",
 
-      "wayfern" => "Wayfern",
+      "fury" => "Fury",
       _ => "Unknown Browser",
     }
   }
@@ -949,7 +944,7 @@ impl ProfileImporter {
   #[allow(clippy::too_many_arguments)]
   pub async fn import_profile(
     &self,
-    app_handle: &tauri::AppHandle,
+    _app_handle: &tauri::AppHandle,
     source_path: &str,
     browser_type: &str,
     new_profile_name: &str,
@@ -1045,116 +1040,15 @@ impl ProfileImporter {
       }
     };
 
-    let version = match self.get_default_version_for_browser(mapped) {
-      Ok(version) => version,
-      Err(e) => {
-        let _ = fs::remove_dir_all(&new_profile_dir);
-        return Err(e);
-      }
-    };
-
-    let final_wayfern_config = if mapped == "wayfern" {
-      let mut config = wayfern_config.unwrap_or_default();
-      config.sanitize_launch_args().await;
-
-      // A caller-supplied device is a set of explicit field choices, not a
-      let supplied_device = config
-        .fingerprint
-        .take()
-        .and_then(|json| crate::wayfern_manager::WayfernManager::fingerprint_object(&json));
-
-      if let Some(ref proxy_id_val) = proxy_id {
-        if let Some(proxy_settings) = PROXY_MANAGER.get_proxy_settings_by_id(proxy_id_val) {
-          config.proxy = Some(crate::proxy_manager::ProxyManager::build_proxy_url(
-            &proxy_settings,
-          ));
-        }
-      }
-
-      if config.fingerprint.is_none() && config.identity_id.is_none() {
-        let temp_profile = BrowserProfile {
-          fury_config: None,
-          id: profile_id,
-          name: new_profile_name.to_string(),
-          browser: mapped.to_string(),
-          version: version.clone(),
-          proxy_id: proxy_id.clone(),
-          vpn_id: None,
-          launch_hook: None,
-          process_id: None,
-          last_launch: None,
-          release_type: "stable".to_string(),
-          wayfern_config: None,
-          group_id: None,
-          tags: Vec::new(),
-          note: None,
-          window_color: None,
-          sync_mode: SyncMode::Disabled,
-          encryption_salt: None,
-          last_sync: None,
-          host_os: None,
-          ephemeral: false,
-          temporary: false,
-          extension_group_id: None,
-          proxy_bypass_rules: Vec::new(),
-          created_by_id: None,
-          created_by_email: None,
-          dns_blocklist: None,
-          dns_server: None,
-          status_id: None,
-          start_urls: Vec::new(),
-          password_protected: false,
-          clear_on_close: false,
-          created_at: None,
-          updated_at: None,
-        };
-
-        match self
-          .wayfern_manager
-          .generate_fingerprint_config(app_handle, &temp_profile, &config)
-          .await
-        {
-          // geo_proxy_signature is intentionally left unset here: the first
-          // launch's signature-mismatch refresh verifies the location either way.
-          Ok(generated) => {
-            config.identity_id = Some(generated.identity_id);
-            config.location = generated.location;
-            config.identity_baseline = None;
-            config.fingerprint = None;
-          }
-          Err(e) => {
-            let _ = fs::remove_dir_all(&new_profile_dir);
-            return Err(
-              serde_json::json!({
-                "code": "INTERNAL_ERROR",
-                "params": { "detail": format!("Failed to generate fingerprint for imported profile '{new_profile_name}': {e}") }
-              })
-              .to_string()
-              .into(),
-            );
-          }
-        }
-      }
-
-      if let Some(object) = supplied_device {
-        let overrides =
-          crate::wayfern_manager::WayfernManager::overrides_from_explicit_fingerprint(&object);
-        if !overrides.is_empty() {
-          config.identity_overrides = serde_json::to_string(&overrides).ok();
-        }
-        if let Some(location) = crate::wayfern_manager::WayfernManager::location_of(&object) {
-          config.location = Some(location);
-        }
-      }
-
-      config.proxy = None;
-      Some(config)
-    } else {
-      None
-    };
+    // The persona follows the OS the import asked for, else this machine's.
+    let fury_config =
+      crate::fury::persona::FuryConfig::new(crate::profile::fury_migration::persona_for_os(
+        wayfern_config.as_ref().and_then(|c| c.os.as_deref()),
+      ));
+    let version = crate::fury::release::FURY_VERSION.to_string();
 
     let profile = BrowserProfile {
-      fury_config: None,
+      fury_config: Some(fury_config),
       id: profile_id,
       name: new_profile_name.to_string(),
       browser: mapped.to_string(),
@@ -1165,7 +1059,7 @@ impl ProfileImporter {
       process_id: None,
       last_launch: None,
       release_type: "stable".to_string(),
-      wayfern_config: final_wayfern_config,
+      wayfern_config: None,
       group_id,
       tags: Vec::new(),
       note: None,
@@ -1218,30 +1112,6 @@ impl ProfileImporter {
     }
 
     Ok((profile, report))
-  }
-
-  fn get_default_version_for_browser(
-    &self,
-    browser_type: &str,
-  ) -> Result<String, Box<dyn std::error::Error>> {
-    let downloaded_versions = self
-      .downloaded_browsers_registry
-      .get_downloaded_versions(browser_type);
-    let mut downloaded_versions = downloaded_versions;
-    downloaded_versions.sort_by(|a, b| crate::api_client::compare_versions(b, a));
-
-    if let Some(version) = downloaded_versions.first() {
-      return Ok(version.clone());
-    }
-
-    Err(
-      serde_json::json!({
-        "code": "BROWSER_NOT_DOWNLOADED",
-        "params": { "browser": self.get_browser_display_name(browser_type) }
-      })
-      .to_string()
-      .into(),
-    )
   }
 
   pub fn copy_directory_recursive(
@@ -1377,11 +1247,11 @@ mod tests {
 
   #[test]
   fn test_map_browser_type() {
-    assert_eq!(map_browser_type("chromium"), "wayfern");
-    assert_eq!(map_browser_type("brave"), "wayfern");
-    assert_eq!(map_browser_type("camoufox"), "wayfern");
-    assert_eq!(map_browser_type("wayfern"), "wayfern");
-    assert_eq!(map_browser_type("something_else"), "wayfern");
+    assert_eq!(map_browser_type("chromium"), "fury");
+    assert_eq!(map_browser_type("brave"), "fury");
+    assert_eq!(map_browser_type("camoufox"), "fury");
+    assert_eq!(map_browser_type("wayfern"), "fury");
+    assert_eq!(map_browser_type("something_else"), "fury");
   }
 
   #[test]
@@ -1466,25 +1336,6 @@ mod tests {
   }
 
   #[test]
-  fn test_get_default_version_for_browser_no_versions() {
-    let (importer, _temp_dir) = create_test_profile_importer();
-
-    // Use a browser name that is guaranteed to have no downloaded versions,
-    // since the global registry singleton may contain real data from the system.
-    let result = importer.get_default_version_for_browser("nonexistent_browser_xyz");
-    assert!(
-      result.is_err(),
-      "Should fail when no versions are available"
-    );
-
-    let error_msg = result.unwrap_err().to_string();
-    assert!(
-      error_msg.contains("BROWSER_NOT_DOWNLOADED"),
-      "Error should carry the BROWSER_NOT_DOWNLOADED code"
-    );
-  }
-
-  #[test]
   fn test_resolve_duplicate_name() {
     let mut taken: HashSet<String> = ["existing".to_string()].into_iter().collect();
 
@@ -1513,7 +1364,7 @@ mod tests {
     let profiles = importer.scan_folder(&profile_dir).unwrap();
     assert_eq!(profiles.len(), 1);
     assert_eq!(profiles[0].name, "my-profile");
-    assert_eq!(profiles[0].mapped_browser, "wayfern");
+    assert_eq!(profiles[0].mapped_browser, "fury");
   }
 
   #[test]

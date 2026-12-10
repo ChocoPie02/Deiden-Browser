@@ -5,7 +5,6 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use tokio_util::sync::CancellationToken;
 
-use crate::api_client::ApiClient;
 use crate::browser::{create_browser, BrowserType};
 use crate::browser_version_manager::DownloadInfo;
 use crate::events;
@@ -150,7 +149,6 @@ impl DownloadProgress {
 
 pub struct Downloader {
   client: Client,
-  api_client: &'static ApiClient,
   registry: &'static crate::downloaded_browsers_registry::DownloadedBrowsersRegistry,
   version_service: &'static crate::browser_version_manager::BrowserVersionManager,
   extractor: &'static crate::extraction::Extractor,
@@ -168,7 +166,6 @@ impl Downloader {
         .read_timeout(STREAM_IDLE_TIMEOUT)
         .build()
         .unwrap_or_else(|_| Client::new()),
-      api_client: ApiClient::instance(),
       registry: crate::downloaded_browsers_registry::DownloadedBrowsersRegistry::instance(),
       version_service: crate::browser_version_manager::BrowserVersionManager::instance(),
       extractor: crate::extraction::Extractor::instance(),
@@ -183,7 +180,6 @@ impl Downloader {
   pub fn new_for_test() -> Self {
     Self {
       client: Client::new(),
-      api_client: ApiClient::instance(),
       registry: crate::downloaded_browsers_registry::DownloadedBrowsersRegistry::instance(),
       version_service: crate::browser_version_manager::BrowserVersionManager::instance(),
       extractor: crate::extraction::Extractor::instance(),
@@ -240,97 +236,13 @@ impl Downloader {
     &self,
     browser_type: BrowserType,
     version: &str,
-    download_info: &DownloadInfo,
+    _download_info: &DownloadInfo,
   ) -> Result<String, Box<dyn std::error::Error + Send + Sync>> {
     match browser_type {
-      BrowserType::Wayfern => {
-        // For Wayfern, get the download URL from version.json
-        let version_info = self
-          .api_client
-          .fetch_wayfern_version_with_caching(true)
-          .await?;
-
-        // Never substitute: downloading the current build into the requested
-        // version's directory would register a mislabeled install.
-        if version_info.version != version {
-          return Err(
-            serde_json::json!({
-              "code": "WAYFERN_VERSION_NOT_AVAILABLE",
-              "params": { "requested": version, "current": version_info.version }
-            })
-            .to_string()
-            .into(),
-          );
-        }
-
-        // Take the build that the local file name was made for, so the name and the bytes always
-        // describe the same platform.
-        let download_url =
-          crate::browser_version_manager::wayfern_slot_of_archive(&download_info.filename, version)
-            .and_then(|slot| version_info.downloads.get(slot).cloned().flatten())
-            .ok_or_else(|| {
-              let (os, arch) = Self::get_platform_info();
-              format!(
-                "No compatible download found for Wayfern on {os}/{arch}. Available platforms: {}",
-                version_info
-                  .downloads
-                  .iter()
-                  .filter_map(|(k, v)| if v.is_some() { Some(k.as_str()) } else { None })
-                  .collect::<Vec<_>>()
-                  .join(", ")
-              )
-            })?;
-
-        Ok(download_url)
-      }
       BrowserType::Fury => Ok(crate::fury::release::download_url(
         &crate::fury::release::pinned_core_for_version(version)?,
       )),
-      BrowserType::Camoufox => {
-        // Camoufox releases live on GitHub; the API returns a flat list of
-        // assets per tag. Fetch the latest, pick the asset matching host
-        // (os, arch), verify version matches what was requested.
-        let version_info = self
-          .api_client
-          .fetch_camoufox_version_with_caching(true)
-          .await?;
-        if version_info.version != version {
-          return Err(
-            serde_json::json!({
-              "code": "CAMOUFOX_VERSION_NOT_AVAILABLE",
-              "params": { "requested": version, "current": version_info.version }
-            })
-            .to_string()
-            .into(),
-          );
-        }
-        let (os, arch) = Self::get_platform_info();
-        let slot = crate::camoufox::camoufox_slot_for(&os, &arch)
-          .ok_or_else(|| format!("No Camoufox download available for host {os}/{arch}"))?;
-        version_info
-          .downloads
-          .get(&slot)
-          .cloned()
-          .flatten()
-          .ok_or_else(|| {
-            format!(
-              "Camoufox slot '{slot}' is empty in the release manifest. Available: {}",
-              version_info
-                .downloads
-                .iter()
-                .filter_map(|(k, v)| if v.is_some() { Some(k.as_str()) } else { None })
-                .collect::<Vec<_>>()
-                .join(", ")
-            )
-          })
-          .map_err(Into::into)
-      }
     }
-  }
-
-  /// Get platform and architecture information
-  fn get_platform_info() -> (String, String) {
-    crate::browser_version_manager::host_platform()
   }
 
   pub async fn download_browser<R: tauri::Runtime>(
@@ -349,19 +261,11 @@ impl Downloader {
       .resolve_download_url(browser_type.clone(), version, download_info)
       .await?;
 
-    // Every browser asset is published with a `<asset>.sha256` sidecar. Fetch
-    // it before the transfer starts: an asset nobody can verify costs one small
-    // request to reject here, or a wasted gigabyte to reject later.
-    // The Fury core is pinned: its hash ships in the app, not beside the asset.
-    let expected_sha256 = if browser_type == BrowserType::Fury {
-      crate::fury::release::pinned_core_for_version(version)?
-        .sha256
-        .to_string()
-    } else {
-      self
-        .fetch_expected_archive_checksum(&download_url, browser_type.display_name(), version)
-        .await?
-    };
+    // The Fury core is pinned: its hash ships in the app, so an asset that
+    // does not match is rejected before it is extracted.
+    let expected_sha256 = crate::fury::release::pinned_core_for_version(version)?
+      .sha256
+      .to_string();
 
     let file_path = self
       .stream_download(
@@ -398,68 +302,6 @@ impl Downloader {
     .await?;
 
     Ok(file_path)
-  }
-
-  /// Fetch `<asset>.sha256` and return the digest it publishes for the asset.
-  /// Every failure mode maps to `BROWSER_CHECKSUM_UNAVAILABLE`; the specifics
-  /// go to the log.
-  async fn fetch_expected_archive_checksum(
-    &self,
-    download_url: &str,
-    browser: &str,
-    version: &str,
-  ) -> Result<String, Box<dyn std::error::Error + Send + Sync>> {
-    let unavailable = || -> Box<dyn std::error::Error + Send + Sync> {
-      serde_json::json!({
-        "code": "BROWSER_CHECKSUM_UNAVAILABLE",
-        "params": { "browser": browser, "version": version }
-      })
-      .to_string()
-      .into()
-    };
-
-    let sidecar_url = checksum_sidecar_url(download_url);
-    let response = match self
-      .client
-      .get(&sidecar_url)
-      .header("User-Agent", DOWNLOAD_USER_AGENT)
-      .send()
-      .await
-    {
-      Ok(response) if response.status().is_success() => response,
-      Ok(response) => {
-        log::warn!(
-          "Checksum sidecar request failed browser={browser} version={version} status={}",
-          response.status().as_u16()
-        );
-        return Err(unavailable());
-      }
-      Err(e) => {
-        log::warn!(
-          "Checksum sidecar request failed browser={browser} version={version} err=\"{}\"",
-          crate::log_redaction::text(&e.to_string())
-        );
-        return Err(crate::system_proxy::explain(&e).map_or_else(unavailable, Into::into));
-      }
-    };
-
-    let sidecar_text = match response.text().await {
-      Ok(text) => text,
-      Err(e) => {
-        log::warn!("Checksum sidecar read failed browser={browser} version={version} err=\"{e}\"");
-        return Err(unavailable());
-      }
-    };
-
-    let asset_name = asset_filename_from_url(download_url);
-    let Some(expected) = crate::checksum::parse_sidecar_digest(&sidecar_text, asset_name) else {
-      log::warn!(
-        "Checksum sidecar has no digest for the asset browser={browser} version={version} asset={}",
-        Plain(asset_name)
-      );
-      return Err(unavailable());
-    };
-    Ok(expected)
   }
 
   async fn stream_download(
@@ -770,46 +612,11 @@ impl Downloader {
     browser_str: String,
     version: String,
   ) -> Result<String, Box<dyn std::error::Error + Send + Sync>> {
-    // Wayfern's terms gate Wayfern downloads only once Wayfern is on disk; the
-    // Fury core has no terms of its own.
-    let terms_manager = crate::wayfern_terms::WayfernTermsManager::instance();
-    if browser_str != "fury"
-      && terms_manager.is_wayfern_downloaded()
-      && !terms_manager.is_terms_accepted()
-    {
-      return Err("Please accept Wayfern Terms and Conditions before downloading browsers".into());
-    }
-
     // Validate the browser type before touching the in-flight maps so a bad
     // request can't leave state behind.
     let browser_type =
       BrowserType::from_str(&browser_str).map_err(|e| format!("Invalid browser type: {e}"))?;
     let browser = create_browser(browser_type.clone());
-
-    // For Wayfern, only the currently published version can be fetched.
-    // Requesting any other not-yet-downloaded version is an error — silently
-    // substituting the latest would install a version the caller never asked
-    // for while the response still echoes the requested one. The fetch must
-    // succeed too: proceeding unverified would let resolve_download_url fetch
-    // the current build into the requested version's directory (a mislabeled
-    // install), and that URL resolution needs the same endpoint anyway.
-    if browser_str == "wayfern" && !self.registry.is_browser_downloaded(&browser_str, &version) {
-      let info = self
-        .api_client
-        .fetch_wayfern_version_with_caching(true)
-        .await
-        .map_err(|e| format!("Failed to determine the current Wayfern version: {e}"))?;
-      if info.version != version {
-        return Err(
-          serde_json::json!({
-            "code": "WAYFERN_VERSION_NOT_AVAILABLE",
-            "params": { "requested": version, "current": info.version }
-          })
-          .to_string()
-          .into(),
-        );
-      }
-    }
 
     let started = std::time::Instant::now();
     // Check if this browser-version pair is already being downloaded
@@ -1159,25 +966,6 @@ impl Downloader {
   }
 }
 
-/// Offset of a URL's query or fragment, or its length when it has neither.
-fn url_path_end(url: &str) -> usize {
-  url.find(['?', '#']).unwrap_or(url.len())
-}
-
-/// The `<asset>.sha256` published next to every browser asset. Any query or
-/// fragment stays at the end so a signed URL keeps working.
-fn checksum_sidecar_url(download_url: &str) -> String {
-  let (base, suffix) = download_url.split_at(url_path_end(download_url));
-  format!("{base}.sha256{suffix}")
-}
-
-/// Last path segment of `url`. This is the name a `sha256sum` sidecar records,
-/// and it is not the local filename: the local one is built from the running
-/// platform, while this one is whatever the publisher called the asset.
-fn asset_filename_from_url(url: &str) -> &str {
-  url[..url_path_end(url)].rsplit('/').next().unwrap_or("")
-}
-
 /// Compare the finished archive against the digest published beside it. A
 /// mismatch means the bytes on disk are not the asset the manifest promised,
 /// so the file is deleted instead of being handed to the extractor.
@@ -1485,111 +1273,6 @@ mod tests {
     let path = temp_dir.path().join("archive.zip");
     std::fs::write(&path, bytes).unwrap();
     crate::checksum::sha256_file(&path).unwrap()
-  }
-
-  #[test]
-  fn test_checksum_sidecar_url_appends_to_the_asset_path() {
-    assert_eq!(
-      checksum_sidecar_url("https://download.wayfern.com/wayfern-151_windows_x64.zip"),
-      "https://download.wayfern.com/wayfern-151_windows_x64.zip.sha256"
-    );
-    // A signed URL keeps its query, so the sidecar stays reachable.
-    assert_eq!(
-      checksum_sidecar_url("https://cdn.example.com/a.zip?token=abc&exp=1"),
-      "https://cdn.example.com/a.zip.sha256?token=abc&exp=1"
-    );
-    assert_eq!(
-      checksum_sidecar_url("https://cdn.example.com/a.zip#frag"),
-      "https://cdn.example.com/a.zip.sha256#frag"
-    );
-  }
-
-  #[test]
-  fn test_asset_filename_from_url_takes_the_publisher_name() {
-    // Deliberately different from the local filename, which is built from the
-    // running platform and would never match a sidecar entry.
-    assert_eq!(
-      asset_filename_from_url("https://download.wayfern.com/wayfern-151.0.7922.71_windows_x64.zip"),
-      "wayfern-151.0.7922.71_windows_x64.zip"
-    );
-    assert_eq!(
-      asset_filename_from_url("https://cdn.example.com/dir/a.tar.xz?token=abc"),
-      "a.tar.xz"
-    );
-    assert_eq!(asset_filename_from_url("https://cdn.example.com/"), "");
-  }
-
-  #[tokio::test]
-  async fn test_fetch_expected_archive_checksum_reads_the_sidecar() {
-    let server = MockServer::start().await;
-    let downloader = Downloader::new_for_test();
-    let digest = digest_of(ARCHIVE_BODY);
-
-    Mock::given(method("GET"))
-      .and(path("/wayfern-151_windows_x64.zip.sha256"))
-      .respond_with(
-        ResponseTemplate::new(200)
-          .set_body_string(format!("{digest}  wayfern-151_windows_x64.zip\n")),
-      )
-      .mount(&server)
-      .await;
-
-    let url = format!("{}/wayfern-151_windows_x64.zip", server.uri());
-    let expected = downloader
-      .fetch_expected_archive_checksum(&url, "wayfern", "151")
-      .await
-      .expect("sidecar should resolve");
-
-    assert_eq!(expected, digest);
-  }
-
-  #[tokio::test]
-  async fn test_fetch_expected_archive_checksum_fails_when_the_sidecar_is_missing() {
-    let server = MockServer::start().await;
-    let downloader = Downloader::new_for_test();
-
-    Mock::given(method("GET"))
-      .and(path("/wayfern-151_windows_x64.zip.sha256"))
-      .respond_with(ResponseTemplate::new(404))
-      .mount(&server)
-      .await;
-
-    let url = format!("{}/wayfern-151_windows_x64.zip", server.uri());
-    let error = downloader
-      .fetch_expected_archive_checksum(&url, "wayfern", "151")
-      .await
-      .expect_err("an unverifiable asset must not be downloaded")
-      .to_string();
-
-    assert!(
-      error.contains("BROWSER_CHECKSUM_UNAVAILABLE") && error.contains("151"),
-      "expected a coded, translatable error, got: {error}"
-    );
-  }
-
-  #[tokio::test]
-  async fn test_fetch_expected_archive_checksum_rejects_a_sidecar_without_a_digest() {
-    let server = MockServer::start().await;
-    let downloader = Downloader::new_for_test();
-
-    // A CDN that answers 200 with an error page must not be read as a digest.
-    Mock::given(method("GET"))
-      .and(path("/wayfern-151_windows_x64.zip.sha256"))
-      .respond_with(ResponseTemplate::new(200).set_body_string("<!doctype html><title>404</title>"))
-      .mount(&server)
-      .await;
-
-    let url = format!("{}/wayfern-151_windows_x64.zip", server.uri());
-    let error = downloader
-      .fetch_expected_archive_checksum(&url, "wayfern", "151")
-      .await
-      .expect_err("an unparsable sidecar must not pass")
-      .to_string();
-
-    assert!(
-      error.contains("BROWSER_CHECKSUM_UNAVAILABLE"),
-      "expected a coded error, got: {error}"
-    );
   }
 
   #[tokio::test]

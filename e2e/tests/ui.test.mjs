@@ -7433,7 +7433,7 @@ test("Pro users can edit and save launch arguments in each profile", async () =>
   );
 });
 
-test("the create dialog warns past a soft allowance, holds at a hard one, and never offers more profiles than fit", async () => {
+test("the create dialog keeps its footer still and never offers more profiles than one batch makes", async () => {
   await withApp(
     "ui-profile-hourly-limit",
     async (app) => {
@@ -7472,57 +7472,8 @@ test("the create dialog warns past a soft allowance, holds at a hard one, and ne
         );
       };
 
-      // Limit reached: Create is disabled and the dialog says when, without a
-      // number of profiles.
-      await stubCommand(app, "get_profile_creation_allowance", {
-        retry_after_secs: 1_200,
-        remaining: 0,
-      });
-      await openProfileCreation(app);
-      await app.fillSelector("#profile-name", "Capped profile");
-      await app.waitFor(async () => (await createDisabled()) === true, {
-        description: "Create disabled at the limit",
-      });
-      await app.waitForText(
-        en.createProfile.hourlyLimit.reached.replace("{{minutes}}", "20"),
-      );
-      assert.doesNotMatch(
-        en.createProfile.hourlyLimit.reached,
-        /\{\{limit\}\}/,
-      );
-      assert.equal((await stepper()).more, true);
-      await closeDialog();
-
-      // Three left: the stepper stops at three and says why.
-      await stubCommand(app, "get_profile_creation_allowance", {
-        retry_after_secs: null,
-        remaining: 3,
-      });
-      await openProfileCreation(app);
-      await app.fillSelector("#profile-name", "Three left");
-      for (let i = 0; i < 2; i += 1) {
-        await app.clickSelector('[data-slot="profile-count-more"]');
-      }
-      await app.waitFor(async () => (await stepper()).value === "3", {
-        description: "count at the allowance",
-      });
-      let state = await stepper();
-      assert.equal(state.more, true, "+ stops at the allowance");
-      await typeCount(9, 3);
-      state = await stepper();
-      assert.equal(
-        state.stressed,
-        en.templates.allowanceLeft_other.replace("{{count}}", "3"),
-      );
-      assert.equal(await createDisabled(), false);
-      await closeDialog();
-
-      // A large allowance: nothing in the footer moves from one profile to a
-      // hundred, and a hundred is the most one batch makes.
-      await stubCommand(app, "get_profile_creation_allowance", {
-        retry_after_secs: null,
-        remaining: 100,
-      });
+      // Nothing in the footer moves from one profile to a hundred, and a
+      // hundred is the most one batch makes.
       await openProfileCreation(app);
       await app.fillSelector("#profile-name", "Many");
       await app.waitFor(async () => (await createDisabled()) === false, {
@@ -7538,7 +7489,7 @@ test("the create dialog warns past a soft allowance, holds at a hard one, and ne
         );
       }
       await typeCount(250, 100);
-      state = await stepper();
+      const state = await stepper();
       assert.equal(state.more, true, "+ stops at a hundred");
       assert.equal(
         state.stressed,

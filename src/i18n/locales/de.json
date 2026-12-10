@@ -621,9 +621,6 @@
     "browsersDownloading": "Browser werden noch heruntergeladen. Profile können erstellt werden, sobald ein Download abgeschlossen ist.",
     "advancedOptions": "Erweiterte Optionen",
     "moreOptions": "Weitere Optionen",
-    "hourlyLimit": {
-      "reached": "Sie haben das Limit Ihres Tarifs für neue Profile erreicht. Das nächste können Sie in etwa {{minutes}} Min. erstellen."
-    },
     "group": {
       "notFound": "Keine Gruppen gefunden."
     },
@@ -2063,8 +2060,6 @@
     "fewer": "Weniger",
     "more": "Mehr",
     "namesHint": "Die Profile heißen {{name}} 1, {{name}} 2 und so weiter, nach den bereits verwendeten Nummern.",
-    "allowanceLeft_one": "Sie können vorerst noch {{count}} erstellen.",
-    "allowanceLeft_other": "Sie können vorerst noch {{count}} erstellen.",
     "progress": "Erstelle {{done}} von {{total}}",
     "stop": "Stoppen",
     "created_one": "{{count}} Profil erstellt",

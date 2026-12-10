@@ -296,7 +296,7 @@ impl CookieManager {
     let profile_data_path = profile.get_profile_data_path(profiles_dir);
 
     match profile.browser.as_str() {
-      "wayfern" => {
+      "fury" => {
         let path = Self::wayfern_cookie_path(&profile_data_path);
         if path.exists() {
           Ok(path)
@@ -322,7 +322,7 @@ impl CookieManager {
     let profile_data_path = profile.get_profile_data_path(profiles_dir);
 
     match profile.browser.as_str() {
-      "wayfern" => {
+      "fury" => {
         let path = Self::wayfern_cookie_path(&profile_data_path);
         if !path.exists() {
           Self::create_empty_chrome_cookies_db(&path)?;
@@ -651,7 +651,7 @@ impl CookieManager {
     let db_path = Self::get_cookie_db_path(profile, &profiles_dir)?;
 
     let cookies = match profile.browser.as_str() {
-      "wayfern" => {
+      "fury" => {
         let key = Self::get_chrome_encryption_key(profile, &profiles_dir);
         Self::read_chrome_cookies(&db_path, key.as_ref())?
       }
@@ -749,7 +749,7 @@ impl CookieManager {
     // A profile that has never run has no cookie store yet, which is no
     // cookies rather than a failure. A protected profile's store is sealed,
     // so its absence there says nothing.
-    if profile.browser == "wayfern"
+    if profile.browser == "fury"
       && !profile.password_protected
       && !Self::wayfern_cookie_path(&profile.get_profile_data_path(&profiles_dir)).exists()
     {
@@ -772,7 +772,7 @@ impl CookieManager {
     let conn = Self::open_cookie_db_readonly(&db_path)?;
 
     let (count_sql, domain_sql) = match profile.browser.as_str() {
-      "wayfern" => (
+      "fury" => (
         "SELECT COUNT(*) FROM cookies",
         "SELECT host_key, COUNT(*) FROM cookies GROUP BY host_key ORDER BY COUNT(*) DESC, host_key ASC",
       ),
@@ -846,7 +846,7 @@ impl CookieManager {
 
     let source_db_path = Self::get_cookie_db_path(source, &profiles_dir)?;
     let all_cookies = match source.browser.as_str() {
-      "wayfern" => {
+      "fury" => {
         let key = Self::get_chrome_encryption_key(source, &profiles_dir);
         Self::read_chrome_cookies(&source_db_path, key.as_ref())?
       }
@@ -917,7 +917,7 @@ impl CookieManager {
       };
 
       let write_result = match target.browser.as_str() {
-        "wayfern" => {
+        "fury" => {
           Self::write_chrome_cookies(&target_db_path, &cookies_to_copy, CookieWriteMode::Merge)
         }
         _ => {
@@ -1148,7 +1148,7 @@ impl CookieManager {
     cookies: &[UnifiedCookie],
     mode: CookieWriteMode,
   ) -> Result<CookieWriteCounts, String> {
-    if profile.browser.as_str() != "wayfern" {
+    if profile.browser.as_str() != "fury" {
       return Err(crate::backend_error_with_detail(
         "COOKIE_DB_UNAVAILABLE",
         format!("unsupported browser: {}", profile.browser),
@@ -1236,7 +1236,7 @@ mod tests {
     let profile = BrowserProfile {
       id: uuid::Uuid::new_v4(),
       name: "never ran".to_string(),
-      browser: "wayfern".to_string(),
+      browser: "fury".to_string(),
       ..Default::default()
     };
     ProfileManager::instance().save_profile(&profile).unwrap();

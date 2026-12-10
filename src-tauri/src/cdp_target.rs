@@ -270,7 +270,7 @@ async fn local_cdp_port(profile: &BrowserProfile, patience: Patience) -> Option<
     if attempt > 0 {
       tokio::time::sleep(Duration::from_secs(1)).await;
     }
-    if let Some(port) = crate::wayfern_manager::WayfernManager::instance()
+    if let Some(port) = crate::browser_registry::BrowserRegistry::instance()
       .cdp_port_for_profile(profile)
       .await
     {

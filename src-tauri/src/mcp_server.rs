@@ -10635,41 +10635,20 @@ impl McpServer {
       })?;
 
     let fingerprint_info = match profile.browser.as_str() {
-      "wayfern" => {
-        let config = profile.wayfern_config.as_ref().cloned().unwrap_or_default();
-        let fingerprint = crate::wayfern_manager::WayfernManager::instance()
-          .profile_fingerprint(profile)
-          .await
-          .map_err(|e| McpError {
-            code: -32000,
-            message: format!("Failed to read the fingerprint: {e}"),
-            data: None,
-          })?;
+      "fury" => {
+        let config = profile.fury_config.as_ref();
         serde_json::json!({
-          "browser": "wayfern",
-          "fingerprint": fingerprint,
-          "identity_id": config.identity_id,
-          "identity_overrides": config.identity_overrides,
-          "location": config.location,
-          "os": config.os,
-          "randomize_fingerprint_on_launch": config.randomize_fingerprint_on_launch,
-          "screen_max_width": config.screen_max_width,
-          "screen_max_height": config.screen_max_height,
-          "screen_min_width": config.screen_min_width,
-          "screen_min_height": config.screen_min_height,
-          // The launch behaviour an agent can also set through
-          // `update_profile_fingerprint`, reported here so it never has to
-          // guess what a profile will do when it starts.
-          "restore_session": config.restore_session,
-          "webrtc_mode": config.webrtc_mode,
-          "camera_file": config.camera_file,
-          "camera_crop": config.camera_crop,
+          "browser": "fury",
+          "persona": config.map(|c| c.persona.id.clone()),
+          "os": config.map(|c| c.persona.os.name.clone()),
+          "seed": config.map(|c| c.seed),
+          "fingerprint": crate::fury::persona::profile_fingerprint(profile),
         })
       }
       _ => {
         return Err(McpError {
           code: -32000,
-          message: "MCP only supports Wayfern profiles".to_string(),
+          message: "MCP only supports Fury profiles".to_string(),
           data: None,
         })
       }
@@ -10705,7 +10684,7 @@ impl McpServer {
       .get("restore_session")
       .and_then(serde_json::Value::as_bool);
     let webrtc_mode = match arguments.get("webrtc_mode").and_then(|v| v.as_str()) {
-      Some(mode) if crate::wayfern_manager::WebRtcMode::parse(mode).is_some() => {
+      Some(mode) if crate::wayfern_config::WebRtcMode::parse(mode).is_some() => {
         Some(mode.to_string())
       }
       Some(mode) => {
@@ -14102,10 +14081,6 @@ mod profile_tools;
 mod script_tools;
 
 #[cfg(test)]
-#[path = "mcp_server_browser_tests.rs"]
-mod browser_tests;
-
-#[cfg(test)]
 #[path = "mcp_server_fleet_tests.rs"]
 mod fleet_tests;
 
@@ -14523,7 +14498,7 @@ mod tests {
     let eligible = || BrowserProfile {
       id: uuid::Uuid::nil(),
       name: "warm me".to_string(),
-      browser: "wayfern".to_string(),
+      browser: "fury".to_string(),
       version: "latest".to_string(),
       sync_mode: SyncMode::Regular,
       host_os: Some("macos".to_string()),
@@ -16089,7 +16064,7 @@ mod tests {
       "the modes offered must be the modes the launcher understands"
     );
     // A mode the launcher would silently read as `auto` is refused instead.
-    assert!(crate::wayfern_manager::WebRtcMode::parse("sideways").is_none());
+    assert!(crate::wayfern_config::WebRtcMode::parse("sideways").is_none());
   }
 
   #[tokio::test]
@@ -16261,7 +16236,7 @@ mod tests {
       BrowserProfile {
         id: uuid::Uuid::nil(),
         name: "p".to_string(),
-        browser: "wayfern".to_string(),
+        browser: "fury".to_string(),
         version: "158.0.8127.37".to_string(),
         ..Default::default()
       },
@@ -17650,7 +17625,7 @@ mod tests {
     let profile = BrowserProfile {
       id: uuid::Uuid::new_v4(),
       name: "cloud tabs".to_string(),
-      browser: "wayfern".to_string(),
+      browser: "fury".to_string(),
       ..Default::default()
     };
     let profile_id = profile.id.to_string();

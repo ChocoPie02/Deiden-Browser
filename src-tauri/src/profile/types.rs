@@ -1,4 +1,4 @@
-use crate::wayfern_manager::WayfernConfig;
+use crate::wayfern_config::WayfernConfig;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
@@ -148,38 +148,50 @@ impl BrowserProfile {
       .or_else(|| self.wayfern_config.as_ref().and_then(|c| c.os.as_deref()))
   }
 
-  /// Whether this profile's directory runs on every supported OS, whichever OS
-  /// wrote it. True for Wayfern; other browsers stay on the OS that created
-  /// their profile.
+  /// Whether the app drives this profile's browser over CDP (Fury).
   pub fn drives_over_cdp(&self) -> bool {
-    matches!(self.browser.as_str(), "wayfern" | "fury")
+    self.browser == "fury"
   }
 
+  /// Whether this profile's directory runs on every supported OS, whichever OS
+  /// wrote it. True for Fury, whose fingerprint is its persona; other browsers
+  /// stay on the OS that created their profile.
   pub fn runs_on_any_os(&self) -> bool {
-    self.browser == "wayfern"
+    self.browser == "fury"
   }
 
   /// The host OS a remote session or a cookie-bot run is scheduled on, or
   /// `None` when the profile cannot be scheduled.
   ///
-  /// A profile that runs on every OS goes to a Linux host, which presents the
-  /// fingerprint's `os`, else the OS of the machine that created the profile.
-  /// Unlike `native_os` there is no fallback to this machine, which is not the
-  /// host, and a `host_os` that is not a real machine counts as unknown: with
-  /// neither OS the profile has none to present and no host. Any other profile
-  /// goes to the OS that created it.
+  /// A Fury profile goes to a host of its persona's OS (the core runs on
+  /// Windows and macOS), else of the machine that created it. Unlike
+  /// `native_os` there is no fallback to this machine, which is not the host,
+  /// and a `host_os` that is not a real machine counts as unknown. Any other
+  /// profile goes to the OS that created it.
   pub fn remote_platform(&self) -> Option<&str> {
     if self.runs_on_any_os() {
-      let fingerprint_os = self.wayfern_config.as_ref().and_then(|c| c.os.as_deref());
-      let creating_os = self.host_os.as_deref().filter(|os| is_host_os(os));
-      return fingerprint_os.or(creating_os).map(|_| "linux");
+      return self
+        .persona_os()
+        .or_else(|| self.host_os.as_deref().filter(|os| is_host_os(os)));
     }
     self.resolved_os()
   }
 
+  /// The OS the Fury persona presents, as a host OS name.
+  pub fn persona_os(&self) -> Option<&'static str> {
+    let platform = &self.fury_config.as_ref()?.persona.os.ch_platform;
+    if platform.eq_ignore_ascii_case("macOS") {
+      Some("macos")
+    } else if platform.eq_ignore_ascii_case("Windows") {
+      Some("windows")
+    } else {
+      None
+    }
+  }
+
   /// Returns true when the profile cannot run here because a browser bound to
-  /// its OS created it on a different OS. A Wayfern profile is never cross-OS:
-  /// it syncs its data and launches on every OS.
+  /// its OS created it on a different OS. A Fury profile is never cross-OS:
+  /// it syncs its data and launches on every OS the core runs on.
   pub fn is_cross_os(&self) -> bool {
     if self.runs_on_any_os() {
       return false;
@@ -254,23 +266,25 @@ mod tests {
     }
   }
 
+  fn fury_profile(persona: &str, host_os: Option<&str>) -> BrowserProfile {
+    BrowserProfile {
+      fury_config: Some(crate::fury::persona::FuryConfig::new(
+        crate::fury::persona::builtin_persona(persona).unwrap(),
+      )),
+      ..profile_from("fury", host_os)
+    }
+  }
+
   #[test]
-  fn a_wayfern_profile_from_another_os_is_not_cross_os() {
+  fn a_fury_profile_from_another_os_is_not_cross_os() {
     for os in ["macos", "windows", "linux"] {
-      let profile = profile_from("wayfern", Some(os));
+      let profile = profile_from("fury", Some(os));
       assert!(profile.runs_on_any_os());
       assert!(
         !profile.is_cross_os(),
-        "a Wayfern profile created on {os} must run here"
+        "a Fury profile created on {os} must run here"
       );
     }
-    // A claimed OS with no recorded creating machine is not a reason either.
-    let mut claimed = profile_from("wayfern", None);
-    claimed.wayfern_config = Some(WayfernConfig {
-      os: Some(other_host_os().to_string()),
-      ..WayfernConfig::default()
-    });
-    assert!(!claimed.is_cross_os());
   }
 
   #[test]
@@ -283,26 +297,22 @@ mod tests {
   }
 
   #[test]
-  fn a_profile_that_runs_on_any_os_is_scheduled_on_linux_only_with_an_os_to_present() {
-    for os in ["macos", "windows", "linux"] {
-      assert_eq!(
-        profile_from("wayfern", Some(os)).remote_platform(),
-        Some("linux"),
-        "a Wayfern profile created on {os} runs on a Linux host"
-      );
-    }
-    let mut mobile = profile_from("wayfern", None);
-    mobile.wayfern_config = Some(WayfernConfig {
-      os: Some("android".to_string()),
-      ..WayfernConfig::default()
-    });
-    assert_eq!(mobile.remote_platform(), Some("linux"));
+  fn a_fury_profile_is_scheduled_on_its_personas_os() {
+    let mac = fury_profile("macos-15-m-series-1728x1117", Some("windows"));
+    assert_eq!(mac.remote_platform(), Some("macos"));
+    let windows = fury_profile("windows-11-rtx4060-1920x1080", Some("macos"));
+    assert_eq!(windows.remote_platform(), Some("windows"));
 
+    // Without a persona, the creating machine decides.
+    assert_eq!(
+      profile_from("fury", Some("macos")).remote_platform(),
+      Some("macos")
+    );
     // Nothing says which OS the profile is, so no host can run it.
-    assert_eq!(profile_from("wayfern", None).remote_platform(), None);
+    assert_eq!(profile_from("fury", None).remote_platform(), None);
     // A fingerprint OS stored as the creating machine is not a machine.
     assert_eq!(
-      profile_from("wayfern", Some("android")).remote_platform(),
+      profile_from("fury", Some("android")).remote_platform(),
       None
     );
 
@@ -317,11 +327,11 @@ mod tests {
   #[test]
   fn native_os_is_the_creating_machine_not_this_one() {
     let other = other_host_os();
-    assert_eq!(profile_from("wayfern", Some(other)).native_os(), other);
-    assert_eq!(profile_from("wayfern", None).native_os(), get_host_os());
+    assert_eq!(profile_from("fury", Some(other)).native_os(), other);
+    assert_eq!(profile_from("fury", None).native_os(), get_host_os());
     // A fingerprint OS stored by mistake is not a machine.
     assert_eq!(
-      profile_from("wayfern", Some("android")).native_os(),
+      profile_from("fury", Some("android")).native_os(),
       get_host_os()
     );
   }

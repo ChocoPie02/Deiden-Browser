@@ -138,7 +138,7 @@ mod tests {
     }))
     .unwrap();
     if let Some(os) = os {
-      profile.wayfern_config = Some(crate::wayfern_manager::WayfernConfig {
+      profile.wayfern_config = Some(crate::wayfern_config::WayfernConfig {
         os: Some(os.to_string()),
         ..Default::default()
       });
