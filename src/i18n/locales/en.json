@@ -2889,17 +2889,16 @@
       "feedback": "Send feedback",
       "feedbackHint": "Report a bug or share an idea",
       "previews": "Live previews",
-      "previewsHint": "Every running profile at a glance",
-      "scripts": "Scripts",
-      "scriptsHint": "Automation flows on this device"
+      "previewsHint": "Every running profile at a glance"
     },
     "network": "Network",
     "integrations": "Integrations",
-    "account": "Account",
+    "account": "Server",
     "cookieBot": "Cookie Bot",
     "cookieBotRunning": "Cookie Bot: running",
     "agent": "Agent",
-    "agentWaiting": "Agent, requests waiting: {{count}}"
+    "agentWaiting": "Agent, requests waiting: {{count}}",
+    "scripts": "Scripts"
   },
   "pageTitle": {
     "proxies": "Network",
@@ -2969,7 +2968,8 @@
       "connectionStatus": "Connection:",
       "statusUnknown": "Untested",
       "testConnection": "Test connection",
-      "disconnect": "Disconnect"
+      "disconnect": "Disconnect",
+      "setupHint": "Run deiden-sync on a machine you control (Docker image or binary, see deiden-sync/README.md), then enter its URL and the token it was started with."
     },
     "deviceOrdinal": "{{ordinal}} of {{count}}",
     "automationPrimaryOnly": "Browser automation runs only on your primary device (Device 1). Sign out there to use it here.",
@@ -3013,11 +3013,9 @@
     "seePlans": "See plans",
     "manageSubscription": "Manage subscription",
     "hoursLeftOf": "{{left}} h left of {{total}} h",
-    "benefits": {
-      "sync": "Sync profiles, proxies and groups between your devices",
-      "backup": "Keep an encrypted copy of your profiles in the cloud",
-      "team": "Share profiles with your team",
-      "remote": "Run profiles in the cloud and keep their cookies warm with Cookie Bot"
+    "legacyCloud": {
+      "title": "Signed in to a Deiden cloud account",
+      "body": "Deiden now syncs only with your own server. Sign out of {{email}} to connect this device to it."
     }
   },
   "shortcutsPage": {
@@ -3107,7 +3105,7 @@
       "goCookieBot": "cookies warm warming bot browse",
       "goAgent": "ai mcp assistant automation",
       "goIntegrations": "api mcp rest token integrations automation",
-      "goAccount": "account cloud login sign in subscription plan billing team sync",
+      "goAccount": "server self-hosted deiden-sync account cloud login sign in subscription plan billing team sync",
       "goSettings": "preferences options theme language sounds appearance",
       "goTrash": "trash deleted restore bin recycle",
       "createProfile": "new add profile browser make",
@@ -3136,7 +3134,7 @@
     "goExtensions": "Go to Extensions",
     "goGroups": "Go to Groups",
     "goIntegrations": "Go to Integrations",
-    "goAccount": "Go to Account",
+    "goAccount": "Go to Server",
     "goSettings": "Go to Settings",
     "goCookieBot": "Cookie Bot",
     "goTrash": "Go to Trash",
@@ -3271,10 +3269,6 @@
       "schedule": "Schedule",
       "activity": "Activity",
       "team": "Team"
-    },
-    "locked": {
-      "title": "Cookie Bot",
-      "hint": "Cookie Bot warms your profiles on a remote machine at the times you pick, so they keep their cookies and their history without your computer being on."
     },
     "empty": {
       "title": "No profiles are enrolled",
@@ -3595,6 +3589,14 @@
       "dueSoon_other": "{{count}} profiles in the next 24 h",
       "nothingScheduled": "Nothing scheduled",
       "blocked": "No profile can run. See the list below."
+    },
+    "guide": {
+      "title": "Cookie Bot",
+      "body": "Hosted Cookie Bot runs need the Deiden cloud, which this build does not use. Keep cookies warm on this device instead, and sync them through your own server.",
+      "warmTitle": "Warm cookies with a script",
+      "warmBody": "Record or build a script that visits your sites, then run it across your profiles. An agent routine can run it on a schedule.",
+      "scriptsAction": "Open Scripts",
+      "agentAction": "Open Agent"
     }
   },
   "prelaunchGate": {
@@ -3820,9 +3822,6 @@
       "resumedToast": "Agents resumed"
     },
     "setup": {
-      "signedOutTitle": "Sign in to work with your agent",
-      "signedOutBody": "Your agent reaches Deiden through your Deiden account. Sign in to connect it.",
-      "signedOutAction": "Open account",
       "planTitle": "Remote control is not part of your plan",
       "planBody": "Connecting your own agent needs a plan that includes remote control.",
       "planAction": "Open account",
@@ -3834,7 +3833,13 @@
       "waitingBody": "Add Deiden to your agent, then paste the instructions below into it so it checks in with you while it works.",
       "starterLabel": "Instructions for your agent",
       "starter": "You can control my Deiden Browser profiles with the Deiden tools. When you start, and between steps, call get_human_updates to read my notes and to see which profiles I am using. If you are not sure what to do, ask me with ask_human. If a page needs a person, such as a sign-in, a verification or a payment, call request_human_help and wait until I hand the profile back. During long jobs, call report_progress so I can see how far you are.",
-      "starterCopied": "Instructions copied"
+      "starterCopied": "Instructions copied",
+      "guideTitle": "Set up your agent",
+      "guideBody": "Agents run on this device, with no Deiden account. Connect your own server first, then connect an agent.",
+      "connectTitle": "Connect an agent",
+      "connectBody": "Set up an AI model (OpenAI-compatible, such as Ollama) to chat with the agent on this page, or add Deiden to an MCP client such as Claude Desktop or Cursor.",
+      "modelAction": "Set up AI model",
+      "mcpAction": "Connect MCP client"
     },
     "request": {
       "waitingCount": "Requests waiting for you: {{count}}",
@@ -5443,5 +5448,12 @@
         "invalid": "Not valid, nothing ran"
       }
     }
+  },
+  "selfHostGuide": {
+    "serverTitle": "Connect your own server",
+    "serverBody": "Run deiden-sync on a machine you control, then enter its URL and token under Server. Profiles, proxies and scripts then sync between your devices.",
+    "serverDone": "Connected to {{host}}.",
+    "serverAction": "Open Server",
+    "stepDone": "Done"
   }
 }

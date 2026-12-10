@@ -2889,17 +2889,16 @@
       "feedback": "フィードバックを送信",
       "feedbackHint": "不具合の報告やアイデアの共有",
       "previews": "ライブプレビュー",
-      "previewsHint": "実行中のすべてのプロファイルを一覧",
-      "scripts": "スクリプト",
-      "scriptsHint": "このデバイスの自動化フロー"
+      "previewsHint": "実行中のすべてのプロファイルを一覧"
     },
     "network": "ネットワーク",
     "integrations": "連携",
-    "account": "アカウント",
+    "account": "サーバー",
     "cookieBot": "Cookie Bot",
     "cookieBotRunning": "Cookie Bot：実行中",
     "agent": "エージェント",
-    "agentWaiting": "エージェント、対応待ちのリクエスト: {{count}}"
+    "agentWaiting": "エージェント、対応待ちのリクエスト: {{count}}",
+    "scripts": "スクリプト"
   },
   "pageTitle": {
     "proxies": "ネットワーク",
@@ -2969,7 +2968,8 @@
       "connectionStatus": "接続:",
       "statusUnknown": "未テスト",
       "testConnection": "接続をテスト",
-      "disconnect": "切断"
+      "disconnect": "切断",
+      "setupHint": "管理しているマシンで deiden-sync を起動し（Docker イメージまたはバイナリ。deiden-sync/README.md を参照）、その URL と起動時のトークンを入力してください。"
     },
     "deviceOrdinal": "{{count}} 台中 {{ordinal}} 台目",
     "automationPrimaryOnly": "ブラウザの自動化はプライマリデバイス（デバイス1）でのみ実行できます。ここで使用するには、そのデバイスでサインアウトしてください。",
@@ -3013,11 +3013,9 @@
     "seePlans": "プランを見る",
     "manageSubscription": "サブスクリプションを管理",
     "hoursLeftOf": "残り {{left}} 時間（{{total}} 時間中）",
-    "benefits": {
-      "sync": "プロファイル、プロキシ、グループをデバイス間で同期",
-      "backup": "プロファイルの暗号化コピーをクラウドに保存",
-      "team": "チームとプロファイルを共有",
-      "remote": "クラウドでプロファイルを実行し、Cookie Bot で Cookie を維持"
+    "legacyCloud": {
+      "title": "Deiden クラウドアカウントでサインイン中",
+      "body": "Deiden は自分のサーバーとのみ同期するようになりました。このデバイスを接続するには {{email}} からサインアウトしてください。"
     }
   },
   "shortcutsPage": {
@@ -3107,7 +3105,7 @@
       "goCookieBot": "クッキー ウォームアップ ボット 閲覧",
       "goAgent": "ai mcp アシスタント 自動化",
       "goIntegrations": "api mcp rest トークン 連携 自動化",
-      "goAccount": "アカウント クラウド ログイン サブスク プラン 請求 チーム 同期",
+      "goAccount": "サーバー セルフホスト deiden-sync アカウント クラウド ログイン サブスク プラン 請求 チーム 同期",
       "goSettings": "環境設定 オプション テーマ 言語 サウンド 外観",
       "goTrash": "ゴミ箱 削除済み 復元",
       "createProfile": "新規 追加 プロファイル ブラウザ",
@@ -3136,7 +3134,7 @@
     "goExtensions": "拡張機能へ移動",
     "goGroups": "グループへ移動",
     "goIntegrations": "統合へ移動",
-    "goAccount": "アカウントへ移動",
+    "goAccount": "サーバーへ移動",
     "goSettings": "設定へ移動",
     "goCookieBot": "Cookie Bot",
     "goTrash": "ゴミ箱へ移動",
@@ -3271,10 +3269,6 @@
       "schedule": "スケジュール",
       "activity": "アクティビティ",
       "team": "チーム"
-    },
-    "locked": {
-      "title": "Cookie Bot",
-      "hint": "Cookie Bot は選んだ時刻にリモートマシンでプロファイルをウォームアップするため、お使いのコンピューターを起動していなくても Cookie と履歴が維持されます。"
     },
     "empty": {
       "title": "登録されたプロファイルはありません",
@@ -3595,6 +3589,14 @@
       "dueSoon_other": "今後 24 時間で {{count}} 件のプロファイル",
       "nothingScheduled": "予定はありません",
       "blocked": "実行できるプロファイルがありません。下の一覧を確認してください。"
+    },
+    "guide": {
+      "title": "Cookie Bot",
+      "body": "ホスト型の Cookie Bot 実行には Deiden クラウドが必要ですが、このビルドでは使用しません。代わりにこのデバイスで Cookie を維持し、自分のサーバー経由で同期してください。",
+      "warmTitle": "スクリプトで Cookie を維持",
+      "warmBody": "サイトを巡回するスクリプトを記録または作成し、プロファイル全体で実行します。エージェントのルーティンでスケジュール実行もできます。",
+      "scriptsAction": "スクリプトを開く",
+      "agentAction": "エージェントを開く"
     }
   },
   "prelaunchGate": {
@@ -3820,9 +3822,6 @@
       "resumedToast": "エージェントを再開しました"
     },
     "setup": {
-      "signedOutTitle": "エージェントと連携するにはサインインしてください",
-      "signedOutBody": "エージェントは Deiden アカウントを通じて Deiden に接続します。接続するにはサインインしてください。",
-      "signedOutAction": "アカウントを開く",
       "planTitle": "ご利用のプランにはリモート制御が含まれていません",
       "planBody": "独自のエージェントを接続するには、リモート制御を含むプランが必要です。",
       "planAction": "アカウントを開く",
@@ -3834,7 +3833,13 @@
       "waitingBody": "エージェントに Deiden を追加し、下の指示を貼り付けてください。作業中にエージェントがあなたに確認するようになります。",
       "starterLabel": "エージェントへの指示",
       "starter": "Deiden のツールを使って、私の Deiden Browser のプロファイルを操作できます。開始時とステップの合間に get_human_updates を呼び出して、私のメモと、私が使用中のプロファイルを確認してください。どうすればよいか分からないときは ask_human で私に質問してください。サインイン、認証、支払いなど、ページに人の操作が必要なときは request_human_help を呼び出し、私がプロファイルを戻すまで待ってください。長い作業の間は report_progress を呼び出して、進み具合が分かるようにしてください。",
-      "starterCopied": "指示をコピーしました"
+      "starterCopied": "指示をコピーしました",
+      "guideTitle": "エージェントを設定",
+      "guideBody": "エージェントは Deiden アカウントなしでこのデバイス上で動作します。まず自分のサーバーに接続し、次にエージェントを接続してください。",
+      "connectTitle": "エージェントを接続",
+      "connectBody": "AI モデル（Ollama などの OpenAI 互換）を設定してこのページでエージェントとチャットするか、Claude Desktop や Cursor などの MCP クライアントに Deiden を追加します。",
+      "modelAction": "AI モデルを設定",
+      "mcpAction": "MCP クライアントを接続"
     },
     "request": {
       "waitingCount": "対応待ちのリクエスト: {{count}}",
@@ -5443,5 +5448,12 @@
         "invalid": "無効なため実行されませんでした"
       }
     }
+  },
+  "selfHostGuide": {
+    "serverTitle": "自分のサーバーに接続",
+    "serverBody": "管理しているマシンで deiden-sync を起動し、「サーバー」でその URL とトークンを入力します。プロファイル、プロキシ、スクリプトがデバイス間で同期されます。",
+    "serverDone": "{{host}} に接続済み。",
+    "serverAction": "サーバーを開く",
+    "stepDone": "完了"
   }
 }

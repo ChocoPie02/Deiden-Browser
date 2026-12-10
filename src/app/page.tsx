@@ -3371,11 +3371,14 @@ export default function Home() {
                     cloudUser={cloudUser}
                     onOpenProfileSync={handleOpenProfileSyncDialog}
                     onAssignProxy={handleAssignProfilesToProxy}
-                    onOpenSignIn={() => {
-                      closeSubPage(() => {
-                        setCookieBotDialogOpen(false);
-                        setDeviceCodeDialogOpen(true);
-                      });
+                    onOpenServer={() => {
+                      handleRailNavigate("account");
+                    }}
+                    onOpenScripts={() => {
+                      handleRailNavigate("scripts");
+                    }}
+                    onOpenAgent={() => {
+                      handleRailNavigate("agent");
                     }}
                   />
                 </Suspense>
@@ -3401,6 +3404,13 @@ export default function Home() {
                     onOpenAccount={() => {
                       handleRailNavigate("account");
                     }}
+                    onOpenAgentSettings={() => {
+                      runTipAction({ kind: "settings", section: "agent" });
+                    }}
+                    onOpenLocalMcp={() => {
+                      setIntegrationsInitialTab("api");
+                      handleRailNavigate("integrations");
+                    }}
                     agent={agent}
                     chatSeed={chatSeed}
                   />
@@ -3415,12 +3425,6 @@ export default function Home() {
                       closeSubPage(() => setAccountDialogOpen(false));
                     }}
                     subPage={currentPage === "account"}
-                    onOpenSignIn={() => {
-                      closeSubPage(() => {
-                        setAccountDialogOpen(false);
-                        setDeviceCodeDialogOpen(true);
-                      });
-                    }}
                   />
                 </Suspense>
               )}

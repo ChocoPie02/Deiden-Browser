@@ -8,6 +8,7 @@ export const COACH_ANCHORS = [
   "rail-proxies",
   "rail-extensions",
   "rail-groups",
+  "rail-scripts",
   "rail-cookieBot",
   "rail-agent",
   "rail-integrations",

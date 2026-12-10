@@ -3,7 +3,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   LuBot,
-  LuCloud,
   LuCookie,
   LuDownload,
   LuEllipsis,
@@ -14,6 +13,7 @@ import {
   LuMessageSquareHeart,
   LuPlug,
   LuPuzzle,
+  LuServer,
   LuSettings,
   LuTrash2,
   LuUser,
@@ -238,7 +238,7 @@ export const PAGE_ICONS: Record<AppPage, PageIcon> = {
   cookieBot: LuCookie,
   agent: LuBot,
   integrations: LuPlug,
-  account: LuCloud,
+  account: LuServer,
   import: LuDownload,
   shortcuts: LuKeyboard,
   previews: LuLayoutGrid,
@@ -253,6 +253,7 @@ const PAGE_ORDER: AppPage[] = [
   "proxies",
   "extensions",
   "groups",
+  "scripts",
   "cookieBot",
   "agent",
   "integrations",
@@ -260,7 +261,6 @@ const PAGE_ORDER: AppPage[] = [
   "import",
   "shortcuts",
   "previews",
-  "scripts",
   "trash",
   "settings",
 ];
@@ -407,6 +407,7 @@ const TOP_ITEMS: RailItem[] = [
     anchor: "rail-extensions",
   },
   { page: "groups", labelKey: "rail.groups", anchor: "rail-groups" },
+  { page: "scripts", labelKey: "rail.scripts", anchor: "rail-scripts" },
   { page: "cookieBot", labelKey: "rail.cookieBot", anchor: "rail-cookieBot" },
   { page: "agent", labelKey: "rail.agent", anchor: "rail-agent" },
   {
@@ -446,13 +447,6 @@ const MORE_PAGES: Array<MoreMenuItem & { page: AppPage }> = [
     Icon: PAGE_ICONS.previews,
     labelKey: "rail.more.previews",
     hintKey: "rail.more.previewsHint",
-  },
-  {
-    id: "scripts",
-    page: "scripts",
-    Icon: PAGE_ICONS.scripts,
-    labelKey: "rail.more.scripts",
-    hintKey: "rail.more.scriptsHint",
   },
   {
     id: "trash",

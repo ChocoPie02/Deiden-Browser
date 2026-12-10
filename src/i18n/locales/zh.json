@@ -2889,17 +2889,16 @@
       "feedback": "发送反馈",
       "feedbackHint": "报告问题或分享想法",
       "previews": "实时预览",
-      "previewsHint": "一览所有运行中的配置文件",
-      "scripts": "脚本",
-      "scriptsHint": "此设备上的自动化流程"
+      "previewsHint": "一览所有运行中的配置文件"
     },
     "network": "网络",
     "integrations": "集成",
-    "account": "账号",
+    "account": "服务器",
     "cookieBot": "Cookie Bot",
     "cookieBotRunning": "Cookie Bot：正在运行",
     "agent": "智能体",
-    "agentWaiting": "智能体，等待处理的请求：{{count}}"
+    "agentWaiting": "智能体，等待处理的请求：{{count}}",
+    "scripts": "脚本"
   },
   "pageTitle": {
     "proxies": "网络",
@@ -2969,7 +2968,8 @@
       "connectionStatus": "连接：",
       "statusUnknown": "未测试",
       "testConnection": "测试连接",
-      "disconnect": "断开连接"
+      "disconnect": "断开连接",
+      "setupHint": "在你掌控的机器上运行 deiden-sync（Docker 镜像或二进制文件，见 deiden-sync/README.md），然后填入它的 URL 和启动时使用的令牌。"
     },
     "deviceOrdinal": "第 {{ordinal}} 台，共 {{count}} 台",
     "automationPrimaryOnly": "浏览器自动化仅在您的主设备（设备 1）上运行。在该设备上退出登录，才能在此设备上使用。",
@@ -3013,11 +3013,9 @@
     "seePlans": "查看套餐",
     "manageSubscription": "管理订阅",
     "hoursLeftOf": "剩余 {{left}} 小时，共 {{total}} 小时",
-    "benefits": {
-      "sync": "在设备之间同步配置文件、代理和分组",
-      "backup": "在云端保存配置文件的加密副本",
-      "team": "与团队共享配置文件",
-      "remote": "在云端运行配置文件，并用 Cookie Bot 保持 Cookie 活跃"
+    "legacyCloud": {
+      "title": "已登录 Deiden 云账户",
+      "body": "Deiden 现在只与你自己的服务器同步。退出 {{email}} 后即可将此设备连接到你的服务器。"
     }
   },
   "shortcutsPage": {
@@ -3107,7 +3105,7 @@
       "goCookieBot": "cookie 预热 机器人 浏览",
       "goAgent": "ai mcp 助手 自动化",
       "goIntegrations": "api mcp rest 令牌 集成 自动化",
-      "goAccount": "账户 云 登录 订阅 套餐 账单 团队 同步",
+      "goAccount": "服务器 自托管 deiden-sync 账户 云 登录 订阅 套餐 账单 团队 同步",
       "goSettings": "偏好 选项 主题 语言 声音 外观",
       "goTrash": "回收站 已删除 恢复",
       "createProfile": "新建 添加 配置文件 浏览器",
@@ -3136,7 +3134,7 @@
     "goExtensions": "转到扩展程序",
     "goGroups": "转到分组",
     "goIntegrations": "转到集成",
-    "goAccount": "转到账户",
+    "goAccount": "转到服务器",
     "goSettings": "转到设置",
     "goCookieBot": "Cookie Bot",
     "goTrash": "前往回收站",
@@ -3271,10 +3269,6 @@
       "schedule": "计划",
       "activity": "活动",
       "team": "团队"
-    },
-    "locked": {
-      "title": "Cookie Bot",
-      "hint": "Cookie Bot 会在你选择的时间于远程机器上养号，无需开着你的电脑也能保住 Cookie 和历史记录。"
     },
     "empty": {
       "title": "尚未加入任何配置文件",
@@ -3595,6 +3589,14 @@
       "dueSoon_other": "未来 24 小时内有 {{count}} 个配置文件",
       "nothingScheduled": "没有安排",
       "blocked": "没有可运行的配置文件。查看下方列表。"
+    },
+    "guide": {
+      "title": "Cookie Bot",
+      "body": "托管的 Cookie Bot 运行需要 Deiden 云，而此版本不使用它。请改为在此设备上保持 Cookie 活跃，并通过你自己的服务器同步。",
+      "warmTitle": "用脚本保持 Cookie 活跃",
+      "warmBody": "录制或构建一个访问你网站的脚本，然后在你的配置文件上运行。智能体例程可以按计划运行它。",
+      "scriptsAction": "打开脚本",
+      "agentAction": "打开智能体"
     }
   },
   "prelaunchGate": {
@@ -3820,9 +3822,6 @@
       "resumedToast": "智能体已恢复"
     },
     "setup": {
-      "signedOutTitle": "登录后即可与你的智能体协作",
-      "signedOutBody": "你的智能体通过你的 Deiden 账户连接到 Deiden。登录以连接它。",
-      "signedOutAction": "打开账户",
       "planTitle": "你的套餐不包含远程控制",
       "planBody": "连接你自己的智能体需要包含远程控制的套餐。",
       "planAction": "打开账户",
@@ -3834,7 +3833,13 @@
       "waitingBody": "将 Deiden 添加到你的智能体，然后把下面的说明粘贴给它，这样它在工作时会与你保持沟通。",
       "starterLabel": "给智能体的说明",
       "starter": "你可以使用 Deiden 工具控制我的 Deiden Browser 配置文件。开始时以及每两步之间，调用 get_human_updates 阅读我的备注，并查看我正在使用哪些配置文件。如果不确定该怎么做，用 ask_human 问我。如果页面需要人工操作，例如登录、验证或付款，调用 request_human_help，并等待我把配置文件交还给你。在耗时较长的任务中，调用 report_progress，让我了解你的进度。",
-      "starterCopied": "说明已复制"
+      "starterCopied": "说明已复制",
+      "guideTitle": "设置你的智能体",
+      "guideBody": "智能体在此设备上运行，无需 Deiden 账户。请先连接你自己的服务器，再连接智能体。",
+      "connectTitle": "连接智能体",
+      "connectBody": "设置一个 AI 模型（兼容 OpenAI，例如 Ollama），即可在此页面与智能体对话；或将 Deiden 添加到 Claude Desktop、Cursor 等 MCP 客户端。",
+      "modelAction": "设置 AI 模型",
+      "mcpAction": "连接 MCP 客户端"
     },
     "request": {
       "waitingCount": "等待你处理的请求：{{count}}",
@@ -5443,5 +5448,12 @@
         "invalid": "无效，未运行"
       }
     }
+  },
+  "selfHostGuide": {
+    "serverTitle": "连接你自己的服务器",
+    "serverBody": "在你掌控的机器上运行 deiden-sync，然后在“服务器”中填入它的 URL 和令牌。配置文件、代理和脚本随后会在你的设备间同步。",
+    "serverDone": "已连接到 {{host}}。",
+    "serverAction": "打开服务器",
+    "stepDone": "已完成"
   }
 }

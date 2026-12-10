@@ -2456,8 +2456,15 @@ test("the local API page shows a one-line example and opens runnable examples in
       await dismissSurface(app);
 
       await app.clickSelector(`[aria-label="${en.rail.account}"]`);
-      await app.waitForText(en.account.signedOutDescription);
-      await app.capture("account-signed-out");
+      await app.waitForText(en.account.selfHosted.title);
+      assert.equal(
+        await app.execute(
+          `return Boolean(document.querySelector('[data-testid="server-legacy-account"]'));`,
+        ),
+        false,
+        "no account card without a cloud session",
+      );
+      await app.capture("server-page");
       await dismissSurface(app);
     },
     { seedDownloadedBrowser: true },
@@ -2471,7 +2478,7 @@ test("all primary navigation buttons and sub-page tabs render and remain interac
       ["Network", /Proxies|VPNs|DNS/i],
       ["Extensions", /Extensions|Groups/i],
       ["Integrations", /API|MCP/i],
-      ["Account", /Account|Sign in/i],
+      ["Server", /Self-hosted sync server/i],
     ];
     for (const [label, expected] of surfaces) {
       await app.clickSelector(`[aria-label="${label}"]`);
@@ -4143,17 +4150,11 @@ test("a signed-in account has scheduled recipes, and a schedule is built from th
   );
 });
 
-test("a launcher seat opens the team's profiles but cannot change them, and an owner reads the team's log", async () => {
+test("a launcher seat opens the team's profiles but cannot change them", async () => {
   await withApp(
     "ui-team-roles",
     async (app) => {
       const profile = await createUiProfile(app, "Team Profile");
-      const group = await app.invoke("create_profile_group", { name: "Shop" });
-      const calls = (command) =>
-        app.execute(
-          "return (window.__donutStubbedCalls ?? []).filter((c) => c.command === arguments[0]).map((c) => c.payload);",
-          [command],
-        );
       const user = (teamRole) => ({
         logged_in_at: new Date().toISOString(),
         user: {
@@ -4238,175 +4239,7 @@ test("a launcher seat opens the team's profiles but cannot change them, and an o
         "Team Profile",
       );
 
-      await stubCommand(app, "list_team_activity", {
-        items: [
-          {
-            id: 3,
-            at: new Date().toISOString(),
-            actor: {
-              userId: "u-admin",
-              email: "admin@example.test",
-              kind: "desktop",
-            },
-            action: "profile.update",
-            target: { type: "profile", id: profile.id, name: null },
-            detail: { fields: ["tags", "dns_server"] },
-            source: "client",
-          },
-          {
-            id: 2,
-            at: new Date(Date.now() - 60_000).toISOString(),
-            actor: {
-              userId: "u-launcher",
-              email: "launcher@example.test",
-              kind: "desktop",
-            },
-            action: "profile.launch",
-            target: { type: "profile", id: profile.id, name: null },
-            detail: null,
-            source: "server",
-          },
-          {
-            id: 1,
-            at: new Date(Date.now() - 120_000).toISOString(),
-            actor: {
-              userId: "u-launcher",
-              email: "launcher@example.test",
-              kind: "web",
-            },
-            action: "member.join",
-            target: { type: "member", id: "u-launcher", name: null },
-            detail: null,
-            source: "server",
-          },
-        ],
-        nextCursor: null,
-      });
       await rm(launcherSeat);
-      await stubCommand(app, "list_team_members", [
-        {
-          userId: "ui-team-seat",
-          email: "seat@example.test",
-          role: "owner",
-          groupAccess: null,
-        },
-        {
-          userId: "u-admin",
-          email: "admin@example.test",
-          role: "admin",
-          groupAccess: null,
-        },
-        {
-          userId: "u-launcher",
-          email: "launcher@example.test",
-          role: "launcher",
-          groupAccess: null,
-        },
-      ]);
-      await signIn("owner");
-      await closeWelcome();
-      await app.clickSelector(`[aria-label="${en.rail.account}"]`);
-      await app.clickText(en.account.tabs.teamActivity, { roles: ["tab"] });
-      await app.waitFor(
-        () =>
-          app.execute(
-            `return document.querySelectorAll('[data-testid="team-activity"] li').length === 3;`,
-          ),
-        { description: "the team's log" },
-      );
-      const rows = await app.execute(
-        `return [...document.querySelectorAll('[data-testid="team-activity"] li')].map((row) => row.innerText);`,
-      );
-      // An id in the log reads as the name this computer has for it.
-      assert.match(
-        rows[0],
-        new RegExp(
-          en.teamActivity.actions.profileUpdate.replace(
-            "{{target}}",
-            "Team Profile",
-          ),
-        ),
-      );
-      assert.match(rows[0], new RegExp(en.teamActivity.fields.dnsServer));
-      assert.match(rows[0], new RegExp(en.teamActivity.via.desktop));
-      assert.match(
-        rows[1],
-        new RegExp(
-          en.teamActivity.actions.profileLaunch.replace(
-            "{{target}}",
-            "Team Profile",
-          ),
-        ),
-      );
-      assert.match(rows[2], new RegExp(en.teamActivity.actions.memberJoin));
-      await app.capture("team-activity-log");
-
-      // A filter reads the log again, narrowed in the cloud.
-      await app.clickSelector('[data-testid="team-activity-member"]');
-      await app.clickText("launcher@example.test", { roles: ["option"] });
-      await app.waitFor(
-        async () =>
-          (await calls("list_team_activity")).some(
-            (payload) => payload?.filter?.actorUserId === "u-launcher",
-          ),
-        { description: "the log read for one member" },
-      );
-
-      // The export saves what the filters show.
-      await stubCommand(app, "plugin:dialog|save", "/tmp/team-activity.csv");
-      await stubCommand(app, "export_team_activity_csv", 3);
-      await app.clickSelector('[data-testid="team-activity-export"]');
-      await app.waitFor(
-        async () => (await calls("export_team_activity_csv")).length === 1,
-        { description: "the CSV export" },
-      );
-      const [exported] = await calls("export_team_activity_csv");
-      assert.equal(exported.path, "/tmp/team-activity.csv");
-      assert.equal(exported.filter.actorUserId, "u-launcher");
-
-      // Access by group: the owner limits the launcher to one group.
-      await app.clickText(en.account.tabs.teamAccess, { roles: ["tab"] });
-      await app.waitFor(
-        () =>
-          app.execute(
-            `return document.querySelectorAll('[data-testid="team-access"] li').length === 3;`,
-          ),
-        { description: "the team's members" },
-      );
-      assert.equal(
-        await app.execute(
-          `return document.querySelectorAll('[data-member="ui-team-seat"] button').length;`,
-        ),
-        0,
-        "the owner is never limited",
-      );
-      await stubCommand(app, "set_team_member_access", {
-        userId: "u-launcher",
-        email: "launcher@example.test",
-        role: "launcher",
-        groupAccess: [group.id],
-      });
-      await app.clickSelector('[data-member="u-launcher"] button');
-      await app.clickSelector('label[for="access-some-u-launcher"]');
-      await app.clickSelector(`#access-u-launcher-${group.id}`);
-      await app.capture("team-access-editor");
-      await app.clickSelector('[data-testid="team-access-save"]');
-      await app.waitFor(
-        async () => (await calls("set_team_member_access")).length === 1,
-        { description: "the access sent to the cloud" },
-      );
-      const [access] = await calls("set_team_member_access");
-      assert.deepEqual(access, { userId: "u-launcher", groups: [group.id] });
-      await app.waitFor(
-        async () =>
-          (
-            await app.execute(
-              `return document.querySelector('[data-member="u-launcher"]')?.innerText ?? "";`,
-            )
-          ).includes(en.teamAccess.someGroups_one.replace("{{count}}", "1")),
-        { description: "the new access on the row" },
-      );
-      await dismissSurface(app);
     },
     { seedDownloadedBrowser: true },
   );
@@ -4440,10 +4273,15 @@ test("the agent page guides setup, then shows agents, requests, notes, take-over
           { description: `${testId} gone` },
         );
 
-      // Signed out, the page says what is missing instead of showing controls.
+      // With no account and no model, the page walks through the setup:
+      // the own server first, then a model or an MCP client.
       await app.clickSelector(`[aria-label="${en.rail.agent}"]`);
-      const signedOut = await waitPainted("agent-setup-signed-out");
-      assert.match(signedOut, new RegExp(en.agent.setup.signedOutTitle));
+      const guide = await waitPainted("agent-setup-guide");
+      assert.match(guide, new RegExp(en.agent.setup.guideTitle));
+      assert.match(guide, new RegExp(en.selfHostGuide.serverTitle));
+      assert.match(guide, new RegExp(en.agent.setup.connectTitle));
+      assert.ok(await painted("agent-setup-model"));
+      assert.ok(await painted("agent-setup-mcp"));
       assert.equal(await painted("agent-pause-switch"), null);
       // Leaving the page unmounts it, so the next visit reads the stubs below.
       await app.clickSelector(`[aria-label="${en.rail.profiles}"]`);
@@ -7641,246 +7479,44 @@ async function signInAs(app, id, plan, subscriptionStatus, extra = {}) {
   });
 }
 
-const SYNC_SOURCE_LINE = '[data-slot="account-sync-source"]';
-
-function pickedSyncSource(app) {
-  return app.execute(
-    `return document.querySelector('[data-slot="account-sync-source-choice"] [role="radio"][aria-checked="true"]')?.textContent?.trim() ?? null;`,
-  );
-}
-
-test("a paid account keeps its own sync server behind one quiet line", async () => {
-  await withApp("ui-account-sync-server", async (app) => {
+test("the Server page connects the device's own server, and a leftover cloud session is asked to sign out", async () => {
+  await withApp("ui-server-page", async (app) => {
     await app.waitForText("No profiles yet");
-    const own = en.account.ownServer;
-    const server = "https://sync.example.test";
-    try {
-      await stubCommand(app, "get_sync_source", {
-        active: "cloud",
-        account_server: null,
-        self_hosted_server: null,
-      });
-      await stubCommand(app, "check_sync_server_connection", {
-        server_reachable: true,
-        storage_ready: true,
-        storage_endpoint: null,
-        storage_reachable: null,
-        storage_error: null,
-        account_url: server,
-      });
-      await stubCommand(app, "set_account_sync_server", {
-        active: "account",
-        account_server: server,
-        self_hosted_server: null,
-      });
-      await stubCommand(app, "set_sync_source", {
-        active: "cloud",
-        account_server: server,
-        self_hosted_server: null,
-      });
-      await stubCommand(app, "restart_sync_service", null);
-      await signInAs(app, "ui-account-sync-server", "solo", "active");
-      // A paid account opens the one-time welcome; close it when it comes.
-      const welcomed = await app
-        .waitFor(
-          () =>
-            app.execute(
-              `return Boolean(document.querySelector('[role="dialog"]'));`,
-            ),
-          { timeoutMs: 4000, description: "the paid welcome" },
-        )
-        .catch(() => false);
-      if (welcomed) await dismissSurface(app);
+    await app.clickSelector(`[aria-label="${en.rail.account}"]`);
+    await app.waitForText(en.account.selfHosted.title);
+    assert.ok(
+      await app.execute(
+        `return Boolean(document.querySelector('#self-hosted-server-url'));`,
+      ),
+      "the server fields show signed out",
+    );
+    await dismissSurface(app);
 
+    try {
+      await signInAs(app, "ui-server-page", "free", "inactive");
       await app.clickSelector(`[aria-label="${en.rail.account}"]`);
-      const line = await app.waitFor(
+      await app.waitFor(
         () =>
           app.execute(
-            `return document.querySelector(arguments[0])?.innerText ?? "";`,
-            [SYNC_SOURCE_LINE],
+            `return document.querySelector('[data-testid="server-legacy-account"]')?.innerText ?? null;`,
           ),
-        { description: "the sync server line" },
+        { description: "the sign-out notice" },
       );
-      assert.ok(line.includes(own.label), line);
-      assert.ok(line.includes(own.donutCloud), line);
-      // Signed in, there is no self-hosted tab, and the address form waits
-      // behind Change.
-      assert.equal(
-        await app.execute(
-          `return [...document.querySelectorAll('[role="tab"]')].some((tab) => tab.textContent.trim() === arguments[0]);`,
-          [en.account.tabs.selfHosted],
+      assert.ok(
+        await app.visibleTextIncludes(
+          en.account.legacyCloud.body.replace(
+            "{{email}}",
+            "ui-server-page@example.test",
+          ),
         ),
-        false,
       );
-      assert.equal(
-        await app.execute(
-          `return Boolean(document.querySelector('#account-sync-server-url, #self-hosted-token'));`,
-        ),
-        false,
-      );
-
-      await app.clickTextIn(SYNC_SOURCE_LINE, own.change);
-      await app.fillSelector("#account-sync-server-url", `${server}/`);
-      await app.clickTextIn(
-        SYNC_SOURCE_LINE,
-        en.account.selfHosted.testConnection,
-      );
-      await app.waitForText(own.accountsOn);
-      await app.clickTextIn(SYNC_SOURCE_LINE, en.common.buttons.save);
-      await app.waitForText(
-        own.switched.replace("{{server}}", "sync.example.test"),
-      );
-      await app.waitFor(
-        async () => (await pickedSyncSource(app)) === "sync.example.test",
-        { description: "the own server picked" },
-      );
-      assert.ok(await app.visibleTextIncludes(own.cloudOnly));
-      await app.capture("account-sync-server");
-
-      // Back to Donut cloud in one click; the server stays offered.
-      await app.clickTextIn(SYNC_SOURCE_LINE, own.donutCloud, {
-        roles: ["radio"],
-      });
-      await app.waitFor(
-        async () => (await pickedSyncSource(app)) === own.donutCloud,
-        { description: "Donut cloud picked" },
-      );
-      await app.waitForText(own.backToCloud);
-
-      const calls = await app.execute(
-        `return (window.__donutStubbedCalls ?? []).filter((call) => ["set_account_sync_server", "set_sync_source", "restart_sync_service"].includes(call.command));`,
-      );
-      assert.deepEqual(
-        calls.map((call) => call.command),
-        [
-          "set_account_sync_server",
-          "restart_sync_service",
-          "set_sync_source",
-          "restart_sync_service",
-        ],
-      );
-      assert.equal(calls[0].payload.serverUrl, `${server}/`);
-      assert.equal(calls[2].payload.source, "cloud");
+      await app.capture("server-page-legacy-account");
+      await dismissSurface(app);
     } finally {
       await restoreStubs(app);
     }
   });
 });
-
-test("a signed-in free account starts on Donut cloud, may add a server, and may pick one set up signed out", async () => {
-  await withApp("ui-account-sync-choice", async (app) => {
-    await app.waitForText("No profiles yet");
-    const own = en.account.ownServer;
-    const shared = "https://shared.example.test";
-    try {
-      await stubCommand(app, "get_sync_source", {
-        active: "cloud",
-        account_server: null,
-        self_hosted_server: shared,
-      });
-      await stubCommand(app, "set_sync_source", {
-        active: "self_hosted",
-        account_server: null,
-        self_hosted_server: shared,
-      });
-      await stubCommand(app, "restart_sync_service", null);
-      await signInAs(app, "ui-account-sync-choice", "free", "inactive");
-
-      await app.clickSelector(`[aria-label="${en.rail.account}"]`);
-      await app.waitFor(
-        async () => (await pickedSyncSource(app)) === own.donutCloud,
-        { description: "Donut cloud picked by default" },
-      );
-      // This fork unlocks every plan: a free account may add its own server.
-      assert.equal(
-        await app.execute(
-          `return [...document.querySelectorAll(arguments[0] + " button")].some((button) => button.textContent.trim() === arguments[1]);`,
-          [SYNC_SOURCE_LINE, own.change],
-        ),
-        true,
-      );
-
-      await app.clickTextIn(SYNC_SOURCE_LINE, "shared.example.test", {
-        roles: ["radio"],
-      });
-      await app.waitFor(
-        async () => (await pickedSyncSource(app)) === "shared.example.test",
-        { description: "the shared-token server picked" },
-      );
-      await app.waitForText(
-        own.switched.replace("{{server}}", "shared.example.test"),
-      );
-      assert.ok(await app.visibleTextIncludes(own.cloudOnly));
-
-      const calls = await app.execute(
-        `return (window.__donutStubbedCalls ?? []).filter((call) => call.command === "set_sync_source");`,
-      );
-      assert.equal(calls.length, 1);
-      assert.equal(calls[0].payload.source, "self_hosted");
-
-      // A team seat is never offered a sync-token server.
-      await signInAs(app, "ui-account-sync-choice", "free", "inactive", {
-        teamId: "team-1",
-        teamName: "Team",
-        teamRole: "member",
-      });
-      await app.waitFor(
-        () =>
-          app.execute(
-            `return ![...document.querySelectorAll('[data-slot="account-sync-source-choice"] [role="radio"]')].some((radio) => radio.textContent.trim() === arguments[0]);`,
-            ["shared.example.test"],
-          ),
-        { description: "no sync-token server for a team seat" },
-      );
-    } finally {
-      await restoreStubs(app);
-    }
-  });
-});
-
-function agentUser(agent) {
-  return {
-    logged_in_at: new Date().toISOString(),
-    user: {
-      id: "ui-agent",
-      email: "agent@example.test",
-      plan: "free",
-      planPeriod: null,
-      subscriptionStatus: "inactive",
-      profileLimit: 3,
-      cloudProfilesUsed: 0,
-      proxyBandwidthLimitMb: 0,
-      proxyBandwidthUsedMb: 0,
-      proxyBandwidthExtraMb: 0,
-      isPrimaryDevice: true,
-      entitlements: {
-        active: false,
-        browserAutomation: false,
-        crossOsFingerprints: false,
-        cloudBackup: false,
-        teamCollaboration: false,
-        profileLimit: 3,
-        requestsPerHour: 0,
-        ...(agent ? { agent: true } : {}),
-      },
-    },
-  };
-}
-
-async function signInWithAgent(app, cloudUser) {
-  await stubCommand(app, "cloud_get_user", cloudUser);
-  await app.invoke("plugin:event|emit", {
-    event: "cloud-auth-changed",
-    payload: null,
-  });
-}
-
-async function agentCallCount(app, command) {
-  return app.execute(
-    "return (window.__donutStubbedCalls ?? []).filter((c) => c.command === arguments[0]).length;",
-    [command],
-  );
-}
 
 test("signed out with no model of its own, the agent renders nothing and asks nothing", async () => {
   await withApp("ui-agent-off", async (app) => {
@@ -7919,7 +7555,7 @@ test("signed out with no model of its own, the agent renders nothing and asks no
     await app.waitFor(
       () =>
         app.execute(
-          `return Boolean(document.querySelector('[data-testid="agent-setup-signed-out"]'));`,
+          `return Boolean(document.querySelector('[data-testid="agent-setup-guide"]'));`,
         ),
       { description: "the agent page" },
     );
