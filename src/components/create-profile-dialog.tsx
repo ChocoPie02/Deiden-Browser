@@ -217,7 +217,16 @@ export function CreateProfileDialog({
   };
   // biome-ignore lint/correctness/useExhaustiveDependencies: opening is the trigger
   useLayoutEffect(() => {
-    if (isOpen) selectPrefilledName(nameInputRef.current);
+    if (!isOpen) return;
+    selectPrefilledName(nameInputRef.current);
+    // The field can mount a frame later, and a window without the focus
+    // fires no focus event to select it then.
+    const frame = requestAnimationFrame(() => {
+      selectPrefilledName(nameInputRef.current);
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+    };
   }, [isOpen]);
 
   const many = count > 1;

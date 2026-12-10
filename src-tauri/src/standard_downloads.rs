@@ -39,13 +39,19 @@ impl DownloadList {
         if self.entries.len() >= MAX_KEPT {
           self.entries.remove(0);
         }
-        self.entries.push(json!({
+        let mut entry = json!({
           "id": guid,
           "url": params.get("url").cloned().unwrap_or(Value::Null),
           "fileName": params.get("suggestedFilename").cloned().unwrap_or(Value::Null),
           "state": "inProgress",
           "receivedBytes": 0,
-        }));
+        });
+        // A tab's main frame carries the tab's target id, so a download
+        // started by a page names its tab.
+        if let Some(frame) = params.get("frameId").filter(|v| v.is_string()) {
+          entry["targetId"] = frame.clone();
+        }
+        self.entries.push(entry);
       }
       "Browser.downloadProgress" => {
         let Some(entry) = self
@@ -296,12 +302,13 @@ mod tests {
       reply,
       json!({ "downloads": [{
         "id": "g1", "url": "https://example.com/a.pdf", "fileName": "a.pdf",
-        "state": "inProgress", "receivedBytes": 4, "totalBytes": 10
+        "state": "inProgress", "receivedBytes": 4, "totalBytes": 10, "targetId": "F"
       }] })
     );
     let view = crate::mcp_views::downloads(&reply, false);
     assert_eq!(view["downloads"][0]["file_name"], "a.pdf");
     assert_eq!(view["downloads"][0]["state"], "in_progress");
+    assert_eq!(view["downloads"][0]["tab_id"], "F");
     assert_eq!(view["awaiting"], 0, "nothing waits for a decision on Fury");
 
     list.apply(

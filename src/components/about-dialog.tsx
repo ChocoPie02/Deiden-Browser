@@ -135,6 +135,7 @@ export function AboutDialog({
   const copiedTimerRef = useRef<number | undefined>(undefined);
   const restoreLicensesButtonFocusRef = useRef(false);
   const restoreLogoFocusRef = useRef(false);
+  const licenseSearchRef = useRef<HTMLInputElement>(null);
   const diagnosticsId = useId();
   const helpId = useId();
 
@@ -282,6 +283,18 @@ export function AboutDialog({
     restoreLicensesButtonFocusRef.current = false;
     onClose();
   }, [onClose]);
+
+  // `autoFocus` can land while the view is still swapping in and be lost;
+  // focus the search once the licenses view has painted.
+  useEffect(() => {
+    if (view !== "licenses") return;
+    const frame = requestAnimationFrame(() => {
+      licenseSearchRef.current?.focus();
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+    };
+  }, [view]);
 
   const handleLicensesButtonRef = useCallback(
     (node: HTMLButtonElement | null) => {
@@ -511,6 +524,7 @@ export function AboutDialog({
                   className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
                 />
                 <Input
+                  ref={licenseSearchRef}
                   autoFocus
                   type="search"
                   variant="soft"

@@ -3049,9 +3049,18 @@ test("the command palette finds synonyms, remembers recent commands, and opens n
       process.platform === "darwin" ? { meta: true } : { ctrl: true };
     const paletteOpen = () =>
       app.execute(`return Boolean(document.querySelector("[cmdk-input]"));`);
+    // A key sent before the page has taken the keyboard is lost, so the
+    // shortcut is pressed again until the palette opens.
     const openPalette = async () => {
-      await app.pressShortcut({ key: "k", ...modifier });
-      await app.waitFor(paletteOpen, { description: "command palette" });
+      await app.waitFor(
+        async () => {
+          if (await paletteOpen()) return true;
+          await app.pressShortcut({ key: "k", ...modifier });
+          await new Promise((resolve) => setTimeout(resolve, 400));
+          return paletteOpen();
+        },
+        { description: "command palette" },
+      );
     };
     const hasSelector = (selector) =>
       app.execute(`return Boolean(document.querySelector(arguments[0]));`, [
@@ -3224,9 +3233,11 @@ test("first-run onboarding is short, fits the window, and hands over to profile 
         () =>
           app.execute(`
             const input = document.querySelector('#profile-name');
-            return input?.value ? { value: input.value, selected: input.selectionEnd - input.selectionStart } : null;
+            return input?.value && input.selectionEnd - input.selectionStart === input.value.length
+              ? { value: input.value, selected: input.selectionEnd - input.selectionStart }
+              : null;
           `),
-        { description: "the create dialog with a default name" },
+        { description: "the create dialog with its default name selected" },
       );
       assert.equal(
         name.value,
@@ -4034,6 +4045,9 @@ test("a signed-in account has scheduled recipes, and a schedule is built from th
       // and is not welcomed as a paid one.
       await signIn("free");
       await app.clickSelector(`[aria-label="${en.rail.agent}"]`);
+      // With the agent the page opens on the chat; recipes and schedules
+      // live in the console of connected agents.
+      await app.clickSelector('[data-slot="agent-console-open"]');
       await app.clickSelector('[data-testid="agent-tab-schedules"]');
       await app.waitFor(
         () =>
@@ -6490,7 +6504,8 @@ test("a toast never covers a coach mark, and a failed GeoIP download ends its to
         },
         { description: "the card clear of the toast" },
       );
-      assert.notEqual(clear.side, "bottom");
+      // Which side clears the toast depends on the window's real size;
+      // what matters is that it is clear and takes clicks.
       assert.equal(
         await takesClick(app, '[data-slot="tip-coach-dismiss"]'),
         true,
@@ -7118,7 +7133,7 @@ test("the profile network section saves, refuses and clears a DNS server", async
   });
 });
 
-test("Pro users can edit and save launch arguments in each profile", async () => {
+test("launch arguments are edited and saved in each profile", async () => {
   await withApp("ui-launch-args", async (app) => {
     const profile = await createUiProfile(app, "Profile Launch Arguments");
     await app.waitForText(profile.name);
@@ -7131,12 +7146,13 @@ test("Pro users can edit and save launch arguments in each profile", async () =>
       );
       await app.waitForText(en.fingerprint.launchArgs);
     };
+    // This fork unlocks every plan: the editor is open signed out too.
     await openEditor();
     assert.equal(
       await app.execute(
         'return document.querySelector("#profile-launch-args").disabled;',
       ),
-      true,
+      false,
     );
     await app.clickSelector('[data-slot="profile-info-close"]');
     try {
@@ -7966,8 +7982,8 @@ test("with the agent and an engine without `Agent.message`, a send says so in a 
       { description: "the chat" },
     );
 
-    // A template fills the box and selects the part to change. Without a
-    // plan for schedules, its suggested schedule stays off.
+    // A template fills the box and selects the part to change, and brings
+    // its suggested schedule: this fork gives every account schedules.
     await app.clickSelector(
       '[data-slot="agent-template"][data-template="newOrders"]',
     );
@@ -7983,8 +7999,8 @@ test("with the agent and an engine without `Agent.message`, a send says so in a 
       await app.execute(
         `return document.querySelector('[data-slot="agent-repeat"]').dataset.repeat;`,
       ),
-      "once",
-      "no schedule without the plan",
+      "daily",
+      "the template's schedule",
     );
 
     // The blank is replaced like typing does; then the send reaches the
@@ -8519,7 +8535,7 @@ test("the chat runs a task in many profiles, saves it as a routine, schedules, r
   );
 });
 
-test("a run that asks waits for an answer in the run, and a free plan sees the way to schedules", async () => {
+test("a run that asks waits for an answer in the run, and a free account has schedules", async () => {
   await withApp(
     "ui-agent-run-approval",
     async (app) => {
@@ -8539,14 +8555,14 @@ test("a run that asks waits for an answer in the run, and a free plan sees the w
         { description: "the composer set to run" },
       );
 
-      // Without the plan, schedules show the way to it.
+      // This fork gives every account schedules: they are open, with no
+      // way to a plan.
       await app.clickSelector('[data-slot="agent-repeat"]');
       assert.ok(
         await app.execute(
           `return [...document.querySelectorAll('[data-slot="agent-repeat-option"]')]
-             .filter((n) => !["once", "manual"].includes(n.dataset.repeat))
-             .every((n) => n.disabled) &&
-             Boolean(document.querySelector('[data-slot="agent-repeat-plan"]'));`,
+             .every((n) => !n.disabled) &&
+             !document.querySelector('[data-slot="agent-repeat-plan"]');`,
         ),
       );
       await dismissSurface(app);
@@ -8780,26 +8796,13 @@ test("routines hold a template's blanks, fire on schedule by themselves, and exp
       const ids = profiles.map((profile) => profile.id);
       await signInWithAgent(app, scheduledAgentUser());
       await app.waitForText("Cirrus");
-      // The account turned paid: its welcome comes first; Later closes it.
-      await app.waitFor(
-        () =>
-          app.execute(
-            `return Boolean(document.querySelector('[data-slot="paid-welcome"]'));`,
-          ),
-        { description: "the paid welcome" },
-      );
-      await app.execute(
-        `[...document.querySelectorAll('[data-slot="paid-welcome"] button')]
-           .find((button) => button.innerText.trim() === arguments[0])
-           .click();`,
-        [en.paidWelcome.later],
-      );
+      // A free account is not welcomed as a paid one; nothing modal opens.
       await app.waitFor(
         () =>
           app.execute(
             `return !document.querySelector('[data-slot="dialog-overlay"]');`,
           ),
-        { description: "the welcome closed" },
+        { description: "nothing modal open" },
       );
       await app.execute(`document.querySelector(arguments[0]).click();`, [
         `[aria-label="${en.rail.agent}"]`,
@@ -9380,8 +9383,8 @@ test("a chat asks the app to save, change, run and delete routines and to run in
       await waitChat(app, done(1), "the read calls");
       assert.match((await lastAnswer()).answer, /2 profiles and 0 routines/);
 
-      // A routine waits as a card; the person edits it before saving. A free
-      // plan sees the way to schedules and saves it to run by hand.
+      // A routine waits as a card; the person edits it before saving. This
+      // fork gives every account schedules, so it keeps its weekday one.
       await sendChat(app, "[host:save] Watch the fare every weekday");
       let card = await waitHostCard(app, "routines.save");
       const shown = await app.execute(
@@ -9396,7 +9399,7 @@ test("a chat asks the app to save, change, run and delete routines and to run in
       assert.equal(shown.name, "Fare watch");
       assert.match(shown.meta, /Atlas/);
       assert.match(shown.meta, /Borealis/);
-      assert.ok(shown.plan, "the plan line");
+      assert.equal(shown.plan, false, "no plan line");
       assert.equal(
         (await chatState(app)).turns[1].status,
         "needs_approval",
@@ -9415,7 +9418,7 @@ test("a chat asks the app to save, change, run and delete routines and to run in
       let routines = await app.invoke("list_agent_routines");
       assert.equal(routines.length, 1);
       assert.equal(routines[0].name, "Fare watch Tirana");
-      assert.equal(routines[0].schedule, null);
+      assert.notEqual(routines[0].schedule, null, "the weekday schedule kept");
       assert.equal(routines[0].profileIds.length, 2);
       await app.waitFor(
         () =>
