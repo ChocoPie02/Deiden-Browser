@@ -1429,6 +1429,7 @@ export default function Home() {
       launchHook?: string;
       password?: string;
       furyPersona?: string;
+      restoreSession?: boolean;
     }) => {
       try {
         const profile = await invoke<BrowserProfile>(
@@ -1462,6 +1463,17 @@ export default function Home() {
             });
           } catch (err) {
             console.error("Failed to assign extension group:", err);
+          }
+        }
+
+        if (profileData.restoreSession === false) {
+          try {
+            await invoke("bulk_update_profiles", {
+              profileIds: [profile.id],
+              patch: { restore_session: false },
+            });
+          } catch (err) {
+            console.error("Failed to turn session restore off:", err);
           }
         }
 

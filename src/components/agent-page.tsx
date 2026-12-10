@@ -93,7 +93,7 @@ export function AgentPage({
   });
 
   const body = () => {
-    if (!cloudUser) {
+    if (!cloudUser && !agent.local) {
       return (
         <SetupPanel
           testId="agent-setup-signed-out"

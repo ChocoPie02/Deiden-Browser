@@ -387,17 +387,31 @@ async function beginDrag(app, id) {
     app,
     `${slot("profile-drag-preview")}[data-phase="dragging"]`,
   );
-  const preview = await app.execute(`
-    const rect = document.querySelector('[data-slot="profile-drag-preview"]').getBoundingClientRect();
-    return { left: rect.left, top: rect.top };
-  `);
+  // The preview settles under the pointer over a few frames; a slower
+  // machine reads it before the last one.
+  let preview = null;
+  await app
+    .waitFor(
+      async () => {
+        preview = await app.execute(`
+          const rect = document.querySelector('[data-slot="profile-drag-preview"]').getBoundingClientRect();
+          return { left: rect.left, top: rect.top };
+        `);
+        return (
+          Math.abs(preview.left - start.left - 16) <= 3 &&
+          Math.abs(preview.top - start.top - 10) <= 3
+        );
+      },
+      { timeoutMs: 2_000, description: "the drag preview under the pointer" },
+    )
+    .catch(() => {});
   assert.ok(
     Math.abs(preview.left - start.left - 16) <= 3,
-    "drag preserves the horizontal grab offset",
+    `drag preserves the horizontal grab offset: ${JSON.stringify({ preview, start })}`,
   );
   assert.ok(
     Math.abs(preview.top - start.top - 10) <= 3,
-    "drag preserves the vertical grab offset",
+    `drag preserves the vertical grab offset: ${JSON.stringify({ preview, start })}`,
   );
 }
 

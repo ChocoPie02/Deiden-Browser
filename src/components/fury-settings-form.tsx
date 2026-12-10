@@ -78,7 +78,8 @@ export async function saveFurySettings(
   }
 }
 
-function Switch({
+/** A labelled checkbox with an optional line under it. */
+export function OptionCheckbox({
   id,
   checked,
   onChange,
@@ -268,7 +269,7 @@ export function FurySettingsForm({
         </p>
       </div>
 
-      <Switch
+      <OptionCheckbox
         id="profile-new-seed"
         checked={draft.newSeed}
         onChange={(newSeed) => onChange({ ...draft, newSeed })}
@@ -276,7 +277,7 @@ export function FurySettingsForm({
         label={t("fingerprint.newSeed")}
         description={t("fingerprint.newSeedDescription")}
       />
-      <Switch
+      <OptionCheckbox
         id="profile-randomize-seed"
         checked={options.randomize_fingerprint_on_launch === true}
         onChange={(value) =>
@@ -286,7 +287,7 @@ export function FurySettingsForm({
         label={t("fingerprint.generateRandomOnLaunch")}
         description={t("fingerprint.generateRandomDescription")}
       />
-      <Switch
+      <OptionCheckbox
         id="profile-restore-session"
         checked={options.restore_session !== false}
         onChange={(value) => setOption("restore_session", value)}
@@ -299,14 +300,14 @@ export function FurySettingsForm({
         <p className="text-sm font-medium">
           {t("fingerprint.blockingOptions")}
         </p>
-        <Switch
+        <OptionCheckbox
           id="profile-block-images"
           checked={options.block_images === true}
           onChange={(value) => setOption("block_images", value)}
           disabled={readOnly}
           label={t("fingerprint.blockImages")}
         />
-        <Switch
+        <OptionCheckbox
           id="profile-block-webgl"
           checked={options.block_webgl === true}
           onChange={(value) => setOption("block_webgl", value)}

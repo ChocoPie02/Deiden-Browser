@@ -1167,12 +1167,9 @@ test("MCP clients need the local API or a remote key", async () => {
     // With the local API off and no stored `dmk_` credential there is no
     // endpoint: refused with a code the UI can explain, and nothing is written
     // into the client's config.
-    await assertCommandErrorCode(
-      app,
-      "add_mcp_to_agent",
-      "MCP_LOCAL_API_OFF",
-      { agentId: "cursor" },
-    );
+    await assertCommandErrorCode(app, "add_mcp_to_agent", "MCP_LOCAL_API_OFF", {
+      agentId: "cursor",
+    });
     assert.equal(
       (await app.invoke("list_mcp_agents")).find(
         (agent) => agent.id === "cursor",
@@ -1184,7 +1181,11 @@ test("MCP clients need the local API or a remote key", async () => {
     // The retry for clients a rotation missed writes the stored key and never
     // mints, so with no key it is refused with the same code, not answered
     // with every client as failed.
-    await assertCommandErrorCode(app, "refresh_mcp_agents", "MCP_LOCAL_API_OFF");
+    await assertCommandErrorCode(
+      app,
+      "refresh_mcp_agents",
+      "MCP_LOCAL_API_OFF",
+    );
     assert.ok(
       (await app.invoke("list_mcp_agents")).every(
         (agent) => agent.current === false,
@@ -2076,10 +2077,7 @@ test("agentic v2: options, memory, history, logins, playbooks, columns, triggers
       const hook = await app.invoke("set_agent_routine_hook", {
         id: hooked.id,
       });
-      assert.match(
-        hook.url,
-        /^https:\/\/api\.deiden\.example\/hooks\/agent\//,
-      );
+      assert.match(hook.url, /^https:\/\/api\.deiden\.example\/hooks\/agent\//);
       const fired = await app.waitFor(
         async () =>
           (await app.invoke("list_agent_batches")).find(

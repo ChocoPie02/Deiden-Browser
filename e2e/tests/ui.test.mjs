@@ -2887,7 +2887,8 @@ test("About exposes a searchable, responsive third-party license inventory", asy
       width: 640,
       height: 400,
     });
-    const inventory = await app.execute(`
+    const readInventory = () =>
+      app.execute(`
       const dialog = document.querySelector("[role='dialog']");
       const list = dialog?.querySelector(".scroll-fade");
       const search = dialog?.querySelector('input[type="search"]');
@@ -2911,6 +2912,17 @@ test("About exposes a searchable, responsive third-party license inventory", asy
           : null,
       };
     `);
+    // The resize and the search's autofocus land a few frames later.
+    let inventory = await readInventory();
+    await app
+      .waitFor(
+        async () => {
+          inventory = await readInventory();
+          return inventory.activeSearch && inventory.scrollable;
+        },
+        { description: "licenses view settled", timeoutMs: 3000 },
+      )
+      .catch(() => {});
     assert.equal(inventory.activeSearch, true);
     assert.equal(inventory.scrollable, true);
     assert.ok(inventory.bounds);
@@ -3149,13 +3161,24 @@ test("first-run onboarding is short, fits the window, and hands over to profile 
       ]) {
         await app.session.command("POST", "/window/rect", { width, height });
         for (const step of ["intro", "license"]) {
-          const layout = await app.waitFor(
+          let layout = await app.waitFor(
             async () => {
               const state = await welcomeLayout(app);
               return state?.step === step ? state : null;
             },
             { description: `the ${step} step at ${width}x${height}` },
           );
+          // A resize settles over a few frames; judge the settled layout.
+          await app
+            .waitFor(
+              async () => {
+                const state = await welcomeLayout(app);
+                if (state?.step === step) layout = state;
+                return layout.inside && !layout.scrolls;
+              },
+              { timeoutMs: 3000, description: "the layout settled" },
+            )
+            .catch(() => {});
           assert.ok(layout.inside, `${step} inside ${width}x${height}`);
           assert.ok(!layout.scrolls, `${step} fits ${width}x${height}`);
           assert.equal(layout.clip, false, "no cropped clip on a short window");
@@ -3939,7 +3962,7 @@ test("a folder with no manifest fails with the translated reason, not a raw code
   });
 });
 
-test("scheduled recipes stay behind the plan, and a schedule is built from the form", async () => {
+test("a signed-in account has scheduled recipes, and a schedule is built from the form", async () => {
   await withApp(
     "ui-agent-schedules",
     async (app) => {
@@ -4007,40 +4030,9 @@ test("scheduled recipes stay behind the plan, and a schedule is built from the f
         });
       };
 
-      // A plan without schedules never reaches the form.
+      // This fork unlocks every plan: a signed-in free account has schedules
+      // and is not welcomed as a paid one.
       await signIn("free");
-      await app.clickSelector(`[aria-label="${en.rail.agent}"]`);
-      await app.waitFor(
-        () =>
-          app.execute(
-            `return Boolean(document.querySelector('[data-testid="agent-setup-plan"]'));`,
-          ),
-        { description: "the one plan state" },
-      );
-      assert.equal(
-        await app.execute(
-          `return !document.querySelector('[data-slot="agent-schedules"]') &&
-             !document.querySelector('[data-testid^="agent-tab-"]');`,
-        ),
-        true,
-        "no views and no schedules list without the plan",
-      );
-      await app.clickSelector(`[aria-label="${en.rail.profiles}"]`);
-
-      await signIn("pro");
-      // Turning paid opens the one-time welcome; close it first.
-      await app.waitFor(
-        () =>
-          app.execute(
-            `return Boolean(document.querySelector('[role="dialog"]'));`,
-          ),
-        { description: "the paid welcome" },
-      );
-      await dismissSurface(app);
-      await app.waitFor(
-        () => app.execute(`return !document.querySelector('[role="dialog"]');`),
-        { description: "the welcome closed" },
-      );
       await app.clickSelector(`[aria-label="${en.rail.agent}"]`);
       await app.clickSelector('[data-testid="agent-tab-schedules"]');
       await app.waitFor(
@@ -7759,7 +7751,7 @@ test("a paid account keeps its own sync server behind one quiet line", async () 
   });
 });
 
-test("a signed-in free account starts on Donut cloud and may pick a server set up signed out", async () => {
+test("a signed-in free account starts on Donut cloud, may add a server, and may pick one set up signed out", async () => {
   await withApp("ui-account-sync-choice", async (app) => {
     await app.waitForText("No profiles yet");
     const own = en.account.ownServer;
@@ -7783,13 +7775,13 @@ test("a signed-in free account starts on Donut cloud and may pick a server set u
         async () => (await pickedSyncSource(app)) === own.donutCloud,
         { description: "Donut cloud picked by default" },
       );
-      // A free account gets no way to add a server.
+      // This fork unlocks every plan: a free account may add its own server.
       assert.equal(
         await app.execute(
           `return [...document.querySelectorAll(arguments[0] + " button")].some((button) => button.textContent.trim() === arguments[1]);`,
           [SYNC_SOURCE_LINE, own.change],
         ),
-        false,
+        true,
       );
 
       await app.clickTextIn(SYNC_SOURCE_LINE, "shared.example.test", {
@@ -7874,7 +7866,7 @@ async function agentCallCount(app, command) {
   );
 }
 
-test("without the agent entitlement nothing new renders and nothing is asked", async () => {
+test("signed out with no model of its own, the agent renders nothing and asks nothing", async () => {
   await withApp("ui-agent-off", async (app) => {
     for (const name of ["Off One", "Off Two"]) {
       await createUiProfile(app, name);
@@ -7888,7 +7880,8 @@ test("without the agent entitlement nothing new renders and nothing is asked", a
     ]) {
       await stubCommand(app, command, null);
     }
-    await signInWithAgent(app, agentUser(false));
+    // This fork gives every account the agent; without an account and
+    // without a model configured on this device there is nothing to run it.
     await app.waitForText("Off Two");
     await app.clickSelector(`[aria-label="${en.common.aria.selectAll}"]`);
     await app.waitFor(
@@ -7907,11 +7900,10 @@ test("without the agent entitlement nothing new renders and nothing is asked", a
     );
     await dismissSurface(app);
     await app.clickSelector(`[aria-label="${en.rail.agent}"]`);
-    // A free account has no remote control: one plan state.
     await app.waitFor(
       () =>
         app.execute(
-          `return Boolean(document.querySelector('[data-testid="agent-setup-plan"]'));`,
+          `return Boolean(document.querySelector('[data-testid="agent-setup-signed-out"]'));`,
         ),
       { description: "the agent page" },
     );
@@ -10177,7 +10169,7 @@ test("the first task is skippable, never shows without the agent, and the table 
     "ui-agent-first-task-skip",
     async (app) => {
       await createUiProfile(app, "Atlas");
-      await signInWithAgent(app, agentUser(false));
+      // Signed out, with no model of its own, there is no agent.
       await app.waitForText("Atlas");
       await new Promise((resolve) => setTimeout(resolve, 6000));
       assert.deepEqual(

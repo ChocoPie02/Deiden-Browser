@@ -33,6 +33,7 @@ import {
 import { nextProfileName } from "@/components/create-profile-wait";
 import { DnsServerField } from "@/components/dns-server-field";
 import { EphemeralStorageNotice } from "@/components/ephemeral-storage-notice";
+import { OptionCheckbox } from "@/components/fury-settings-form";
 import { LoadingButton } from "@/components/loading-button";
 import { ProxyFormDialog } from "@/components/proxy-form-dialog";
 import {
@@ -137,6 +138,8 @@ interface CreateProfileDialogProps {
     launchHook?: string;
     password?: string;
     furyPersona?: string;
+    /** `false`: the profile starts fresh instead of continuing its last session. */
+    restoreSession?: boolean;
   }) => Promise<void>;
   selectedGroupId?: string;
   crossOsUnlocked?: boolean;
@@ -182,6 +185,7 @@ export function CreateProfileDialog({
   const [dnsServerValid, setDnsServerValid] = useState(true);
   const [startPages, setStartPages] = useState("");
   const [launchHook, setLaunchHook] = useState("");
+  const [restoreSession, setRestoreSession] = useState(true);
   const [isCreating, setIsCreating] = useState(false);
   const [ephemeral, setEphemeral] = useState(false);
   const templates = useProfileTemplates();
@@ -555,6 +559,7 @@ export function CreateProfileDialog({
         launchHook: launchHook.trim() || undefined,
         password: enablePassword && !ephemeral ? password : undefined,
         furyPersona,
+        restoreSession,
       });
       fetchCore(furyCatalog.version);
       handleClose();
@@ -1197,6 +1202,14 @@ export function CreateProfileDialog({
                       disabled={isCreating}
                     />
                   </div>
+                  <OptionCheckbox
+                    id="restore-session"
+                    checked={restoreSession}
+                    onChange={setRestoreSession}
+                    disabled={isCreating || ephemeral}
+                    label={t("fingerprint.restoreSession")}
+                    description={t("fingerprint.restoreSessionDescription")}
+                  />
                   <div
                     className={cn(
                       "grid gap-4",

@@ -117,11 +117,7 @@ import { useInputModality } from "@/hooks/use-input-modality";
 import { useMotionAllowed } from "@/hooks/use-motion-allowed";
 import { confirmLeave, useUnsavedChanges } from "@/hooks/use-unsaved-changes";
 import { translateBackendError } from "@/lib/backend-errors";
-import {
-  getProfileIcon,
-  getProfileNativeOs,
-  isSyncableProfile,
-} from "@/lib/browser-utils";
+import { getProfileIcon, isSyncableProfile } from "@/lib/browser-utils";
 import { linesFromText } from "@/lib/lines";
 import { MOTION_DURATION, MOTION_EASE_OUT, MOTION_SPRING } from "@/lib/motion";
 import { rotateProxyIps } from "@/lib/proxy-rotation";
