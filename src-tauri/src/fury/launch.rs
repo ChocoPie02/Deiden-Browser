@@ -143,6 +143,9 @@ pub struct LaunchSpec {
   pub headless: bool,
   pub debug_port: Option<u16>,
   pub start_urls: Vec<String>,
+  /// This machine's monitor, for a headless start: the config leaves the
+  /// screen to the monitor, which a window reads for itself.
+  pub monitor: Option<fury_platform::display::Monitor>,
 }
 
 /// Chromium keeps only the last `--disable-features`, so every feature Fury
@@ -194,7 +197,7 @@ pub fn build_args(spec: &LaunchSpec, config: &Value) -> Vec<String> {
 
   if spec.headless {
     args.push("--headless=new".to_string());
-    if let Some(info) = headless_screen_info(config) {
+    if let Some(info) = headless_screen_info(config, spec.monitor) {
       args.push(format!("--screen-info={info}"));
     }
   }
@@ -214,12 +217,24 @@ pub fn build_args(spec: &LaunchSpec, config: &Value) -> Vec<String> {
   args
 }
 
-/// A headless window has no monitor, so it is given the persona's screen.
-fn headless_screen_info(config: &Value) -> Option<String> {
+/// A headless window has no monitor, so it is given the screen a window
+/// would get: the one the config pins, else this machine's monitor. With
+/// neither, Chrome keeps its virtual 800x600, as in Fury's own launcher.
+fn headless_screen_info(
+  config: &Value,
+  monitor: Option<fury_platform::display::Monitor>,
+) -> Option<String> {
   let screen = &config["screen"];
   let n = |k: &str| screen[k].as_u64().map(|v| v as u32);
-  let (w, h) = (n("width")?, n("height")?);
   let depth = n("colorDepth").unwrap_or(24);
+  let (Some(w), Some(h)) = (n("width"), n("height")) else {
+    let m = monitor?;
+    return Some(format!(
+      "{{{}x{} devicePixelRatio={} colorDepth={depth} workAreaLeft={} workAreaTop={} \
+       workAreaRight={} workAreaBottom={}}}",
+      m.width, m.height, m.device_pixel_ratio, m.work_left, m.work_top, m.work_right, m.work_bottom
+    ));
+  };
   let (aw, ah) = (n("availWidth").unwrap_or(w), n("availHeight").unwrap_or(h));
   let reserved_h = h.saturating_sub(ah);
   let top = n("availTop").unwrap_or(0).min(reserved_h);
@@ -243,13 +258,22 @@ fn launch_failed(e: impl std::fmt::Display) -> String {
 /// The core's command with its config on an inherited file (fd 3 on Unix, a
 /// handle on Windows), never on the command line or on disk. The carrier must
 /// stay alive until the command is spawned.
+///
+/// `cookie_key` is the profile's own cookie key (patch 0110), on fd 4 or a
+/// second handle, for the same reason: a key on the command line is readable
+/// by every process on the machine.
 pub fn command(
   core_binary: &Path,
   args: &[String],
   config: &Value,
-) -> Result<(Command, Carrier), String> {
+  cookie_key: Option<&[u8; 32]>,
+) -> Result<(Command, Vec<Carrier>), String> {
   let json = serde_json::to_vec(config).map_err(launch_failed)?;
   let carrier = Carrier::new(&json, 3).map_err(launch_failed)?;
+  let key = cookie_key
+    .map(|key| Carrier::new(key, 4))
+    .transpose()
+    .map_err(launch_failed)?;
   let mut cmd = Command::new(core_binary);
   cmd
     .args(args)
@@ -258,8 +282,12 @@ pub fn command(
     .stdout(Stdio::null())
     .stderr(Stdio::null());
   carrier.attach(&mut cmd);
-  keep_config_fd_open(&mut cmd);
-  Ok((cmd, carrier))
+  if let Some(key) = &key {
+    cmd.arg(key.switch("fury-oscrypt"));
+    key.attach(&mut cmd);
+  }
+  keep_inherited_fds_open(&mut cmd, if key.is_some() { &[3, 4] } else { &[3] });
+  Ok((cmd, std::iter::once(carrier).chain(key).collect()))
 }
 
 /// Spawns the core now. The launcher spawns through tokio instead, from
@@ -270,7 +298,7 @@ fn spawn(
   args: &[String],
   config: &Value,
 ) -> Result<std::process::Child, String> {
-  let (mut cmd, carrier) = command(core_binary, args, config)?;
+  let (mut cmd, carrier) = command(core_binary, args, config, None)?;
   let child = cmd.spawn().map_err(launch_failed)?;
   drop(carrier);
   Ok(child)
@@ -282,13 +310,15 @@ fn spawn(
 /// nothing and the core starts without its config. Clearing the flag after it
 /// covers both cases.
 #[cfg(unix)]
-fn keep_config_fd_open(cmd: &mut Command) {
+fn keep_inherited_fds_open(cmd: &mut Command, fds: &'static [i32]) {
   use std::os::unix::process::CommandExt;
   // SAFETY: runs in the forked child before exec; fcntl is async-signal-safe.
   unsafe {
-    cmd.pre_exec(|| {
-      if libc::fcntl(3, libc::F_SETFD, 0) == -1 {
-        return Err(std::io::Error::last_os_error());
+    cmd.pre_exec(move || {
+      for fd in fds {
+        if libc::fcntl(*fd, libc::F_SETFD, 0) == -1 {
+          return Err(std::io::Error::last_os_error());
+        }
       }
       Ok(())
     });
@@ -296,7 +326,7 @@ fn keep_config_fd_open(cmd: &mut Command) {
 }
 
 #[cfg(not(unix))]
-fn keep_config_fd_open(_cmd: &mut Command) {}
+fn keep_inherited_fds_open(_cmd: &mut Command, _fds: &'static [i32]) {}
 
 #[cfg(test)]
 mod tests {
@@ -312,6 +342,7 @@ mod tests {
       headless: false,
       debug_port: Some(9333),
       start_urls: vec!["about:blank".into()],
+      monitor: None,
     }
   }
 
@@ -463,6 +494,41 @@ mod tests {
       info.contains("1920x1080") && info.contains("workAreaBottom=48"),
       "{info}"
     );
+  }
+
+  #[test]
+  fn headless_without_a_pinned_screen_takes_the_monitor() {
+    let config = serde_json::json!({ "screen": { "size": "real", "colorDepth": 24 } });
+    let monitor = fury_platform::display::Monitor {
+      width: 2560,
+      height: 1440,
+      device_pixel_ratio: 1.25,
+      work_left: 0,
+      work_top: 0,
+      work_right: 0,
+      work_bottom: 40,
+    };
+    let headless = LaunchSpec {
+      headless: true,
+      monitor: Some(monitor),
+      ..spec()
+    };
+    let args = build_args(&headless, &config);
+    let info = args
+      .iter()
+      .find(|a| a.starts_with("--screen-info="))
+      .unwrap();
+    assert!(
+      info.contains("2560x1440") && info.contains("workAreaBottom=40"),
+      "{info}"
+    );
+    let unknown = LaunchSpec {
+      monitor: None,
+      ..headless
+    };
+    assert!(!build_args(&unknown, &config)
+      .iter()
+      .any(|a| a.starts_with("--screen-info=")));
   }
 
   #[cfg(unix)]

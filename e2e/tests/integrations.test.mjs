@@ -1109,7 +1109,7 @@ test("an agent's feedback goes anonymously and its reply says no answer will com
   }
 });
 
-test("MCP clients are installed only against the remote endpoint", async () => {
+test("MCP clients need the local API or a remote key", async () => {
   await withApp("integrations-mcp", async (app) => {
     // The client roster resolves, so the Integrations page can offer the
     // remote endpoint. A row says whether the client is connected, not where.
@@ -1164,14 +1164,12 @@ test("MCP clients are installed only against the remote endpoint", async () => {
       { agentId: "missing-e2e-agent" },
     );
 
-    // Remote MCP with no stored `dmk_` credential is refused with a code the UI
-    // can explain, and writes nothing into the client's config.
-    await assertCommandErrorCode(
-      app,
-      "add_mcp_to_agent",
-      "MCP_REMOTE_KEY_MISSING",
-      { agentId: "cursor" },
-    );
+    // With the local API off and no stored `dmk_` credential there is no
+    // endpoint: refused with a code the UI can explain, and nothing is written
+    // into the client's config.
+    await assertCommandErrorCode(app, "add_mcp_to_agent", "MCP_LOCAL_API_OFF", {
+      agentId: "cursor",
+    });
     assert.equal(
       (await app.invoke("list_mcp_agents")).find(
         (agent) => agent.id === "cursor",
@@ -1186,7 +1184,7 @@ test("MCP clients are installed only against the remote endpoint", async () => {
     await assertCommandErrorCode(
       app,
       "refresh_mcp_agents",
-      "MCP_REMOTE_KEY_MISSING",
+      "MCP_LOCAL_API_OFF",
     );
     assert.ok(
       (await app.invoke("list_mcp_agents")).every(
@@ -2079,10 +2077,7 @@ test("agentic v2: options, memory, history, logins, playbooks, columns, triggers
       const hook = await app.invoke("set_agent_routine_hook", {
         id: hooked.id,
       });
-      assert.match(
-        hook.url,
-        /^https:\/\/api\.donutbrowser\.com\/hooks\/agent\//,
-      );
+      assert.match(hook.url, /^https:\/\/api\.deiden\.example\/hooks\/agent\//);
       const fired = await app.waitFor(
         async () =>
           (await app.invoke("list_agent_batches")).find(

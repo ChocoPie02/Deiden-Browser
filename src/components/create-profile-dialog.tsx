@@ -33,6 +33,7 @@ import {
 import { nextProfileName } from "@/components/create-profile-wait";
 import { DnsServerField } from "@/components/dns-server-field";
 import { EphemeralStorageNotice } from "@/components/ephemeral-storage-notice";
+import { OptionCheckbox } from "@/components/fury-settings-form";
 import { LoadingButton } from "@/components/loading-button";
 import { ProxyFormDialog } from "@/components/proxy-form-dialog";
 import {
@@ -137,6 +138,8 @@ interface CreateProfileDialogProps {
     launchHook?: string;
     password?: string;
     furyPersona?: string;
+    /** `false`: the profile starts fresh instead of continuing its last session. */
+    restoreSession?: boolean;
   }) => Promise<void>;
   selectedGroupId?: string;
   crossOsUnlocked?: boolean;
@@ -182,6 +185,7 @@ export function CreateProfileDialog({
   const [dnsServerValid, setDnsServerValid] = useState(true);
   const [startPages, setStartPages] = useState("");
   const [launchHook, setLaunchHook] = useState("");
+  const [restoreSession, setRestoreSession] = useState(true);
   const [isCreating, setIsCreating] = useState(false);
   const [ephemeral, setEphemeral] = useState(false);
   const templates = useProfileTemplates();
@@ -213,7 +217,18 @@ export function CreateProfileDialog({
   };
   // biome-ignore lint/correctness/useExhaustiveDependencies: opening is the trigger
   useLayoutEffect(() => {
-    if (isOpen) selectPrefilledName(nameInputRef.current);
+    if (!isOpen) return;
+    selectPrefilledName(nameInputRef.current);
+    // The field can mount, or the dialog settle, a little later, and a
+    // window without the focus fires no focus event to select it then.
+    const timers = [0, 50, 200, 500].map((delay) =>
+      window.setTimeout(() => {
+        selectPrefilledName(nameInputRef.current);
+      }, delay),
+    );
+    return () => {
+      for (const timer of timers) window.clearTimeout(timer);
+    };
   }, [isOpen]);
 
   const many = count > 1;
@@ -555,6 +570,7 @@ export function CreateProfileDialog({
         launchHook: launchHook.trim() || undefined,
         password: enablePassword && !ephemeral ? password : undefined,
         furyPersona,
+        restoreSession,
       });
       fetchCore(furyCatalog.version);
       handleClose();
@@ -1197,6 +1213,14 @@ export function CreateProfileDialog({
                       disabled={isCreating}
                     />
                   </div>
+                  <OptionCheckbox
+                    id="restore-session"
+                    checked={restoreSession}
+                    onChange={setRestoreSession}
+                    disabled={isCreating || ephemeral}
+                    label={t("fingerprint.restoreSession")}
+                    description={t("fingerprint.restoreSessionDescription")}
+                  />
                   <div
                     className={cn(
                       "grid gap-4",

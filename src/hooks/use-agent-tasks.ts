@@ -57,7 +57,12 @@ export function useAgentAvailability(
   cloudUser: CloudUser | null,
 ): AgentAvailability {
   const local = useLocalAgentModel();
-  return { entitled: hasAgentAccess(cloudUser), local };
+  // The agent runs on the person's own model, or in the cloud for a signed-in
+  // account. With neither there is nothing to run it on, so nothing offers it.
+  return {
+    entitled: local || (cloudUser !== null && hasAgentAccess(cloudUser)),
+    local,
+  };
 }
 
 /** Every run this session, newest first, live. */

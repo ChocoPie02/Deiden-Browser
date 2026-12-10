@@ -94,7 +94,10 @@ test("fresh app renders, completes onboarding, persists settings, and never touc
     "smoke-fresh",
     async (app) => {
       assert.equal(typeof (await app.session.title()), "string");
-      assert.match(await app.bodyText(), /New/);
+      // The first paint can come after the window answers WebDriver.
+      await app.waitFor(async () => /New/.test(await app.bodyText()), {
+        description: "the page renders its New button",
+      });
       await app.waitForText("No profiles yet");
 
       const initial = await app.invoke("get_app_settings");

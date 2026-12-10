@@ -775,6 +775,21 @@ export default function Home() {
     handleRailNavigate("agent");
   }, [handleRailNavigate]);
   const agentConsole = useAgentConsole();
+  // An agent's open question waits in the console: the rail goes there.
+  const railNavigate = useCallback(
+    (page: Parameters<typeof handleRailNavigate>[0]) => {
+      if (page === "agent" && agentConsole.openRequests.length > 0) {
+        openAgentConversation();
+        return;
+      }
+      handleRailNavigate(page);
+    },
+    [
+      agentConsole.openRequests.length,
+      handleRailNavigate,
+      openAgentConversation,
+    ],
+  );
   const handBackAgentProfile = useCallback(
     (profileId: string) => agentConsole.handBack(profileId, null),
     [agentConsole.handBack],
@@ -1429,6 +1444,7 @@ export default function Home() {
       launchHook?: string;
       password?: string;
       furyPersona?: string;
+      restoreSession?: boolean;
     }) => {
       try {
         const profile = await invoke<BrowserProfile>(
@@ -1462,6 +1478,17 @@ export default function Home() {
             });
           } catch (err) {
             console.error("Failed to assign extension group:", err);
+          }
+        }
+
+        if (profileData.restoreSession === false) {
+          try {
+            await invoke("bulk_update_profiles", {
+              profileIds: [profile.id],
+              patch: { restore_session: false },
+            });
+          } catch (err) {
+            console.error("Failed to turn session restore off:", err);
           }
         }
 
@@ -3102,7 +3129,7 @@ export default function Home() {
         <div className="flex min-h-0 flex-1">
           <RailNav
             currentPage={currentPage}
-            onNavigate={handleRailNavigate}
+            onNavigate={railNavigate}
             onOpenAbout={() => {
               setAboutDialogOpen(true);
             }}

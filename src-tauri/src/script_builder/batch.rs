@@ -367,7 +367,7 @@ pub fn start(
     request.profile_ids.len(),
     request.concurrency
   );
-  tokio::spawn(execute(
+  tauri::async_runtime::spawn(execute(
     host,
     Arc::new(graph),
     request,

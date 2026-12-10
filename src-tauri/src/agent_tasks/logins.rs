@@ -147,7 +147,7 @@ fn open_value(key_file: &[u8], stored: &[u8]) -> Option<String> {
     return String::from_utf8(stored.to_vec()).ok();
   }
   let (tag, body) = stored.split_at(3);
-  if !matches!(tag, b"v10" | b"v11") {
+  if !matches!(tag, b"v10" | b"v11" | b"f10") {
     return String::from_utf8(stored.to_vec()).ok();
   }
   let key = key_for_tag(key_file, tag)?;
