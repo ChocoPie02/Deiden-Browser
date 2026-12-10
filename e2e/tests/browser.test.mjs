@@ -764,28 +764,20 @@ test("real Fury launch, API automation, CDP, cookies, and process cleanup", asyn
       (download) => download.file_name === "donut-report.bin",
       "the started download",
     );
-    // The browser asks where to save and waits for that answer; the agent
-    // gives it as a name, and the file goes in the suggested folder.
-    assert.equal(started.awaiting, "location", JSON.stringify(started));
-    assert.equal(lastListed.awaiting, 1, JSON.stringify(lastListed));
+    // Fury saves straight into the downloads folder: nothing waits for a
+    // decision, and the agent only reads and cancels.
+    assert.equal(started.awaiting, undefined, JSON.stringify(started));
+    assert.equal(lastListed.awaiting, 0, JSON.stringify(lastListed));
     assert.deepEqual(
-      (await toolJson("list_downloads", { awaiting_only: true })).downloads.map(
-        (download) => download.id,
-      ),
-      [started.id],
+      (await toolJson("list_downloads", { awaiting_only: true })).downloads,
+      [],
     );
-    const decided = await tool("confirm_download", {
-      id: started.id,
-      accept: true,
-      file_name: "donut-saved.bin",
-    });
-    assert.match(decided.text, /list_downloads/);
     const finished = await listedWhere(
       (download) =>
         download.id === started.id && download.state === "completed",
       "the saved download",
     );
-    assert.equal(finished.file_name, "donut-saved.bin");
+    assert.equal(finished.file_name, "donut-report.bin");
     assert.equal(finished.received_bytes, 15);
     assert.equal(typeof finished.tab_id, "string");
     assert.equal(finished.awaiting, undefined);
