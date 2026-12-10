@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { mkdir, writeFile } from "node:fs/promises";
+import { execFile } from "node:child_process";
+import { mkdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import en from "../../src/i18n/locales/en.json" with { type: "json" };
 import { seedFuryStub, TEST_BROWSER_VERSION } from "./fixtures.mjs";
@@ -550,10 +551,12 @@ export class AppSession {
   }
 }
 
+const openSessions = new Set();
+
 export function appFromEnvironment(name, options = {}) {
   const runRoot = process.env.DONUT_E2E_RUN_ROOT;
   assert.ok(runRoot, "DONUT_E2E_RUN_ROOT is required");
-  return new AppSession({
+  const app = new AppSession({
     name,
     root: options.root ?? path.join(runRoot, "sessions", name),
     application: process.env.DONUT_E2E_APP,
@@ -565,6 +568,49 @@ export function appFromEnvironment(name, options = {}) {
     onboardingCompleted: options.onboardingCompleted,
     settings: options.settings,
   });
+  openSessions.add(app);
+  return app;
+}
+
+/**
+ * Stops what a session left running from its own folder: browsers and proxy
+ * workers outlive the app on purpose, and a failed test leaves them behind,
+ * holding files the next session needs.
+ */
+function stopProcessesUnder(root) {
+  const run = (file, args) =>
+    new Promise((resolve) => {
+      execFile(file, args, { timeout: 30_000 }, () => resolve());
+    });
+  if (process.platform === "win32") {
+    const prefix = path.resolve(root).replaceAll("'", "''");
+    return run("powershell.exe", [
+      "-NoProfile",
+      "-Command",
+      `Get-CimInstance Win32_Process | Where-Object { $_.ProcessId -ne $PID -and (($_.ExecutablePath -and $_.ExecutablePath.StartsWith('${prefix}', [StringComparison]::OrdinalIgnoreCase)) -or ($_.CommandLine -and $_.CommandLine.IndexOf('${prefix}', [StringComparison]::OrdinalIgnoreCase) -ge 0)) } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }`,
+    ]);
+  }
+  return run("pkill", ["-KILL", "-f", path.resolve(root)]);
+}
+
+/**
+ * Ends a session for good: the app, what it left running, and the engine
+ * copy in its data. A restart is not this; it keeps the browsers.
+ */
+export async function disposeSession(app) {
+  openSessions.delete(app);
+  await app.close().catch(() => {});
+  await stopProcessesUnder(app.root);
+  // The engine is gigabytes; logs and screenshots are what a failure keeps.
+  await rm(path.join(app.dataRoot, "data", "binaries"), {
+    recursive: true,
+    force: true,
+  }).catch(() => {});
+}
+
+/** Disposes every session a test opened, for suites that open their own. */
+export async function disposeSessions() {
+  await Promise.all([...openSessions].map(disposeSession));
 }
 
 export async function withApp(name, callback, options = {}) {
@@ -576,6 +622,6 @@ export async function withApp(name, callback, options = {}) {
     await app.capture("failure");
     throw error;
   } finally {
-    await app.close();
+    await disposeSession(app);
   }
 }

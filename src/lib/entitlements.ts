@@ -42,6 +42,15 @@ export function getEntitlements(
 }
 
 /**
+ * Whether there is a cloud account. This fork unlocks every capability, but
+ * the ones that run in the cloud (Cookie Bot, schedules, remote control)
+ * still need an account to run in.
+ */
+function isSignedIn(user: CloudUser | null | undefined): boolean {
+  return user !== null && user !== undefined;
+}
+
+/**
  * The plan this account is served under. A team member's own `plan` is
  * `"free"` (the owner pays) while the backend resolves `effectivePlan` to the
  * owner's tier. The login response and an older backend omit the key, and then
@@ -53,17 +62,14 @@ export function effectivePlanOf(user: CloudUser | null | undefined): string {
   return user?.effectivePlan ?? user?.plan ?? "free";
 }
 
-/**
- * Whether this user may enrol profiles in Cookie Bot. Every gate in the UI
- * goes through here so a plan change is one edit, and so the Pro badge and the
- * control it guards can never disagree.
- */
 /** Recipes on a schedule: Solo, Pro, Team and Enterprise. */
 export function canUseScheduledAutomation(
   user: CloudUser | null | undefined,
 ): boolean {
   const entitlements = getEntitlements(user);
-  return entitlements.active && entitlements.scheduledAutomation;
+  return (
+    isSignedIn(user) && entitlements.active && entitlements.scheduledAutomation
+  );
 }
 
 /**
@@ -80,9 +86,14 @@ export function hasAgentIntegrations(
   return true;
 }
 
+/**
+ * Whether this user may enrol profiles in Cookie Bot. Every gate in the UI
+ * goes through here so a plan change is one edit, and so the Pro badge and the
+ * control it guards can never disagree.
+ */
 export function canUseCookieBot(user: CloudUser | null | undefined): boolean {
   const entitlements = getEntitlements(user);
-  return entitlements.active && entitlements.cookieBot;
+  return isSignedIn(user) && entitlements.active && entitlements.cookieBot;
 }
 
 /**
@@ -97,7 +108,7 @@ export function canUseRemoteControl(
   user: CloudUser | null | undefined,
 ): boolean {
   const entitlements = getEntitlements(user);
-  return entitlements.active && entitlements.remoteControl;
+  return isSignedIn(user) && entitlements.active && entitlements.remoteControl;
 }
 
 /**

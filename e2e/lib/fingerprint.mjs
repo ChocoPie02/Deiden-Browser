@@ -106,17 +106,19 @@ export function personaMismatches(persona, reported, { timezone } = {}) {
     persona.max_touch_points ?? 0,
     reported.maxTouchPoints,
   );
-  expect("screen.width", persona.screen.width, reported.screen.width);
-  expect("screen.height", persona.screen.height, reported.screen.height);
+  // A desktop profile reports the monitor it runs on, not the persona's size
+  // (Fury's MONITOR_KEYS): only headless Chrome's virtual 800x600 is wrong.
+  if (reported.screen.width === 800 && reported.screen.height === 600) {
+    mismatches.push({
+      field: "screen",
+      want: "the monitor",
+      got: "800x600",
+    });
+  }
   expect(
     "screen.colorDepth",
     persona.screen.color_depth,
     reported.screen.colorDepth,
-  );
-  expect(
-    "devicePixelRatio",
-    persona.screen.device_pixel_ratio,
-    reported.devicePixelRatio,
   );
   expect("webgl.vendor", persona.gpu.webgl_vendor, reported.webgl.vendor);
   expect("webgl.renderer", persona.gpu.webgl_renderer, reported.webgl.renderer);

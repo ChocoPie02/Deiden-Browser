@@ -910,8 +910,13 @@ export function ProfileSearchInput({
                 }}
                 onClick={() => {
                   setQuery("", 0);
-                  setDismissed(false);
                   inputRef.current?.focus();
+                  // A window without the focus moves activeElement but fires
+                  // no focus event, so the list would stay shut.
+                  if (document.activeElement === inputRef.current) {
+                    setFocused(true);
+                  }
+                  setDismissed(false);
                 }}
                 data-resize-edge="end"
                 onBlur={(event) => collapseUnlessWithin(event.relatedTarget)}

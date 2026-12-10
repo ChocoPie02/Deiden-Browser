@@ -42,12 +42,14 @@ test("each differing fact is named", () => {
       deviceMemory: 4,
       webdriver: true,
       webgl: { vendor: "Mesa", renderer: "llvmpipe" },
+      screen: { width: 800, height: 600, colorDepth: 24 },
     },
     { timezone: "Europe/Berlin" },
   );
   assert.deepEqual(mismatches.map((mismatch) => mismatch.field).sort(), [
     "deviceMemory",
     "platform",
+    "screen",
     "timezone",
     "webdriver",
     "webgl.renderer",

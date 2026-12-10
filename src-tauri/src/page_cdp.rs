@@ -1002,10 +1002,23 @@ pub mod vellum {
     load_timeout: Duration,
   ) -> Result<(Strike, bool), PageError> {
     let (release, dwell_ms) = press(session, &pointer.state(), button, click_count).await?;
-    let (_, navigated) = session
-      .call_then_await_navigation("Input.dispatchMouseEvent", release, load_timeout)
-      .await?;
+    let navigated = opened_a_dialog(
+      session
+        .call_then_await_navigation("Input.dispatchMouseEvent", release, load_timeout)
+        .await,
+    )?;
     Ok((Strike { dwell_ms }, navigated))
+  }
+
+  /// The release went out and the page answered it with a native dialog,
+  /// which holds every command after it: the click happened, and the tool
+  /// reports the dialog in its answer. No load follows a dialog.
+  fn opened_a_dialog(result: Result<(Value, bool), PageError>) -> Result<bool, PageError> {
+    match result {
+      Ok((_, navigated)) => Ok(navigated),
+      Err(PageError::Cdp(crate::cdp_target::CdpError::DialogOpen(_))) => Ok(false),
+      Err(e) => Err(e),
+    }
   }
 
   /// Press `button` (left by default) where the pointer is and keep it down.
@@ -1036,14 +1049,15 @@ pub mod vellum {
     let state = pointer.state();
     let button = state.held.clone().unwrap_or_else(|| "left".to_string());
     pointer.update(|s| s.held = None);
-    let (_, navigated) = session
-      .call_then_await_navigation(
-        "Input.dispatchMouseEvent",
-        released_event(&state, &button, 1),
-        load_timeout,
-      )
-      .await?;
-    Ok(navigated)
+    opened_a_dialog(
+      session
+        .call_then_await_navigation(
+          "Input.dispatchMouseEvent",
+          released_event(&state, &button, 1),
+          load_timeout,
+        )
+        .await,
+    )
   }
 
   /// Let the pointer go: a button still down is released, so the page is not

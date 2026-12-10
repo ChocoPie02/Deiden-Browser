@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { AppPage } from "@/components/rail-nav";
+import { useAgentAvailability } from "@/hooks/use-agent-tasks";
 import { listAgentChats } from "@/lib/agent-chat";
 import { getAgentConsole } from "@/lib/agent-console";
 import { listAgentBatches, listAgentRoutines } from "@/lib/agent-tasks";
@@ -305,10 +306,21 @@ export function useTips({
   const [clock, setClock] = useState(() => Date.now());
 
   const entitlements = useMemo(() => getEntitlements(cloudUser), [cloudUser]);
+  const agent = useAgentAvailability(cloudUser);
   const launcher = isTeamLauncher(cloudUser);
+  // This fork unlocks every plan, but the plan tips walk through features of
+  // an account, and the agent's tips need a model to run on.
   const tips = useMemo(
-    () => tipsFor(entitlements, launcher),
-    [entitlements, launcher],
+    () =>
+      tipsFor(
+        {
+          ...entitlements,
+          active: entitlements.active && cloudUser !== null,
+          agent: agent.entitled,
+        },
+        launcher,
+      ),
+    [entitlements, cloudUser, agent.entitled, launcher],
   );
   const planTips = useMemo(() => tips.filter(isPlanTip), [tips]);
   const inTeam = Boolean(cloudUser?.teamId);
@@ -354,7 +366,9 @@ export function useTips({
   const observedRef = useRef<string | null>(null);
   useEffect(() => {
     if (!cloudUser) return;
-    const paid = entitlements.active;
+    // This fork unlocks every capability on every account, so the plan the
+    // account bought, not what it can use, says whether it is paid.
+    const paid = entitlements.active && effectivePlanOf(cloudUser) !== "free";
     const key = `${cloudUser.id}:${paid ? "paid" : "free"}`;
     if (observedRef.current === key) return;
     observedRef.current = key;

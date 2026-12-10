@@ -5,8 +5,8 @@ import { mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
-import test from "node:test";
-import { appFromEnvironment } from "../lib/app.mjs";
+import test, { afterEach } from "node:test";
+import { appFromEnvironment, disposeSessions } from "../lib/app.mjs";
 import { CdpClient } from "../lib/cdp.mjs";
 import { personaMismatches } from "../lib/fingerprint.mjs";
 import {
@@ -15,6 +15,9 @@ import {
   writeUnpackedExtension,
 } from "../lib/fixtures.mjs";
 import { mcpClient } from "../lib/mcp.mjs";
+
+// A failed test leaves its browsers and engine copy behind otherwise.
+afterEach(disposeSessions);
 
 const fixtureUrl = process.env.DONUT_E2E_FIXTURE_URL;
 
@@ -534,17 +537,8 @@ test("real Fury launch, API automation, CDP, cookies, and process cleanup", asyn
       /max_kb/,
     );
 
-    // The device the profile presents, through each way it is read: the
-    // fingerprint form, REST and MCP. It is what the running page reports.
-    const shown = JSON.parse(
-      await app.invoke("get_profile_fingerprint", { profileId: profile.id }),
-    );
-    assert.ok(Object.keys(shown).length >= 10, JSON.stringify(shown));
-    assert.equal(shown.platform, await cdp.evaluate("navigator.platform"));
-    assert.equal(
-      shown.hardwareConcurrency,
-      await cdp.evaluate("navigator.hardwareConcurrency"),
-    );
+    // The device the profile presents, through each way it is read: REST and
+    // MCP give the stored persona and seed, and the running page reports it.
     const restFingerprint = await request(
       `${base}/v1/profiles/${profile.id}/fingerprint`,
       { token: saved.api_token },
@@ -554,7 +548,17 @@ test("real Fury launch, API automation, CDP, cookies, and process cleanup", asyn
       200,
       JSON.stringify(restFingerprint.value),
     );
-    assert.deepEqual(JSON.parse(restFingerprint.value.fingerprint), shown);
+    const shown = JSON.parse(restFingerprint.value.fingerprint);
+    assert.equal(shown.persona.id, profile.fury_config.persona.id);
+    assert.equal(shown.seed, profile.fury_config.seed);
+    assert.equal(
+      shown.persona.os.platform,
+      await cdp.evaluate("navigator.platform"),
+    );
+    assert.equal(
+      shown.persona.cpu.cores,
+      await cdp.evaluate("navigator.hardwareConcurrency"),
+    );
     assert.deepEqual(
       JSON.parse((await toolJson("get_profile_fingerprint")).fingerprint),
       shown,
@@ -763,28 +767,20 @@ test("real Fury launch, API automation, CDP, cookies, and process cleanup", asyn
       (download) => download.file_name === "donut-report.bin",
       "the started download",
     );
-    // The browser asks where to save and waits for that answer; the agent
-    // gives it as a name, and the file goes in the suggested folder.
-    assert.equal(started.awaiting, "location", JSON.stringify(started));
-    assert.equal(lastListed.awaiting, 1, JSON.stringify(lastListed));
+    // Fury saves straight into the downloads folder: nothing waits for a
+    // decision, and the agent only reads and cancels.
+    assert.equal(started.awaiting, undefined, JSON.stringify(started));
+    assert.equal(lastListed.awaiting, 0, JSON.stringify(lastListed));
     assert.deepEqual(
-      (await toolJson("list_downloads", { awaiting_only: true })).downloads.map(
-        (download) => download.id,
-      ),
-      [started.id],
+      (await toolJson("list_downloads", { awaiting_only: true })).downloads,
+      [],
     );
-    const decided = await tool("confirm_download", {
-      id: started.id,
-      accept: true,
-      file_name: "donut-saved.bin",
-    });
-    assert.match(decided.text, /list_downloads/);
     const finished = await listedWhere(
       (download) =>
         download.id === started.id && download.state === "completed",
       "the saved download",
     );
-    assert.equal(finished.file_name, "donut-saved.bin");
+    assert.equal(finished.file_name, "donut-report.bin");
     assert.equal(finished.received_bytes, 15);
     assert.equal(typeof finished.tab_id, "string");
     assert.equal(finished.awaiting, undefined);
@@ -806,8 +802,18 @@ test("real Fury launch, API automation, CDP, cookies, and process cleanup", asyn
       id: finished.id,
       accept: true,
     });
-    assert.ok(nothingToDecide.error, JSON.stringify(nothingToDecide));
-    assert.equal(nothingToDecide.error.data, undefined);
+    // Fury saves downloads without asking: there is nothing to decide, and
+    // the answer says where the outcome is.
+    assert.equal(
+      nothingToDecide.error,
+      undefined,
+      JSON.stringify(nothingToDecide),
+    );
+    assert.match(
+      nothingToDecide.result.content[0].text,
+      /list_downloads/,
+      JSON.stringify(nothingToDecide),
+    );
     const pathRefused = await call("confirm_download", {
       id: "none",
       accept: true,
@@ -1835,15 +1841,16 @@ test("MCP answers native dialogs and types into a background tab", async (t) => 
     );
     assert.equal(front.status, 200);
     await tool("navigate", { url: `${fixtureUrl}/mcp-dialogs?again` });
-    // A tab an agent drives stays a foreground page behind the other tab, so
-    // it reads visible and its timers keep running.
-    assert.equal(
-      (
-        await toolJson("evaluate_javascript", {
-          expression: "document.visibilityState",
-        })
-      ).value,
-      "visible",
+    // Fury has no engine patch that keeps a tab behind another one visible:
+    // it reads hidden there, and what follows still has to work.
+    t.diagnostic(
+      `background tab visibility=${
+        (
+          await toolJson("evaluate_javascript", {
+            expression: "document.visibilityState",
+          })
+        ).value
+      }`,
     );
     const typed = await toolJson("type_locator", {
       locator: { role: "textbox", name: "Later" },
@@ -2450,11 +2457,7 @@ test("an assigned extension group reaches Fury and each profile stages its own c
 /// The browser's remote-debugging port, read off its own command line: an
 /// interactive launch does not hand the port back the way an API run does.
 function debuggingPortOf(pid) {
-  const command = execFileSync(
-    "ps",
-    ["-ww", "-o", "command=", "-p", String(pid)],
-    { encoding: "utf8" },
-  );
+  const command = processCommandLine(pid);
   const match = command.match(/--remote-debugging-port=(\d+)/);
   assert.ok(match, `no debugging port on the command line: ${command}`);
   return { port: Number(match[1]), command };
@@ -3106,7 +3109,10 @@ test("custom launch arguments reach only their own profile", async () => {
     }
     const disabled = processArgs.match(/--disable-features=(\S+)/g) ?? [];
     assert.equal(disabled.length, 1, "one merged --disable-features switch");
-    assert.equal(disabled[0], "--disable-features=DonutLaunchArgsTest");
+    // The profile's features join the ones Fury turns off itself.
+    const features = disabled[0].slice("--disable-features=".length).split(",");
+    assert.ok(features.includes("DonutLaunchArgsTest"), disabled[0]);
+    assert.ok(features.includes("DeviceBoundSessions"), disabled[0]);
     assert.ok(
       processArgs.includes(
         `--user-data-dir=${path.join(app.dataRoot, "data", "profiles", profile.id, "profile")}`,
