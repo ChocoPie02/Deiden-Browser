@@ -262,8 +262,8 @@ test("profile creation stays compact and saves basic, protected, and ephemeral p
       );
       await app.capture("profile-create-compact-wide");
       // The operating system is chosen on the dialog itself, among the ones
-      // Fury has personas for (Windows, macOS). Without Pro, only this
-      // computer's system can be picked; Linux starts on Windows.
+      // Fury has personas for (Windows, macOS). It starts on this computer's
+      // system (Linux starts on Windows), and this fork offers every one.
       const hostOs = { darwin: "macOS" }[process.platform] ?? "Windows";
       assert.equal(
         await app.execute(
@@ -285,17 +285,12 @@ test("profile creation stays compact and saves basic, protected, and ephemeral p
         disabled: item.getAttribute('aria-disabled') === 'true',
       }));
     `);
-      assert.equal(osOptions.length, 2, JSON.stringify(osOptions));
-      if (process.platform !== "linux") {
-        assert.deepEqual(
-          osOptions.filter((option) => !option.disabled).map((o) => o.text),
-          [hostOs],
-        );
-      }
-      assert.ok(
-        osOptions
-          .filter((option) => option.disabled)
-          .every((option) => option.text.endsWith("PRO")),
+      assert.deepEqual(
+        osOptions,
+        [
+          { text: "Windows", disabled: false },
+          { text: "macOS", disabled: false },
+        ],
         JSON.stringify(osOptions),
       );
       await app.pressShortcut({ key: "Escape" });
@@ -2117,6 +2112,7 @@ test("MCP clients on this computer come first, and toolsets go to the connected 
       "fingerprint",
       "extensions",
       "sync",
+      "scripts",
       "remote",
       "recipes",
     ]);
@@ -6805,9 +6801,10 @@ test("a freshly paid account is welcomed once and walked to its plan tips", asyn
           "synchronizer",
           "automation",
           "agent",
+          "team",
           "remoteControl",
         ],
-        "every capability the plan grants, in catalog order, and nothing it lacks",
+        "every capability, in catalog order: this fork unlocks them all",
       );
       await app.capture("paid-welcome");
 

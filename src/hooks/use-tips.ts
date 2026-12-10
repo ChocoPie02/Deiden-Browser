@@ -354,7 +354,9 @@ export function useTips({
   const observedRef = useRef<string | null>(null);
   useEffect(() => {
     if (!cloudUser) return;
-    const paid = entitlements.active;
+    // This fork unlocks every capability on every account, so the plan the
+    // account bought, not what it can use, says whether it is paid.
+    const paid = entitlements.active && effectivePlanOf(cloudUser) !== "free";
     const key = `${cloudUser.id}:${paid ? "paid" : "free"}`;
     if (observedRef.current === key) return;
     observedRef.current = key;

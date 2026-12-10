@@ -70,7 +70,6 @@ import {
   requestSnippet,
 } from "@/lib/api-examples";
 import { translateBackendError } from "@/lib/backend-errors";
-import { canUseRemoteControl } from "@/lib/entitlements";
 import {
   type AgentCategory,
   CORE_TOOLSET,
@@ -185,7 +184,9 @@ export function IntegrationsDialog({
   // `GET /api/mcp/status` answers the remote-control question directly and is
   // deliberately ungated so it can be asked before you are allowed anything.
   const [serverEntitled, setServerEntitled] = useState<boolean | null>(null);
-  const remoteEntitled = serverEntitled ?? canUseRemoteControl(user);
+  // This fork unlocks every plan locally, so only the server's own answer
+  // offers remote control: without a cloud that says yes, the tab stays hidden.
+  const remoteEntitled = serverEntitled ?? false;
   // The local cache is only a placeholder until the server answers; treating
   // "not yet known" as "no" hides the endpoint from somebody who has paid.
   const remoteEntitlementKnown =

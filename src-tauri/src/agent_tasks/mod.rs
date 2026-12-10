@@ -245,6 +245,10 @@ async fn ensure_entitled() -> Result<(), String> {
   if local_engine::wanted() {
     return Ok(());
   }
+  // Signed out with no model of its own there is nothing to run the agent on.
+  if !crate::cloud_auth::CLOUD_AUTH.is_logged_in().await {
+    return Err(crate::backend_error("AGENT_NOT_ENTITLED"));
+  }
   match crate::cloud_auth::CLOUD_AUTH.entitlements().await {
     Some(entitlements) if entitlements.agent => Ok(()),
     _ => {
