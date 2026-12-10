@@ -77,6 +77,31 @@ pub struct FuryLaunch<'a> {
   pub kind: LaunchKind,
 }
 
+/// The profile's cookie key for Fury (patch 0110), from its `os_crypt_key`
+/// file, made now when the profile has none. Cookies an older engine sealed
+/// with the same file are sealed again for Fury first. `None` only when no key
+/// file can be written, and the core then falls back to the machine's keychain.
+fn profile_cookie_key(profile_id: &str, user_data_dir: &Path) -> Option<[u8; 32]> {
+  use crate::profile_import::os_crypt;
+  if let Err(e) = os_crypt::TargetKey::ensure(user_data_dir) {
+    log::warn!("Cookie key unavailable profile={profile_id} err=\"{e}\"");
+    return None;
+  }
+  let contents = std::fs::read(user_data_dir.join(os_crypt::KEY_FILE_NAME)).ok()?;
+  let cookies = crate::cookie_manager::CookieManager::chromium_cookie_path(user_data_dir);
+  match os_crypt::rekey_cookies(&cookies, &contents) {
+    Ok(0) => {}
+    Ok(n) => log::info!("Cookies sealed again for Fury profile={profile_id} rows={n}"),
+    Err(e) => log::warn!("Cookie rekey failed profile={profile_id} err=\"{e}\""),
+  }
+  match os_crypt::rekey_logins(&user_data_dir.join("Default").join("Login Data"), &contents) {
+    Ok(0) => {}
+    Ok(n) => log::info!("Saved passwords sealed again for Fury profile={profile_id} rows={n}"),
+    Err(e) => log::warn!("Password rekey failed profile={profile_id} err=\"{e}\""),
+  }
+  Some(os_crypt::fury_key(&contents))
+}
+
 fn persona_missing() -> String {
   serde_json::json!({ "code": "FURY_PERSONA_MISSING" }).to_string()
 }
@@ -108,15 +133,25 @@ pub async fn launch(request: FuryLaunch<'_>) -> Result<BrowserLaunchResult, Stri
     headless: request.headless,
     debug_port: Some(port),
     start_urls,
+    monitor: request
+      .headless
+      .then(fury_platform::display::primary)
+      .flatten(),
   };
   let mut args = launch::build_args(&spec, &core);
   // The person's own switches, checked against the launch-arg whitelist when
   // they were saved.
   launch::apply_launch_options(&mut args, &profile.launch_options);
   apply_launch_args(&mut args, &profile.launch_args);
+  // A given URL or an automation run starts from that page alone, never from
+  // the tabs of the last session.
+  if request.url.is_some() || request.kind == LaunchKind::Automation {
+    args.retain(|arg| arg != "--restore-last-session");
+  }
+  let cookie_key = profile_cookie_key(&profile.id.to_string(), Path::new(request.profile_path));
   crate::cookie_health::log_before_launch(&profile.id.to_string(), Path::new(request.profile_path));
 
-  let (command, carrier) = launch::command(request.executable, &args, &core)?;
+  let (command, carrier) = launch::command(request.executable, &args, &core, cookie_key.as_ref())?;
   let mut child = tokio::process::Command::from(command)
     .spawn()
     .map_err(|e| crate::backend_error_with_detail("FURY_LAUNCH_FAILED", e))?;

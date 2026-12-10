@@ -142,7 +142,6 @@ import type {
 type ProfileActionId =
   | "sync"
   | "group"
-  | "fingerprint"
   | "synchronizer"
   | "cookiesCopy"
   | "cookiesManage"
@@ -1044,7 +1043,6 @@ function ProfileInfoLayout({
   const isFuryProfile = profile.browser === "fury";
 
   const deleteAction = findAction("delete");
-  const fingerprintAction = findAction("fingerprint");
   const cookiesManageAction = findAction("cookiesManage");
   const cookiesCopyAction = findAction("cookiesCopy");
   const cookiesAction = cookiesManageAction ?? cookiesCopyAction;
@@ -1111,7 +1109,7 @@ function ProfileInfoLayout({
       badge: profile.password_protected
         ? t("profileInfo.badges.locked")
         : undefined,
-      hidden: !fingerprintAction,
+      hidden: !isFuryProfile,
     },
     {
       id: "network",

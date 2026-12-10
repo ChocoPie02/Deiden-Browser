@@ -13,17 +13,17 @@
 //! | 32 raw bytes             | `v10` | AES-256-GCM  | the bytes                                 |
 //! | any other bytes          | `v10` | AES-128-CBC  | PBKDF2-HMAC-SHA1(contents, saltysalt, 1003) |
 //! | any                      | `v11` | AES-128-CBC  | PBKDF2-HMAC-SHA1(contents, saltysalt, 1)  |
+//! | any                      | `f10` | AES-256-GCM  | [`fury_key`] of the contents              |
 //!
-//! A new key file is made in the host's format and records are written under
-//! the host's tag (`v10` on macOS and Windows, `v11` on Linux).
+//! Fury does not read the key file: Deiden hands it the profile's key at each
+//! launch (patch 0110, `--fury-oscrypt`), and the core writes `f10` records
+//! with it. A new key file is 32 raw bytes and records are written as `f10`.
+//! Older `v10`/`v11` records, which Fury would open only with the machine's
+//! keychain, are sealed again as `f10` before a launch ([`rekey_cookies`]).
 
 use aes::cipher::{block_padding::Pkcs7, BlockModeDecrypt, BlockModeEncrypt, KeyIvInit};
 use aes_gcm::aead::{Aead, KeyInit, Payload};
 use aes_gcm::{Aes256Gcm, Key, Nonce};
-// Windows stores the raw 32-byte key, so it neither encodes nor decodes
-// base64; only the mac/Linux password paths below need the trait in scope.
-#[cfg(not(target_os = "windows"))]
-use base64::Engine;
 use rand::RngExt;
 use ring::pbkdf2;
 use std::num::NonZeroU32;
@@ -112,8 +112,127 @@ pub fn key_for_tag(contents: &[u8], tag: &[u8]) -> Option<CryptoKey> {
       Err(_) => CryptoKey::Aes128Cbc(derive_key(contents, MAC_ITERATIONS)),
     }),
     b"v11" => Some(CryptoKey::Aes128Cbc(derive_key(contents, POSIX_ITERATIONS))),
+    b"f10" => Some(CryptoKey::Aes256Gcm(fury_key(contents))),
     _ => None,
   }
+}
+
+/// The tag of records Fury seals with the key Deiden hands it.
+pub const FURY_TAG: &[u8; 3] = b"f10";
+
+/// The 32-byte key Fury gets for a profile: a raw key file as it is, any other
+/// key file (a password an older macOS or Linux build wrote) hashed to 32
+/// bytes with SHA-256.
+pub fn fury_key(contents: &[u8]) -> [u8; GCM_KEY_LEN] {
+  match <[u8; GCM_KEY_LEN]>::try_from(contents) {
+    Ok(raw) => raw,
+    Err(_) => {
+      use sha2::{Digest, Sha256};
+      Sha256::digest(contents).into()
+    }
+  }
+}
+
+/// Seals every `v10`/`v11` cookie the key file opens again as `f10`, so Fury
+/// keeps the cookies an older engine wrote. A row counts as opened only when
+/// its plaintext starts with SHA-256 of its host, as Chromium writes it since
+/// M100: a CBC fallback can "open" foreign bytes by chance, and that row is
+/// left as it is, like every row the key file does not open. Returns how many
+/// rows were sealed again.
+pub fn rekey_cookies(cookies_path: &Path, contents: &[u8]) -> Result<usize, String> {
+  if contents.is_empty() || !cookies_path.exists() {
+    return Ok(0);
+  }
+  let conn = rusqlite::Connection::open(cookies_path).map_err(|e| e.to_string())?;
+  let rows: Vec<(i64, String, Vec<u8>)> = {
+    let mut stmt = conn
+      .prepare("SELECT rowid, host_key, encrypted_value FROM cookies WHERE substr(encrypted_value, 1, 3) IN (x'763130', x'763131')")
+      .map_err(|e| e.to_string())?;
+    let mapped = stmt
+      .query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))
+      .map_err(|e| e.to_string())?;
+    mapped.filter_map(Result::ok).collect()
+  };
+  if rows.is_empty() {
+    return Ok(0);
+  }
+  let target = CryptoKey::Aes256Gcm(fury_key(contents));
+  let mut sealed = 0;
+  let tx = conn.unchecked_transaction().map_err(|e| e.to_string())?;
+  for (rowid, host, value) in rows {
+    use sha2::{Digest, Sha256};
+    let (tag, ciphertext) = value.split_at(3);
+    let Some(primary) = key_for_tag(contents, tag) else {
+      continue;
+    };
+    let host_hash = Sha256::digest(host.as_bytes());
+    let Some(plain) = primary
+      .with_fallbacks()
+      .iter()
+      .filter_map(|candidate| candidate.decrypt(ciphertext))
+      .find(|plain| plain.starts_with(&host_hash))
+    else {
+      continue;
+    };
+    let Some(body) = target.encrypt(&plain) else {
+      continue;
+    };
+    let mut out = FURY_TAG.to_vec();
+    out.extend_from_slice(&body);
+    tx.execute(
+      "UPDATE cookies SET encrypted_value = ?1 WHERE rowid = ?2",
+      rusqlite::params![out, rowid],
+    )
+    .map_err(|e| e.to_string())?;
+    sealed += 1;
+  }
+  tx.commit().map_err(|e| e.to_string())?;
+  Ok(sealed)
+}
+
+/// The same for saved passwords (`Login Data`). A password has no host prefix
+/// to tell a real opening from a chance one, so only an AES-256-GCM record
+/// (a raw key file's `v10`, which authenticates) is sealed again.
+pub fn rekey_logins(login_data_path: &Path, contents: &[u8]) -> Result<usize, String> {
+  let Ok(raw) = <[u8; GCM_KEY_LEN]>::try_from(contents) else {
+    return Ok(0);
+  };
+  if !login_data_path.exists() {
+    return Ok(0);
+  }
+  let conn = rusqlite::Connection::open(login_data_path).map_err(|e| e.to_string())?;
+  let rows: Vec<(i64, Vec<u8>)> = {
+    let mut stmt = conn
+      .prepare(
+        "SELECT rowid, password_value FROM logins WHERE substr(password_value, 1, 3) = x'763130'",
+      )
+      .map_err(|e| e.to_string())?;
+    let mapped = stmt
+      .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
+      .map_err(|e| e.to_string())?;
+    mapped.filter_map(Result::ok).collect()
+  };
+  let key = CryptoKey::Aes256Gcm(raw);
+  let mut sealed = 0;
+  let tx = conn.unchecked_transaction().map_err(|e| e.to_string())?;
+  for (rowid, value) in rows {
+    let Some(body) = key
+      .decrypt(&value[3..])
+      .and_then(|plain| key.encrypt(&plain))
+    else {
+      continue;
+    };
+    let mut out = FURY_TAG.to_vec();
+    out.extend_from_slice(&body);
+    tx.execute(
+      "UPDATE logins SET password_value = ?1 WHERE rowid = ?2",
+      rusqlite::params![out, rowid],
+    )
+    .map_err(|e| e.to_string())?;
+    sealed += 1;
+  }
+  tx.commit().map_err(|e| e.to_string())?;
+  Ok(sealed)
 }
 
 /// One os_crypt cipher, keyed. Which variant applies is decided by the tag the
@@ -218,16 +337,9 @@ pub struct TargetKey {
 }
 
 impl TargetKey {
-  /// The tag the host platform's key provider claims.
+  /// The tag Fury's key provider claims, on every OS.
   pub const fn host_tag() -> &'static [u8; 3] {
-    #[cfg(target_os = "linux")]
-    {
-      b"v11"
-    }
-    #[cfg(not(target_os = "linux"))]
-    {
-      b"v10"
-    }
+    FURY_TAG
   }
 
   /// Build the key from the raw `os_crypt_key` file contents: the host's tag,
@@ -243,24 +355,10 @@ impl TargetKey {
     })
   }
 
-  /// Fresh key material in the host platform's `os_crypt_key` format.
+  /// Fresh key material: the 32 bytes Fury's key provider takes.
   fn generate_file_contents() -> Vec<u8> {
-    #[cfg(target_os = "windows")]
-    {
-      // Windows stores the AES-256 key itself, so it must be 32 bytes.
-      let key: [u8; 32] = rand::rng().random();
-      key.to_vec()
-    }
-    #[cfg(not(target_os = "windows"))]
-    {
-      // mac/Linux store a *password* that is fed to PBKDF2. Fury mints
-      // `base64(16 random bytes)`; match it so the file is indistinguishable
-      // from one the browser wrote itself.
-      let raw: [u8; 16] = rand::rng().random();
-      base64::engine::general_purpose::STANDARD
-        .encode(raw)
-        .into_bytes()
-    }
+    let key: [u8; GCM_KEY_LEN] = rand::rng().random();
+    key.to_vec()
   }
 
   /// Read the existing `os_crypt_key`, or mint and persist one.
@@ -335,6 +433,8 @@ pub enum Decrypted {
 pub struct SourceKeyring {
   pub v10: Option<CryptoKey>,
   pub v11: Option<CryptoKey>,
+  /// A Deiden profile's own key, for the `f10` records Fury wrote.
+  pub f10: Option<CryptoKey>,
   /// Seen at least one `v20` (Windows App-Bound) record, which no third party
   /// can open. Tracked so the import report can say so explicitly.
   pub saw_app_bound: std::cell::Cell<bool>,
@@ -342,7 +442,7 @@ pub struct SourceKeyring {
 
 impl SourceKeyring {
   pub fn is_empty(&self) -> bool {
-    self.v10.is_none() && self.v11.is_none()
+    self.v10.is_none() && self.v11.is_none() && self.f10.is_none()
   }
 
   /// Open one stored value, dispatching on its version tag exactly as
@@ -360,6 +460,7 @@ impl SourceKeyring {
     let key = match tag {
       b"v10" => self.v10.as_ref(),
       b"v11" => self.v11.as_ref(),
+      b"f10" => self.f10.as_ref(),
       b"v20" => {
         // App-Bound Encryption. The key is wrapped by the SYSTEM-level Chrome
         // Elevation Service, which validates the calling binary. There is no

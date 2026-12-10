@@ -189,26 +189,11 @@ fn minted_key_matches_wayfern_file_format() {
   TargetKey::ensure(dir.path()).expect("mint");
   let contents = std::fs::read(dir.path().join(KEY_FILE_NAME)).unwrap();
 
-  #[cfg(target_os = "windows")]
   assert_eq!(
     contents.len(),
     32,
-    "DPAPIKeyProvider only adopts a 32-byte portable key"
+    "Fury's key provider takes a 32-byte key on every OS"
   );
-
-  #[cfg(not(target_os = "windows"))]
-  {
-    // The non-Windows key file is base64(16 random bytes) = 24 ASCII chars.
-    assert_eq!(contents.len(), 24);
-    let text = String::from_utf8(contents).expect("ascii");
-    assert!(
-      base64::engine::general_purpose::STANDARD
-        .decode(&text)
-        .map(|b| b.len())
-        == Ok(16),
-      "expected base64 of 16 bytes, got {text}"
-    );
-  }
 
   #[cfg(unix)]
   {
@@ -291,17 +276,82 @@ fn peanuts_fallback_recovers_the_record() {
 /// Load the host-format key into a keyring under the host tag, for tests
 /// that need to verify what we wrote is what Fury will read.
 fn install_host_key(keyring: &mut SourceKeyring, contents: &[u8]) {
-  #[cfg(target_os = "windows")]
-  {
-    let bytes: [u8; 32] = contents.try_into().unwrap();
-    keyring.v10 = Some(CryptoKey::Aes256Gcm(bytes));
+  keyring.f10 = Some(CryptoKey::Aes256Gcm(fury_key(contents)));
+}
+
+#[test]
+fn rekey_seals_old_cookies_again_for_fury_and_leaves_foreign_rows() {
+  use sha2::{Digest, Sha256};
+  let dir = TempDir::new().unwrap();
+  let db = dir.path().join("Cookies");
+  let raw = [0x42u8; GCM_KEY_LEN];
+  let conn = rusqlite::Connection::open(&db).unwrap();
+  conn
+    .execute_batch("CREATE TABLE cookies (host_key TEXT, encrypted_value BLOB)")
+    .unwrap();
+  let mut plain = Sha256::digest(b".example.com").to_vec();
+  plain.extend_from_slice(b"kept");
+  let mut ours = b"v10".to_vec();
+  ours.extend(CryptoKey::Aes256Gcm(raw).encrypt(&plain).unwrap());
+  let mut foreign = b"v10".to_vec();
+  foreign.extend(CryptoKey::Aes256Gcm([9u8; 32]).encrypt(&plain).unwrap());
+  for value in [&ours, &foreign] {
+    conn
+      .execute(
+        "INSERT INTO cookies VALUES ('.example.com', ?1)",
+        rusqlite::params![value],
+      )
+      .unwrap();
   }
-  #[cfg(target_os = "macos")]
-  {
-    keyring.v10 = Some(CryptoKey::Aes128Cbc(derive_key(contents, MAC_ITERATIONS)));
-  }
-  #[cfg(target_os = "linux")]
-  {
-    keyring.v11 = Some(CryptoKey::Aes128Cbc(derive_key(contents, POSIX_ITERATIONS)));
-  }
+  drop(conn);
+
+  assert_eq!(rekey_cookies(&db, &raw).unwrap(), 1);
+  let conn = rusqlite::Connection::open(&db).unwrap();
+  let values: Vec<Vec<u8>> = conn
+    .prepare("SELECT encrypted_value FROM cookies ORDER BY rowid")
+    .unwrap()
+    .query_map([], |row| row.get(0))
+    .unwrap()
+    .map(Result::unwrap)
+    .collect();
+  assert_eq!(&values[0][..3], FURY_TAG);
+  let key = key_for_tag(&raw, FURY_TAG).unwrap();
+  assert_eq!(key.decrypt(&values[0][3..]).unwrap(), plain);
+  assert_eq!(values[1], foreign, "a row the key file does not open stays");
+  assert_eq!(rekey_cookies(&db, &raw).unwrap(), 0, "already f10");
+}
+
+#[test]
+fn fury_key_is_the_raw_file_or_its_hash() {
+  let raw = [7u8; GCM_KEY_LEN];
+  assert_eq!(fury_key(&raw), raw);
+  let password = b"bG9jYWwtcGFzc3dvcmQhIQ==";
+  assert_ne!(fury_key(password), [0u8; 32]);
+  assert_eq!(fury_key(password), fury_key(password));
+}
+
+#[test]
+fn rekey_seals_saved_passwords_again_only_for_a_raw_key() {
+  let dir = TempDir::new().unwrap();
+  let db = dir.path().join("Login Data");
+  let raw = [0x24u8; GCM_KEY_LEN];
+  let conn = rusqlite::Connection::open(&db).unwrap();
+  conn
+    .execute_batch("CREATE TABLE logins (password_value BLOB)")
+    .unwrap();
+  let mut old = b"v10".to_vec();
+  old.extend(CryptoKey::Aes256Gcm(raw).encrypt(b"s3cret").unwrap());
+  conn
+    .execute("INSERT INTO logins VALUES (?1)", rusqlite::params![old])
+    .unwrap();
+  drop(conn);
+  assert_eq!(rekey_logins(&db, b"a password key file").unwrap(), 0);
+  assert_eq!(rekey_logins(&db, &raw).unwrap(), 1);
+  let value: Vec<u8> = rusqlite::Connection::open(&db)
+    .unwrap()
+    .query_row("SELECT password_value FROM logins", [], |row| row.get(0))
+    .unwrap();
+  assert_eq!(&value[..3], FURY_TAG);
+  let key = key_for_tag(&raw, FURY_TAG).unwrap();
+  assert_eq!(key.decrypt(&value[3..]).unwrap(), b"s3cret");
 }

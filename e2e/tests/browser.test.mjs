@@ -534,17 +534,8 @@ test("real Fury launch, API automation, CDP, cookies, and process cleanup", asyn
       /max_kb/,
     );
 
-    // The device the profile presents, through each way it is read: the
-    // fingerprint form, REST and MCP. It is what the running page reports.
-    const shown = JSON.parse(
-      await app.invoke("get_profile_fingerprint", { profileId: profile.id }),
-    );
-    assert.ok(Object.keys(shown).length >= 10, JSON.stringify(shown));
-    assert.equal(shown.platform, await cdp.evaluate("navigator.platform"));
-    assert.equal(
-      shown.hardwareConcurrency,
-      await cdp.evaluate("navigator.hardwareConcurrency"),
-    );
+    // The device the profile presents, through each way it is read: REST and
+    // MCP give the stored persona and seed, and the running page reports it.
     const restFingerprint = await request(
       `${base}/v1/profiles/${profile.id}/fingerprint`,
       { token: saved.api_token },
@@ -554,7 +545,17 @@ test("real Fury launch, API automation, CDP, cookies, and process cleanup", asyn
       200,
       JSON.stringify(restFingerprint.value),
     );
-    assert.deepEqual(JSON.parse(restFingerprint.value.fingerprint), shown);
+    const shown = JSON.parse(restFingerprint.value.fingerprint);
+    assert.equal(shown.persona.id, profile.fury_config.persona.id);
+    assert.equal(shown.seed, profile.fury_config.seed);
+    assert.equal(
+      shown.persona.os.platform,
+      await cdp.evaluate("navigator.platform"),
+    );
+    assert.equal(
+      shown.persona.cpu.cores,
+      await cdp.evaluate("navigator.hardwareConcurrency"),
+    );
     assert.deepEqual(
       JSON.parse((await toolJson("get_profile_fingerprint")).fingerprint),
       shown,
@@ -2450,11 +2451,7 @@ test("an assigned extension group reaches Fury and each profile stages its own c
 /// The browser's remote-debugging port, read off its own command line: an
 /// interactive launch does not hand the port back the way an API run does.
 function debuggingPortOf(pid) {
-  const command = execFileSync(
-    "ps",
-    ["-ww", "-o", "command=", "-p", String(pid)],
-    { encoding: "utf8" },
-  );
+  const command = processCommandLine(pid);
   const match = command.match(/--remote-debugging-port=(\d+)/);
   assert.ok(match, `no debugging port on the command line: ${command}`);
   return { port: Number(match[1]), command };
@@ -3106,7 +3103,10 @@ test("custom launch arguments reach only their own profile", async () => {
     }
     const disabled = processArgs.match(/--disable-features=(\S+)/g) ?? [];
     assert.equal(disabled.length, 1, "one merged --disable-features switch");
-    assert.equal(disabled[0], "--disable-features=DonutLaunchArgsTest");
+    // The profile's features join the ones Fury turns off itself.
+    const features = disabled[0].slice("--disable-features=".length).split(",");
+    assert.ok(features.includes("DonutLaunchArgsTest"), disabled[0]);
+    assert.ok(features.includes("DeviceBoundSessions"), disabled[0]);
     assert.ok(
       processArgs.includes(
         `--user-data-dir=${path.join(app.dataRoot, "data", "profiles", profile.id, "profile")}`,

@@ -550,32 +550,10 @@ fn bookmarks_are_counted_recursively() {
 fn target_as_keyring(user_data_dir: &Path) -> SourceKeyring {
   let contents =
     std::fs::read(user_data_dir.join(crate::profile_import::os_crypt::KEY_FILE_NAME)).unwrap();
-  #[cfg(target_os = "windows")]
-  {
-    let bytes: [u8; 32] = contents.as_slice().try_into().unwrap();
-    SourceKeyring {
-      v10: Some(CryptoKey::Aes256Gcm(bytes)),
-      ..Default::default()
-    }
-  }
-  #[cfg(target_os = "macos")]
-  {
-    SourceKeyring {
-      v10: Some(CryptoKey::Aes128Cbc(derive_key(
-        &contents,
-        super::super::os_crypt::MAC_ITERATIONS,
-      ))),
-      ..Default::default()
-    }
-  }
-  #[cfg(target_os = "linux")]
-  {
-    SourceKeyring {
-      v11: Some(CryptoKey::Aes128Cbc(derive_key(
-        &contents,
-        super::super::os_crypt::POSIX_ITERATIONS,
-      ))),
-      ..Default::default()
-    }
+  SourceKeyring {
+    f10: Some(CryptoKey::Aes256Gcm(
+      crate::profile_import::os_crypt::fury_key(&contents),
+    )),
+    ..Default::default()
   }
 }
