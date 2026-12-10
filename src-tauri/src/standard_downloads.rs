@@ -1,13 +1,9 @@
-//! Downloads of a browser without Wayfern's download domain (Fury), seen over
-//! standard CDP.
+//! Downloads of the profile's browser, seen over standard CDP.
 //!
-//! Wayfern holds every download until an agent or the person decides
-//! (`Wayfern.getDownloads` / `confirmDownload`). Standard Chromium saves a
-//! download where its settings say, so here the agent can only see them and
+//! Standard Chromium saves a download where its settings say, so here the agent can only see them and
 //! cancel one that is still running. One browser-level socket per profile
 //! turns the events on (`Browser.setDownloadBehavior` with `eventsEnabled`)
-//! and keeps the list in memory, in the shape `Wayfern.getDownloads` answers,
-//! so `mcp_views::downloads` reads both. It ends with the browser, and the
+//! and keeps the list in memory, in the shape `mcp_views::downloads` reads. It ends with the browser, and the
 //! list with it. Paths on this computer are never kept.
 
 use crate::cdp_target::CdpConnection;
@@ -73,7 +69,7 @@ impl DownloadList {
     }
   }
 
-  /// The list as `Wayfern.getDownloads` answers it.
+  /// The list in the shape `mcp_views::downloads` reads.
   pub(crate) fn reply(&self) -> Value {
     json!({ "downloads": self.entries })
   }
@@ -225,8 +221,8 @@ pub(crate) fn watch_after_launch(profile: BrowserProfile) {
   });
 }
 
-/// The downloads seen in `profile`'s browser, in the `Wayfern.getDownloads`
-/// shape. Starts the watch when none runs, so the first call lists nothing
+/// The downloads seen in `profile`'s browser, in the shape
+/// `mcp_views::downloads` reads. Starts the watch when none runs, so the first call lists nothing
 /// begun before it.
 pub(crate) async fn list(profile: &BrowserProfile) -> Result<Value, WatchError> {
   ensure(profile).await?;
@@ -279,7 +275,7 @@ mod tests {
   use super::*;
 
   #[test]
-  fn events_build_the_list_wayfern_answers_with() {
+  fn events_build_the_download_list() {
     let mut list = DownloadList::default();
     list.apply(
       "Browser.downloadWillBegin",

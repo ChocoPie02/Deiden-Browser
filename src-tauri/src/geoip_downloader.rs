@@ -151,7 +151,7 @@ impl GeoIPDownloader {
     now.saturating_sub(timestamp) > SEVEN_DAYS
   }
 
-  /// Check if GeoIP database is missing or stale for Wayfern fingerprint geo.
+  /// Check if GeoIP database is missing or stale for Fury fingerprint geo.
   pub fn check_missing_geoip_database(
     &self,
   ) -> Result<bool, Box<dyn std::error::Error + Send + Sync>> {

@@ -3,7 +3,7 @@
 //! delete a routine, run a task in other profiles) waits in the chat as a card
 //! the person can edit; only their OK does it, and the engine gets what was
 //! saved. Only chat tasks are offered these calls (`host` in
-//! `Wayfern.agentStart`), never routine or batch runs. An engine that does not
+//! `Agent.start`), never routine or batch runs. An engine that does not
 //! know `host` never calls, and nothing here runs.
 
 use super::batch::{Autonomy, Order};
@@ -17,7 +17,7 @@ use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
 use std::sync::{LazyLock, Mutex};
 
-/// What Donut answers, sent in `Wayfern.agentStart` for chat tasks.
+/// What Donut answers, sent in `Agent.start` for chat tasks.
 pub const METHODS: [&str; 7] = [
   "profiles.list",
   "routines.list",
@@ -215,7 +215,7 @@ fn incoming(params: &Value) -> Option<Incoming> {
   })
 }
 
-/// `Wayfern.agentHostCall`: answer a read, or show a change in the chat.
+/// `Agent.hostCall`: answer a read, or show a change in the chat.
 pub(super) fn on_call(profile_id: &str, params: &Value) {
   let Some(call) = incoming(params) else {
     return;
@@ -236,10 +236,7 @@ async fn reply(profile_id: &str, task_id: &str, call_id: &str, outcome: Result<V
   };
   // An engine that let the call go answers AGENT_CALL_UNKNOWN; nothing waits.
   if let Err(e) = link
-    .call(
-      "Wayfern.agentHostReply",
-      reply_params(task_id, call_id, outcome),
-    )
+    .call("Agent.hostReply", reply_params(task_id, call_id, outcome))
     .await
   {
     log::debug!(
@@ -459,7 +456,7 @@ fn optional_text(params: &Value, key: &str) -> Result<Option<String>, Refusal> {
   }
 }
 
-/// The profiles a call names: Wayfern profiles of this device, each once.
+/// The profiles a call names: profiles of this device, each once.
 fn profile_ids(params: &Value, known: &HashSet<String>) -> Result<Option<Vec<String>>, Refusal> {
   let items = match params.get("profileIds") {
     None | Some(Value::Null) => return Ok(None),
@@ -698,7 +695,7 @@ async fn conclude(
   if let Ok((link, _)) = chat::running_turn(chat_id) {
     if let Err(e) = link
       .call(
-        "Wayfern.agentHostReply",
+        "Agent.hostReply",
         reply_params(task_id, call_id, reply_with),
       )
       .await

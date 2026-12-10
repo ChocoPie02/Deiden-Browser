@@ -111,7 +111,7 @@ export function useCanRunRemote(
     Boolean(user) &&
     entitlements.active &&
     entitlements.remoteInteractive &&
-    profile.browser === "wayfern" &&
+    profile.browser === "fury" &&
     profile.ephemeral !== true &&
     profile.sync_mode === "Regular" &&
     !syncPasswordSet &&

@@ -1,6 +1,6 @@
 //! Sign-in for a task: the profile's saved logins for the task's site, from
 //! its own `Login Data` and `os_crypt_key`, with the 2FA key the profile keeps
-//! for that site. They go only into `Wayfern.agentStart` over the profile's
+//! for that site. They go only into `Agent.start` over the profile's
 //! own local debugging socket: never into a prompt, a log or the cloud.
 
 use crate::profile_import::os_crypt::key_for_tag;

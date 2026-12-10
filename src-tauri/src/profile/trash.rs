@@ -1078,7 +1078,7 @@ mod tests {
     let mut profile = sample_profile("Running");
     profile.process_id = Some(std::process::id());
     assert!(is_running_locally(&profile));
-    // A Wayfern profile created on another OS runs here like any other.
+    // A Fury profile created on another OS runs here like any other.
     profile.host_os = Some(if cfg!(target_os = "macos") {
       "linux".to_string()
     } else {

@@ -1,6 +1,6 @@
 //! The parts of a Chromium launch that do not depend on which Chromium build
 //! runs: the launch-argument whitelist, launch kinds, debug ports and process
-//! stops. Wayfern uses them today; Fury will use them too.
+//! stops. Fury uses them.
 
 use std::time::Duration;
 

@@ -24,7 +24,7 @@ pub struct Brief {
   pub playbook_ids: Vec<String>,
 }
 
-/// What `Wayfern.agentStart` carries besides the task id.
+/// What `Agent.start` carries besides the task id.
 pub struct Start {
   pub prompt: String,
   pub logins: Vec<Login>,

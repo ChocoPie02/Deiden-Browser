@@ -1,15 +1,15 @@
-//! Turning someone else's browser profile into one Wayfern will actually load.
+//! Turning someone else's browser profile into one Fury will actually load.
 //!
 //! The old importer copied a source profile directory verbatim onto the new
 //! profile's `--user-data-dir`. Chromium reads `<user-data-dir>/Default/`, so
 //! every imported file sat one level above where the browser looked and the
 //! profile came up empty — and even in the right place the secrets would not
 //! have opened, because they are sealed with a key held in the source
-//! machine's Keychain / DPAPI / secret service that Wayfern never consults.
+//! machine's Keychain / DPAPI / secret service that Fury never consults.
 //!
 //! This module does the whole job: classify the source, recover its key, copy
 //! with consistent database snapshots, put the files where Chromium reads them,
-//! re-seal every secret with Wayfern's portable key, and report exactly what
+//! re-seal every secret with Fury's portable key, and report exactly what
 //! came across.
 
 pub mod copy;
@@ -135,8 +135,8 @@ fn running_source_browser(shape: &layout::SourceShape) -> Option<String> {
     if !looks_like_a_browser {
       continue;
     }
-    // Donut's own browser is Wayfern; never report it as the source.
-    if name.contains("wayfern") {
+    // Deiden's own browser (Fury, or Wayfern before it) is never the source.
+    if name.contains("fury") || name.contains("wayfern") {
       continue;
     }
     if process
@@ -155,7 +155,7 @@ fn running_source_browser(shape: &layout::SourceShape) -> Option<String> {
 /// down into `Default/`, where the browser reads it.
 ///
 /// Without this, everything those users imported stays stranded: their real
-/// data sits at `profile/Cookies` while Wayfern reads and writes
+/// data sits at `profile/Cookies` while Fury reads and writes
 /// `profile/Default/Cookies`. Their secrets remain unreadable — the source key
 /// was never captured and cannot be recovered after the fact — but history,
 /// bookmarks, extensions and site data become visible again.

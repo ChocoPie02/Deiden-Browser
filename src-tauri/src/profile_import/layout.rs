@@ -136,7 +136,7 @@ pub fn classify(source: &Path) -> Result<SourceShape, RejectReason> {
 /// Move network data into the position the *host* Chromium build reads from.
 ///
 /// Host, not source: the files were written by whatever browser produced them,
-/// but they will be read by Wayfern running here. Getting this backwards is a
+/// but they will be read by Fury running here. Getting this backwards is a
 /// silent, total cookie loss on any cross-platform import.
 pub fn normalize_network_dir(default_dir: &Path) -> std::io::Result<()> {
   let network_dir = default_dir.join("Network");

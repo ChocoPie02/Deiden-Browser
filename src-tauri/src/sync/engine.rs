@@ -253,7 +253,7 @@ fn profile_manifest_id(key: &str) -> Option<&str> {
 }
 
 /// Whether this machine syncs the profile's browser files, or only its
-/// metadata. Every Wayfern profile syncs its files, whichever OS created it;
+/// metadata. Every Fury profile syncs its files, whichever OS created it;
 /// only a profile of a browser bound to another OS keeps to its metadata.
 fn syncs_browser_files(profile: &BrowserProfile) -> bool {
   !profile.is_cross_os()
@@ -3306,7 +3306,7 @@ impl SyncEngine {
       .map_err(|e| SyncError::SerializationError(format!("Failed to parse metadata: {e}")))?;
 
     // A profile bound to another OS: save metadata only, skip manifest + file
-    // downloads. A Wayfern profile from any OS downloads in full below.
+    // downloads. A Fury profile from any OS downloads in full below.
     if !syncs_browser_files(&profile) {
       fs::create_dir_all(&profile_dir).map_err(|e| {
         SyncError::IoError(format!(
@@ -3408,7 +3408,7 @@ impl SyncEngine {
     // Verify critical files after download
     let os_crypt_key_path = profile_dir.join("profile").join("os_crypt_key");
     let cookies_path =
-      crate::cookie_manager::CookieManager::wayfern_cookie_path(&profile_dir.join("profile"));
+      crate::cookie_manager::CookieManager::chromium_cookie_path(&profile_dir.join("profile"));
     let has_os_crypt_key = os_crypt_key_path.exists();
     let cookies_bytes = fs::metadata(&cookies_path).ok().map(|meta| meta.len());
     if !has_os_crypt_key || cookies_bytes.is_none() {

@@ -3190,10 +3190,6 @@
     },
     "progress": "Tiến độ thiết lập"
   },
-  "wayfernBlocked": {
-    "title": "Không phải thiết bị chính",
-    "description": "Tự động hóa trình duyệt và hồ sơ cho hệ điều hành khác chỉ chạy trên thiết bị chính của bạn. Hãy đăng xuất Deiden Browser trên các máy tính khác, rồi thử lại."
-  },
   "profileGenerationLimit": {
     "title": "Đã đạt giới hạn hồ sơ",
     "description": "Bạn đã đạt giới hạn hồ sơ mới của gói hiện tại. Bạn sẽ sớm tạo được hồ sơ trở lại. Tài khoản của bạn không bị khóa."

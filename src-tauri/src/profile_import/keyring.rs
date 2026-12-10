@@ -3,7 +3,7 @@
 //! Every Chromium-family browser seals cookies, passwords and payment data with
 //! a key held outside the profile: the macOS Keychain, a DPAPI blob in
 //! `Local State`, or the Freedesktop secret service. Import has to open that
-//! lock before it can re-seal anything with Wayfern's portable key
+//! lock before it can re-seal anything with Fury's portable key
 //! ([`super::os_crypt::TargetKey`]).
 //!
 //! Failure here is never fatal. A declined Keychain prompt or a locked keyring

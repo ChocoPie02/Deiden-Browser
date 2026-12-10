@@ -346,7 +346,7 @@ impl ProfileImporter {
   ) -> Result<Vec<DetectedProfile>, Box<dyn std::error::Error>> {
     let mut detected_profiles = Vec::new();
 
-    // Only Chromium-based sources (mapping to Wayfern) are detected. Gecko-family
+    // Only Chromium-based sources (mapping to Fury) are detected. Gecko-family
     // sources mapped to Camoufox, which was removed, so they can no longer be
     // imported.
     for source in self.browser_sources() {

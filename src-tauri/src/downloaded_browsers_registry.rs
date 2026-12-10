@@ -31,9 +31,8 @@ pub struct DownloadedBrowsersRegistry {
 /// install. Cleanup preserves these so a manually placed archive survives.
 ///
 /// `.exe` and `.AppImage` are deliberately absent even though both can be
-/// downloaded. On Windows the extracted Wayfern payload is flat at the version
-/// root (`extraction::ensure_correct_directory_structure` returns early rather
-/// than nesting it), so preserving `.exe` kept `chrome.exe` while deleting every
+/// downloaded. On Windows an extracted payload can be flat at the version
+/// root, so preserving `.exe` kept `chrome.exe` while deleting every
 /// sibling `.dll`, the `.manifest`, `.pak` and `locales/` — a gutted install
 /// that then failed to launch with os error 14001. On Linux the `.AppImage`
 /// *is* the extracted payload. Cleanup must never leave behind something that
@@ -920,7 +919,7 @@ impl DownloadedBrowsersRegistry {
       }
     }
 
-    // Check if GeoIP database is missing for Wayfern profiles
+    // Check if GeoIP database is missing
     if self.geoip_downloader.check_missing_geoip_database()? {
       match self
         .geoip_downloader
@@ -1064,7 +1063,7 @@ mod tests {
     // the profile it archived.
     let profile = crate::profile::BrowserProfile {
       id: uuid::Uuid::new_v4(),
-      browser: "wayfern".to_string(),
+      browser: "fury".to_string(),
       version: "152.0.7977.64".to_string(),
       ..Default::default()
     };
@@ -1089,7 +1088,7 @@ mod tests {
 
     assert_eq!(
       registry.get_active_browser_versions(&[]),
-      vec![("wayfern".to_string(), "152.0.7977.64".to_string())],
+      vec![("fury".to_string(), "152.0.7977.64".to_string())],
       "removing the binary under a trashed profile turns an undo into a download"
     );
   }
@@ -1231,50 +1230,50 @@ mod tests {
   fn a_rebuild_leaves_the_first_build_only_when_no_profile_uses_it() {
     let first = "155.0.8059.79";
     let rebuilt = "155.0.8059.79-2";
-    let wayfern = |version: &str| ("wayfern".to_string(), version.to_string());
+    let fury = |version: &str| ("fury".to_string(), version.to_string());
     let registry_with_both = || {
       let registry = DownloadedBrowsersRegistry::new();
       for version in [first, rebuilt] {
         registry.add_browser(DownloadedBrowserInfo {
-          browser: "wayfern".to_string(),
+          browser: "fury".to_string(),
           version: version.to_string(),
-          file_path: PathBuf::from(format!("/test/wayfern/{version}")),
+          file_path: PathBuf::from(format!("/test/fury/{version}")),
         });
       }
       registry
     };
-    let first_entry = format!("wayfern {first}");
+    let first_entry = format!("fury {first}");
 
     // A profile still on the first build keeps it.
     let registry = registry_with_both();
     let cleaned = registry
-      .cleanup_unused_binaries_internal(&[wayfern(first), wayfern(rebuilt)], &[], &[])
+      .cleanup_unused_binaries_internal(&[fury(first), fury(rebuilt)], &[], &[])
       .expect("cleanup should succeed");
     assert!(!cleaned.contains(&first_entry), "{cleaned:?}");
-    assert!(registry.is_browser_registered("wayfern", first));
+    assert!(registry.is_browser_registered("fury", first));
 
     // A running profile on the first build keeps it, also when no profile lists it as active.
     let registry = registry_with_both();
     let cleaned = registry
-      .cleanup_unused_binaries_internal(&[wayfern(rebuilt)], &[wayfern(first)], &[])
+      .cleanup_unused_binaries_internal(&[fury(rebuilt)], &[fury(first)], &[])
       .expect("cleanup should succeed");
     assert!(!cleaned.contains(&first_entry), "{cleaned:?}");
-    assert!(registry.is_browser_registered("wayfern", first));
+    assert!(registry.is_browser_registered("fury", first));
 
     // When every profile is on the rebuild and none runs on the first build, the first build goes
     // and the rebuild stays.
     let registry = registry_with_both();
     let cleaned = registry
-      .cleanup_unused_binaries_internal(&[wayfern(rebuilt)], &[], &[])
+      .cleanup_unused_binaries_internal(&[fury(rebuilt)], &[], &[])
       .expect("cleanup should succeed");
     assert!(cleaned.contains(&first_entry), "{cleaned:?}");
-    assert!(!registry.is_browser_registered("wayfern", first));
-    assert!(registry.is_browser_registered("wayfern", rebuilt));
+    assert!(!registry.is_browser_registered("fury", first));
+    assert!(registry.is_browser_registered("fury", rebuilt));
   }
 
   #[test]
   fn old_builds_go_once_no_profile_runs_or_awaits_them() {
-    let wayfern = |version: &str| ("wayfern".to_string(), version.to_string());
+    let fury = |version: &str| ("fury".to_string(), version.to_string());
     let versions = [
       "156.0.8078.82",
       "156.0.8078.85",
@@ -1285,9 +1284,9 @@ mod tests {
       let registry = DownloadedBrowsersRegistry::new();
       for version in versions {
         registry.add_browser(DownloadedBrowserInfo {
-          browser: "wayfern".to_string(),
+          browser: "fury".to_string(),
           version: version.to_string(),
-          file_path: PathBuf::from(format!("/test/wayfern/{version}")),
+          file_path: PathBuf::from(format!("/test/fury/{version}")),
         });
       }
       registry
@@ -1297,28 +1296,24 @@ mod tests {
     let registry = registry_with_all();
     let cleaned = registry
       .cleanup_unused_binaries_internal(
-        &[wayfern("156.0.8078.86")],
-        &[wayfern("156.0.8078.86")],
-        &[wayfern("158.0.8127.37")],
+        &[fury("156.0.8078.86")],
+        &[fury("156.0.8078.86")],
+        &[fury("158.0.8127.37")],
       )
       .expect("cleanup should succeed");
     assert_eq!(cleaned.len(), 2, "{cleaned:?}");
-    assert!(registry.is_browser_registered("wayfern", "156.0.8078.86"));
-    assert!(registry.is_browser_registered("wayfern", "158.0.8127.37"));
+    assert!(registry.is_browser_registered("fury", "156.0.8078.86"));
+    assert!(registry.is_browser_registered("fury", "158.0.8127.37"));
 
     // Every profile is on 158, and nothing waits: only 158 stays, even while
     // its browsers run.
     let registry = registry_with_all();
     let cleaned = registry
-      .cleanup_unused_binaries_internal(
-        &[wayfern("158.0.8127.37")],
-        &[wayfern("158.0.8127.37")],
-        &[],
-      )
+      .cleanup_unused_binaries_internal(&[fury("158.0.8127.37")], &[fury("158.0.8127.37")], &[])
       .expect("cleanup should succeed");
     assert_eq!(cleaned.len(), 3, "{cleaned:?}");
     assert_eq!(
-      registry.get_downloaded_versions("wayfern"),
+      registry.get_downloaded_versions("fury"),
       vec!["158.0.8127.37".to_string()]
     );
   }
@@ -1375,12 +1370,12 @@ mod tests {
   fn test_cleanup_removes_the_browser_executable_not_just_its_libraries() {
     use tempfile::TempDir;
     let temp = TempDir::new().unwrap();
-    let version_dir = temp.path().join("wayfern").join("140.0");
+    let version_dir = temp.path().join("fury").join("140.0");
     std::fs::create_dir_all(&version_dir).unwrap();
 
     for name in [
       "chrome.exe",
-      "wayfern.exe",
+      "fury.exe",
       "notification_helper.exe",
       "chrome.dll",
       "chrome_elf.dll",
@@ -1393,13 +1388,13 @@ mod tests {
 
     let registry = DownloadedBrowsersRegistry::new();
     registry.add_browser(DownloadedBrowserInfo {
-      browser: "wayfern".to_string(),
+      browser: "fury".to_string(),
       version: "140.0".to_string(),
       file_path: version_dir.clone(),
     });
 
     registry
-      .cleanup_failed_download("wayfern", "140.0")
+      .cleanup_failed_download("fury", "140.0")
       .expect("cleanup should succeed");
 
     let leftovers: Vec<String> = std::fs::read_dir(&version_dir)
@@ -1419,31 +1414,31 @@ mod tests {
   fn test_cleanup_preserves_a_downloaded_archive() {
     use tempfile::TempDir;
     let temp = TempDir::new().unwrap();
-    let version_dir = temp.path().join("wayfern").join("141.0");
+    let version_dir = temp.path().join("fury").join("141.0");
     std::fs::create_dir_all(&version_dir).unwrap();
 
-    std::fs::File::create(version_dir.join("wayfern-win64.zip")).unwrap();
-    std::fs::File::create(version_dir.join("wayfern-mac.tar.xz")).unwrap();
+    std::fs::File::create(version_dir.join("fury-win64.zip")).unwrap();
+    std::fs::File::create(version_dir.join("fury-mac.tar.xz")).unwrap();
     std::fs::File::create(version_dir.join("chrome.exe")).unwrap();
     std::fs::File::create(version_dir.join("chrome.dll")).unwrap();
 
     let registry = DownloadedBrowsersRegistry::new();
     registry.add_browser(DownloadedBrowserInfo {
-      browser: "wayfern".to_string(),
+      browser: "fury".to_string(),
       version: "141.0".to_string(),
       file_path: version_dir.clone(),
     });
 
     registry
-      .cleanup_failed_download("wayfern", "141.0")
+      .cleanup_failed_download("fury", "141.0")
       .expect("cleanup should succeed");
 
     assert!(
-      version_dir.join("wayfern-win64.zip").exists(),
+      version_dir.join("fury-win64.zip").exists(),
       "a downloaded archive must be preserved"
     );
     assert!(
-      version_dir.join("wayfern-mac.tar.xz").exists(),
+      version_dir.join("fury-mac.tar.xz").exists(),
       "multi-part archive extensions must still be recognised"
     );
     assert!(
@@ -1463,21 +1458,21 @@ mod tests {
   fn test_cleanup_stands_down_while_a_download_is_in_progress() {
     use tempfile::TempDir;
     let temp = TempDir::new().unwrap();
-    let version_dir = temp.path().join("wayfern").join("142.0");
+    let version_dir = temp.path().join("fury").join("142.0");
     std::fs::create_dir_all(&version_dir).unwrap();
     std::fs::File::create(version_dir.join("chrome.exe")).unwrap();
     std::fs::File::create(version_dir.join("chrome.dll")).unwrap();
 
     let registry = DownloadedBrowsersRegistry::new();
     registry.add_browser(DownloadedBrowserInfo {
-      browser: "wayfern".to_string(),
+      browser: "fury".to_string(),
       version: "142.0".to_string(),
       file_path: version_dir.clone(),
     });
 
-    crate::downloader::mark_downloading_for_test("wayfern", "142.0");
-    let result = registry.cleanup_failed_download("wayfern", "142.0");
-    crate::downloader::clear_download_state_for_browser("wayfern");
+    crate::downloader::mark_downloading_for_test("fury", "142.0");
+    let result = registry.cleanup_failed_download("fury", "142.0");
+    crate::downloader::clear_download_state_for_browser("fury");
     result.expect("cleanup should succeed");
 
     assert!(
@@ -1485,7 +1480,7 @@ mod tests {
       "an in-flight download must not be deleted out from under itself"
     );
     assert!(
-      registry.is_browser_registered("wayfern", "142.0"),
+      registry.is_browser_registered("fury", "142.0"),
       "the registry entry must survive too, the version is still being installed"
     );
   }
@@ -1577,7 +1572,7 @@ pub async fn ensure_active_browsers_downloaded(
   let registry = DownloadedBrowsersRegistry::instance();
   let mut downloaded = Vec::new();
 
-  // Fury is the one engine Deiden ships; Wayfern is no longer fetched.
+  // Fury is the one engine Deiden ships.
   for browser in &["fury"] {
     // Check if any version is already downloaded
     let existing = registry.get_downloaded_versions(browser);

@@ -1,4 +1,4 @@
-//! Re-sealing the copied profile with Wayfern's key, and stripping the state
+//! Re-sealing the copied profile with Fury's key, and stripping the state
 //! that is bound to the machine it came from.
 //!
 //! Every encrypted store in a Chromium profile goes through one
@@ -330,7 +330,7 @@ pub fn reencrypt_profile(
 /// Strip the `protection` block from `Secure Preferences`.
 ///
 /// The MACs in it are keyed by a seed that only Google-branded builds compile
-/// in, plus a machine id, so they can never validate under Wayfern and every
+/// in, plus a machine id, so they can never validate under Fury and every
 /// `ENFORCE_ON_LOAD` pref resets on first launch regardless. Deleting the
 /// whole file would be worse: `extensions.settings` lives here and is
 /// registered at `NO_ENFORCEMENT`, so it survives an invalid MAC — that is the
@@ -378,7 +378,7 @@ fn is_absolute_in_any_syntax(path: &str) -> bool {
 /// A relative path (`<id>/<version>_0`) is a real user extension living inside
 /// the profile, and it came across with the copy. An absolute one points into
 /// the source browser's app bundle at a pinned build — a component extension
-/// that Wayfern registers for itself, and a dead path if left behind.
+/// that Fury registers for itself, and a dead path if left behind.
 fn strip_absolute_extension_paths(
   root: &mut serde_json::Map<String, serde_json::Value>,
   report: &mut ProfileImportReport,
@@ -445,7 +445,7 @@ fn sanitize_preferences(path: &Path, report: &mut ProfileImportReport) {
     profile.insert("exited_cleanly".to_string(), serde_json::Value::Bool(true));
   }
 
-  // Languages are part of the fingerprint Wayfern applies at launch. Carrying
+  // Languages are part of the fingerprint Fury applies at launch. Carrying
   // the source machine's list would contradict it, which is exactly the kind
   // of inconsistency an anti-detect profile exists to avoid.
   if let Some(intl) = object.get_mut("intl").and_then(|i| i.as_object_mut()) {

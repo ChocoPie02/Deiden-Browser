@@ -13,13 +13,13 @@ use crate::cdp_target::{CdpError, CdpTarget};
 use crate::cloud_auth::CLOUD_AUTH;
 use crate::group_manager::GROUP_MANAGER;
 use crate::log_redaction::ShortId;
+use crate::page_cdp::{
+  self, vellum, Engine, Extraction, ExtractionRequest, LocatorCandidate, LocatorDescription,
+  LocatorResolution, PageError, PageSession, PerceptionFrame, PerceptionNode, PerceptionPage,
+  PerceptionRequest, PerceptionStats, PickedElement, ViewportTarget,
+};
 use crate::profile::{BrowserProfile, ProfileManager};
 use crate::proxy_manager::PROXY_MANAGER;
-use crate::wayfern_cdp::{
-  self, vellum, Engine, Extraction, ExtractionRequest, LocatorCandidate, LocatorDescription,
-  LocatorResolution, PerceptionFrame, PerceptionNode, PerceptionPage, PerceptionRequest,
-  PerceptionStats, PickedElement, ViewportTarget, WayfernError, WayfernSession,
-};
 
 static AUTOMATION_QUOTA: crate::log_streak::Throttle =
   crate::log_streak::Throttle::new(std::time::Duration::from_secs(60));
@@ -520,65 +520,6 @@ fn download_file_name(
     .ok_or_else(|| {
       invalid_download_argument("file_name is not a usable file name; give a name like report.pdf")
     })
-}
-
-/// Replace the engine's plan refusal with the server's device refusal.
-///
-/// A desktop the server will not give a Wayfern token, because another desktop
-/// on the account is the primary one, launches the engine without a token, and
-/// the engine then refuses every command as "requires a paid Deiden Browser
-/// plan", which is false for a paying account.
-fn explain_engine_refusal(mut error: McpError, device_refusal: Option<String>) -> McpError {
-  if error
-    .message
-    .contains("requires a paid Deiden Browser plan")
-  {
-    if let Some(reason) = device_refusal {
-      error.message = reason;
-    }
-  }
-  error
-}
-
-/// Why a running browser refuses automation on an account whose plan includes
-/// it, when no device refusal explains it.
-///
-/// A browser keeps the plan token it was launched with for its whole life.
-/// That token expires, and a launch while the token service did not answer
-/// gets none, so only a new launch gives the browser a token that works.
-pub(crate) async fn stale_plan_token_refusal(profile_id: Option<&str>) -> Option<String> {
-  if CLOUD_AUTH.wayfern_device_refusal().is_some() || !CLOUD_AUTH.can_use_browser_automation().await
-  {
-    return None;
-  }
-  let running_for = profile_id
-    .and_then(|id| {
-      crate::profile::ProfileManager::instance()
-        .find_profile(id)
-        .ok()
-    })
-    .and_then(|profile| profile.process_id)
-    .and_then(crate::proxy_storage::process_start_time)
-    .and_then(|start| {
-      let now = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .ok()?
-        .as_secs();
-      Some(now.saturating_sub(start))
-    });
-  Some(stale_plan_token_message(running_for))
-}
-
-fn stale_plan_token_message(running_for: Option<u64>) -> String {
-  let age = running_for
-    .map(|secs| format!(" This browser has run for {} h.", secs / 3600))
-    .unwrap_or_default();
-  format!(
-    "This browser cannot confirm the plan, although the account includes browser automation: \
-     a browser keeps the plan token it was launched with, and that token has expired, or the \
-     token service did not answer when the browser started.{age} Restart the profile to \
-     automate it: call kill_profile, then run_profile."
-  )
 }
 
 /// The create_profile result. A setting that failed after the profile was
@@ -1198,36 +1139,36 @@ impl From<CdpError> for AgentError {
         "This profile's browser engine does not offer this tool yet.".to_string(),
       );
     }
-    if let Some(refusal) = wayfern_cdp::classify_refusal(&error) {
-      let message = wayfern_cdp::protocol_message(&error).unwrap_or_else(|| error.to_string());
+    if let Some(refusal) = page_cdp::classify_refusal(&error) {
+      let message = page_cdp::protocol_message(&error).unwrap_or_else(|| error.to_string());
       return match refusal {
-        wayfern_cdp::BrowserRefusal::PaymentRequired => Self::PaymentRequired(message),
-        wayfern_cdp::BrowserRefusal::RateLimited => Self::RateLimited(message),
-        wayfern_cdp::BrowserRefusal::AuthorizationUnavailable => {
+        page_cdp::BrowserRefusal::PaymentRequired => Self::PaymentRequired(message),
+        page_cdp::BrowserRefusal::RateLimited => Self::RateLimited(message),
+        page_cdp::BrowserRefusal::AuthorizationUnavailable => {
           Self::AuthorizationUnavailable(message)
         }
       };
     }
-    match wayfern_cdp::protocol_code(&error) {
+    match page_cdp::protocol_code(&error) {
       Some(-32602) => {
-        Self::BadRequest(wayfern_cdp::protocol_message(&error).unwrap_or_else(|| error.to_string()))
+        Self::BadRequest(page_cdp::protocol_message(&error).unwrap_or_else(|| error.to_string()))
       }
       Some(_) => {
-        Self::Browser(wayfern_cdp::protocol_message(&error).unwrap_or_else(|| error.to_string()))
+        Self::Browser(page_cdp::protocol_message(&error).unwrap_or_else(|| error.to_string()))
       }
       None => Self::Cdp(error),
     }
   }
 }
 
-impl From<WayfernError> for AgentError {
-  fn from(error: WayfernError) -> Self {
+impl From<PageError> for AgentError {
+  fn from(error: PageError) -> Self {
     match error {
-      WayfernError::Cdp(e) => Self::from(e),
-      WayfernError::PickerTimedOut { timeout_ms } => Self::PickerTimedOut { timeout_ms },
-      WayfernError::PickerCancelled { reason } => Self::PickerCancelled { reason },
-      WayfernError::NotVisible(m) => Self::BadRequest(m),
-      WayfernError::Malformed(m) => Self::Malformed(m),
+      PageError::Cdp(e) => Self::from(e),
+      PageError::PickerTimedOut { timeout_ms } => Self::PickerTimedOut { timeout_ms },
+      PageError::PickerCancelled { reason } => Self::PickerCancelled { reason },
+      PageError::NotVisible(m) => Self::BadRequest(m),
+      PageError::Malformed(m) => Self::Malformed(m),
     }
   }
 }
@@ -2125,7 +2066,7 @@ struct LocatedNode {
 /// Run the fallback script with `returnElement` on an open session: its report,
 /// and the backend node id of the element it settled on, if it settled on one.
 async fn page_element(
-  session: &mut WayfernSession,
+  session: &mut PageSession,
   opts: &serde_json::Value,
 ) -> Result<(serde_json::Value, Option<i64>), AgentError> {
   const GROUP: &str = "donut-locator";
@@ -2195,7 +2136,7 @@ async fn page_element(
 
 /// Resolve `locator` to one DOM node with the page's own resolver.
 async fn page_locate(
-  session: &mut WayfernSession,
+  session: &mut PageSession,
   locator: &LocatorDescription,
   candidate_limit: Option<u64>,
 ) -> Result<LocatedNode, AgentError> {
@@ -2246,12 +2187,12 @@ fn clamp_to_viewport(point: ViewportTarget, viewport: (f64, f64)) -> ViewportTar
 /// Glide to `point` and strike it, on an open session with `Page.enable` on,
 /// waiting for a load afterwards.
 async fn vellum_click_in(
-  session: &mut WayfernSession,
+  session: &mut PageSession,
   point: ViewportTarget,
   button: Option<&str>,
   click_count: Option<u32>,
 ) -> Result<(vellum::Strike, bool), AgentError> {
-  let viewport = wayfern_cdp::layout_viewport(session).await?;
+  let viewport = page_cdp::layout_viewport(session).await?;
   let point = clamp_to_viewport(point, viewport);
   vellum_strike_in(session, point, viewport, button, click_count).await
 }
@@ -2259,13 +2200,13 @@ async fn vellum_click_in(
 /// Glide to `point`, which lies inside `viewport`, and strike it, on an open
 /// session with `Page.enable` on, waiting for a load afterwards.
 async fn vellum_strike_in(
-  session: &mut WayfernSession,
+  session: &mut PageSession,
   point: ViewportTarget,
   viewport: (f64, f64),
   button: Option<&str>,
   click_count: Option<u32>,
 ) -> Result<(vellum::Strike, bool), AgentError> {
-  let origin = wayfern_cdp::glide_origin(&point, viewport);
+  let origin = page_cdp::glide_origin(&point, viewport);
   let width = Some(point.width.min(point.height));
   // Owned by the gesture: the boxed future may only borrow what the gesture
   // itself holds, never the caller's frame.
@@ -2283,9 +2224,9 @@ async fn vellum_strike_in(
 /// Turn the wheel at the viewport's centre, with the pointer gliding there
 /// first, as a hand on a mouse would.
 async fn vellum_wheel(target: &CdpTarget, delta_x: f64, delta_y: f64) -> Result<(), AgentError> {
-  let mut session = WayfernSession::open(target).await?;
+  let mut session = PageSession::open(target).await?;
   let outcome = async {
-    let viewport = wayfern_cdp::layout_viewport(&mut session).await?;
+    let viewport = page_cdp::layout_viewport(&mut session).await?;
     let (x, y) = (viewport.0 / 2.0, viewport.1 / 2.0);
     let centre = ViewportTarget {
       x,
@@ -2293,7 +2234,7 @@ async fn vellum_wheel(target: &CdpTarget, delta_x: f64, delta_y: f64) -> Result<
       width: viewport.0,
       height: viewport.1,
     };
-    let origin = wayfern_cdp::glide_origin(&centre, viewport);
+    let origin = page_cdp::glide_origin(&centre, viewport);
     vellum::with_pointer(&mut session, origin.0, origin.1, |s, p| {
       Box::pin(async move {
         vellum::glide(s, p, x, y, None).await?;
@@ -2308,7 +2249,7 @@ async fn vellum_wheel(target: &CdpTarget, delta_x: f64, delta_y: f64) -> Result<
           }),
         )
         .await?;
-        Ok::<(), WayfernError>(())
+        Ok::<(), PageError>(())
       })
     })
     .await?;
@@ -2326,7 +2267,7 @@ async fn vellum_click(
   button: Option<&str>,
   click_count: Option<u32>,
 ) -> Result<(vellum::Strike, bool), AgentError> {
-  let mut session = WayfernSession::open(target).await?;
+  let mut session = PageSession::open(target).await?;
   let outcome = async {
     session.call("Page.enable", serde_json::json!({})).await?;
     vellum_click_in(&mut session, point, button, click_count).await
@@ -2517,7 +2458,7 @@ struct FieldFocus {
 
 /// Run one step of [`TYPING_FN`] on `object` and read its answer.
 async fn typing_step<T: serde::de::DeserializeOwned>(
-  session: &mut WayfernSession,
+  session: &mut PageSession,
   object: &str,
   step: &str,
   arg: serde_json::Value,
@@ -2534,7 +2475,7 @@ async fn typing_step<T: serde::de::DeserializeOwned>(
 }
 
 /// The field behind `element`, by reference in [`FORM_GROUP`].
-async fn typing_field(session: &mut WayfernSession, element: &str) -> Result<String, AgentError> {
+async fn typing_field(session: &mut PageSession, element: &str) -> Result<String, AgentError> {
   let reply = session
     .call(
       "Runtime.callFunctionOn",
@@ -2558,7 +2499,7 @@ async fn typing_field(session: &mut WayfernSession, element: &str) -> Result<Str
 }
 
 /// Where a hand would click `object`.
-async fn aim_at(session: &mut WayfernSession, object: &str) -> Result<Aim, AgentError> {
+async fn aim_at(session: &mut PageSession, object: &str) -> Result<Aim, AgentError> {
   let reply: AimReply = typing_step(session, object, "point", serde_json::Value::Null).await?;
   if reply.frame {
     return Ok(Aim::Frame);
@@ -2589,7 +2530,7 @@ fn not_visible() -> AgentError {
 /// Where to strike a field before typing, or `None` when something covers it
 /// and a click would land on that instead.
 async fn typing_point(
-  session: &mut WayfernSession,
+  session: &mut PageSession,
   field: &str,
   backend_node_id: Option<i64>,
 ) -> Result<Option<ViewportTarget>, AgentError> {
@@ -2601,7 +2542,7 @@ async fn typing_point(
     }
     Aim::Hidden => Err(not_visible()),
     Aim::Frame => match backend_node_id {
-      Some(id) => Ok(Some(wayfern_cdp::viewport_target(session, id).await?)),
+      Some(id) => Ok(Some(page_cdp::viewport_target(session, id).await?)),
       None => Err(AgentError::BadRequest(
         "The field is inside a frame; name it with a locator (type_locator).".to_string(),
       )),
@@ -2751,7 +2692,7 @@ fn typing_verdict(
 /// Make sure the focus is in `field`, then select what it holds or park the
 /// caret at its end. Answers what it held.
 async fn focus_and_prepare(
-  session: &mut WayfernSession,
+  session: &mut PageSession,
   field: &str,
   clear: bool,
 ) -> Result<FieldValue, AgentError> {
@@ -2771,7 +2712,7 @@ async fn focus_and_prepare(
 
 /// A trusted click at `point`, for instant typing.
 async fn dispatch_click(
-  session: &mut WayfernSession,
+  session: &mut PageSession,
   point: ViewportTarget,
 ) -> Result<(), AgentError> {
   session
@@ -2801,7 +2742,7 @@ async fn dispatch_click(
 /// sent, and a field that does not hold the text afterwards is a
 /// [`AgentError::TypeNotApplied`], never a success.
 async fn type_into(
-  session: &mut WayfernSession,
+  session: &mut PageSession,
   target: &CdpTarget,
   element: &str,
   backend_node_id: Option<i64>,
@@ -2813,7 +2754,7 @@ async fn type_into(
   let point = typing_point(session, &field, backend_node_id).await?;
   let mut keys_ms = None;
   let before = if let TypingMethod::Keys { timeout } = method {
-    let viewport = wayfern_cdp::layout_viewport(session).await?;
+    let viewport = page_cdp::layout_viewport(session).await?;
     let point = point.map(|p| clamp_to_viewport(p, viewport));
     let rest = point.unwrap_or(ViewportTarget {
       x: viewport.0 / 2.0,
@@ -2821,7 +2762,7 @@ async fn type_into(
       width: viewport.0,
       height: viewport.1,
     });
-    let origin = wayfern_cdp::glide_origin(&rest, viewport);
+    let origin = page_cdp::glide_origin(&rest, viewport);
     // Owned by the gesture, for the reason `vellum_click_in` gives.
     let owned_field = field.clone();
     let before = vellum::with_pointer(session, origin.0, origin.1, |s, p| {
@@ -2870,7 +2811,7 @@ async fn type_element(
   clear: bool,
   method: TypingMethod,
 ) -> Result<(FieldTyping, Option<LocatedNode>), AgentError> {
-  let mut session = WayfernSession::open(target).await?;
+  let mut session = PageSession::open(target).await?;
   let outcome = async {
     let (object, located) = form_element(&mut session, element).await?;
     let backend_node_id = located.as_ref().map(|l| l.backend_node_id);
@@ -3029,7 +2970,7 @@ pub(crate) async fn agent_resolve_locator(
 ) -> Result<LocatorResolution, AgentError> {
   validate_locator(&request.locator)?;
   let locator = canonical_locator(&request.locator);
-  let mut session = WayfernSession::open(&ctx.target).await?;
+  let mut session = PageSession::open(&ctx.target).await?;
   let located = page_locate(&mut session, &locator, request.candidate_limit).await;
   session.close().await;
   let located = located?;
@@ -3048,7 +2989,7 @@ pub(crate) async fn agent_resolve_locator(
 /// else lies on top while a better one is in view. In a frame, or when the
 /// page sees no box, the DOM's quads decide.
 async fn click_point(
-  session: &mut WayfernSession,
+  session: &mut PageSession,
   backend_node_id: i64,
 ) -> Result<ViewportTarget, AgentError> {
   let node = session
@@ -3069,7 +3010,7 @@ async fn click_point(
     .await;
   match aim? {
     Aim::At(point) | Aim::Covered(point, _) => Ok(point),
-    Aim::Hidden | Aim::Frame => Ok(wayfern_cdp::viewport_target(session, backend_node_id).await?),
+    Aim::Hidden | Aim::Frame => Ok(page_cdp::viewport_target(session, backend_node_id).await?),
   }
 }
 
@@ -3082,7 +3023,7 @@ pub(crate) async fn agent_click_locator(
   let locator = canonical_locator(&request.locator);
   let button = request.button.as_deref();
 
-  let mut session = WayfernSession::open(&ctx.target).await?;
+  let mut session = PageSession::open(&ctx.target).await?;
   let outcome = async {
     session.call("Page.enable", serde_json::json!({})).await?;
     let located = page_locate(&mut session, &locator, None).await?;
@@ -3115,10 +3056,10 @@ pub(crate) async fn agent_click_at(
   };
   let button = request.button.as_deref();
 
-  let mut session = WayfernSession::open(&ctx.target).await?;
+  let mut session = PageSession::open(&ctx.target).await?;
   let outcome = async {
     session.call("Page.enable", serde_json::json!({})).await?;
-    let viewport = wayfern_cdp::layout_viewport(&mut session).await?;
+    let viewport = page_cdp::layout_viewport(&mut session).await?;
     let target = click_at_target(point, viewport)?;
     let (_, navigated) =
       vellum_strike_in(&mut session, target, viewport, button, request.click_count).await?;
@@ -3178,13 +3119,13 @@ async fn sleep_until(since: tokio::time::Instant, ms: u64) {
 /// click. With no box in the page, or in a frame, the DOM decides, which
 /// needs the node a locator settled on.
 async fn hold_point(
-  session: &mut WayfernSession,
+  session: &mut PageSession,
   object: &str,
   backend_node_id: Option<i64>,
 ) -> Result<ViewportTarget, AgentError> {
   match (aim_at(session, object).await?, backend_node_id) {
     (Aim::At(point) | Aim::Covered(point, _), _) => Ok(point),
-    (Aim::Hidden | Aim::Frame, Some(id)) => Ok(wayfern_cdp::viewport_target(session, id).await?),
+    (Aim::Hidden | Aim::Frame, Some(id)) => Ok(page_cdp::viewport_target(session, id).await?),
     (Aim::Hidden, None) => Err(not_visible()),
     (Aim::Frame, None) => Err(AgentError::BadRequest(
       "The element is inside a frame; name it with a locator.".to_string(),
@@ -3196,13 +3137,13 @@ async fn hold_point(
 /// `plan` says, and unclasp, on an open session with `Page.enable` on.
 /// Returns whether a page load followed, and how long the button was down.
 async fn vellum_hold_in(
-  session: &mut WayfernSession,
+  session: &mut PageSession,
   point: ViewportTarget,
   viewport: (f64, f64),
   button: &'static str,
   plan: crate::human_hold::HoldPlan,
 ) -> Result<(bool, u64), AgentError> {
-  let origin = wayfern_cdp::glide_origin(&point, viewport);
+  let origin = page_cdp::glide_origin(&point, viewport);
   let width = Some(point.width.min(point.height));
   vellum::with_pointer(session, origin.0, origin.1, |s, p| {
     Box::pin(async move {
@@ -3223,7 +3164,7 @@ async fn vellum_hold_in(
           .await?;
         }
         sleep_until(pressed, plan.hold_ms).await;
-        Ok::<(), WayfernError>(())
+        Ok::<(), PageError>(())
       }
       .await;
       let held_ms = pressed.elapsed().as_millis() as u64;
@@ -3248,13 +3189,13 @@ async fn agent_press_and_hold(
   button: &'static str,
 ) -> Result<AgentHold, AgentError> {
   let plan = crate::human_hold::random_plan(duration_ms);
-  let mut session = WayfernSession::open(&ctx.target).await?;
+  let mut session = PageSession::open(&ctx.target).await?;
   let outcome = async {
     session.call("Page.enable", serde_json::json!({})).await?;
     let (object, located) = form_element(&mut session, element).await?;
     let backend_node_id = located.as_ref().map(|l| l.backend_node_id);
     let point = hold_point(&mut session, &object, backend_node_id).await?;
-    let viewport = wayfern_cdp::layout_viewport(&mut session).await?;
+    let viewport = page_cdp::layout_viewport(&mut session).await?;
     let point = clamp_to_viewport(point, viewport);
     let held = vellum_hold_in(&mut session, point, viewport, button, plan).await?;
     Ok::<_, AgentError>((located, held))
@@ -3362,7 +3303,7 @@ pub(crate) async fn agent_extract(
     field.locator = canonical_locator(&field.locator);
   }
   request.next_page = request.next_page.as_ref().map(canonical_locator);
-  let mut session = WayfernSession::open(&ctx.target).await?;
+  let mut session = PageSession::open(&ctx.target).await?;
   let _ = session.call("Page.enable", serde_json::json!({})).await;
   let extraction = page_extract(&mut session, &request).await;
   let _ = session.call("Page.disable", serde_json::json!({})).await;
@@ -3380,7 +3321,7 @@ struct PageRows {
 }
 
 async fn page_rows(
-  session: &mut WayfernSession,
+  session: &mut PageSession,
   request: &ExtractionRequest,
   max_rows: u64,
 ) -> Result<PageRows, AgentError> {
@@ -3404,7 +3345,7 @@ async fn page_rows(
 /// reasons and row shape the browser's extractor answers with. A next page is
 /// clicked like `click` does, and counts as reached once the first row changes.
 async fn page_extract(
-  session: &mut WayfernSession,
+  session: &mut PageSession,
   request: &ExtractionRequest,
 ) -> Result<Extraction, AgentError> {
   let max_pages = request.max_pages.unwrap_or(1).clamp(1, 200);
@@ -3412,7 +3353,7 @@ async fn page_extract(
   let max_bytes = request.max_bytes.unwrap_or(262_144).clamp(1, 8_388_608);
   let budget = Duration::from_millis(request.time_budget_ms.unwrap_or(8_000).clamp(1, 120_000));
   let deadline = tokio::time::Instant::now() + budget;
-  let mut rows: Vec<wayfern_cdp::ExtractionRow> = Vec::new();
+  let mut rows: Vec<page_cdp::ExtractionRow> = Vec::new();
   let mut page_count = 0u64;
   let mut stop = "complete";
   let mut previous_first: Option<String> = None;
@@ -3425,7 +3366,7 @@ async fn page_extract(
       break;
     }
     for values in page.rows {
-      rows.push(wayfern_cdp::ExtractionRow {
+      rows.push(page_cdp::ExtractionRow {
         index: rows.len() as u64,
         page: page_count,
         values,
@@ -3505,7 +3446,7 @@ pub(crate) async fn agent_pick_element(
   ctx: &AgentContext,
   timeout_ms: u64,
 ) -> Result<PickedElement, AgentError> {
-  let mut session = WayfernSession::open(&ctx.target).await?;
+  let mut session = PageSession::open(&ctx.target).await?;
   let timeout = Duration::from_millis(timeout_ms);
   let picked = page_pick(&mut session, timeout).await;
   session.close().await;
@@ -3514,7 +3455,7 @@ pub(crate) async fn agent_pick_element(
 
 /// The element picker, run by a page script.
 async fn page_pick(
-  session: &mut WayfernSession,
+  session: &mut PageSession,
   timeout: Duration,
 ) -> Result<PickedElement, AgentError> {
   let binding = format!("__dpick{:016x}", rand::random::<u64>());
@@ -3551,7 +3492,7 @@ async fn page_pick(
               serde_json::json!({ "expression": format!("window['{binding}:off'] && window['{binding}:off']()") }),
             )
             .await;
-          return Err(AgentError::from(WayfernError::PickerTimedOut {
+          return Err(AgentError::from(PageError::PickerTimedOut {
             timeout_ms: timeout.as_millis() as u64,
           }));
         }
@@ -3560,7 +3501,7 @@ async fn page_pick(
     let report: serde_json::Value = serde_json::from_str(&payload)
       .map_err(|e| AgentError::Malformed(format!("the page picker answered badly: {e}")))?;
     if let Some(reason) = report.get("cancelled").and_then(|v| v.as_str()) {
-      return Err(AgentError::from(WayfernError::PickerCancelled {
+      return Err(AgentError::from(PageError::PickerCancelled {
         reason: reason.to_string(),
       }));
     }
@@ -3627,7 +3568,7 @@ const FORM_GROUP: &str = "donut-form";
 /// The page's handle to the element `element` names, and where the locator
 /// settled when a locator named it.
 async fn form_element(
-  session: &mut WayfernSession,
+  session: &mut PageSession,
   element: &ElementRef,
 ) -> Result<(String, Option<LocatedNode>), AgentError> {
   let (expression, missing) = match element {
@@ -3683,7 +3624,7 @@ async fn form_element(
 
 /// Run `function` on `object` and hand back what it returned.
 async fn call_on(
-  session: &mut WayfernSession,
+  session: &mut PageSession,
   object: &str,
   function: &str,
   arguments: serde_json::Value,
@@ -3794,7 +3735,7 @@ async fn agent_select_option(
   element: &ElementRef,
   wanted: &[String],
 ) -> Result<SelectedOptions, AgentError> {
-  let mut session = WayfernSession::open(&ctx.target).await?;
+  let mut session = PageSession::open(&ctx.target).await?;
   let outcome = async {
     session.call("Page.enable", serde_json::json!({})).await?;
     let (object, located) = form_element(&mut session, element).await?;
@@ -3946,7 +3887,7 @@ async fn agent_file_upload(
   files: &[crate::agent_uploads::UploadFile],
 ) -> Result<UploadedFiles, AgentError> {
   let profile_id = ctx.profile.id.to_string();
-  let mut session = WayfernSession::open(&ctx.target).await?;
+  let mut session = PageSession::open(&ctx.target).await?;
   let outcome = async {
     let (object, located) = form_element(&mut session, element).await?;
     let matched = located.map(|l| l.matched);
@@ -4971,7 +4912,7 @@ impl McpServer {
     let mut tools = vec![
       McpTool {
         name: "list_profiles".to_string(),
-        description: "List Wayfern browser profiles as short summaries: id, name, group, tags, status, route (proxy or VPN, with names), running (local, remote or stopped), last launch and note. Filter with query, group, tag and running; page with limit and cursor. Use get_profile for one profile's settings and get_profile_fingerprint for its device.".to_string(),
+        description: "List browser profiles as short summaries: id, name, group, tags, status, route (proxy or VPN, with names), running (local, remote or stopped), last launch and note. Filter with query, group, tag and running; page with limit and cursor. Use get_profile for one profile's settings and get_profile_fingerprint for its device.".to_string(),
         input_schema: serde_json::json!({
           "type": "object",
           "properties": {
@@ -5166,7 +5107,7 @@ impl McpServer {
       },
       McpTool {
         name: "import_browser_profiles".to_string(),
-        description: "Bulk-import browser profiles from on-disk profile folders (e.g. paths returned by detect_browser_profiles). Each imported profile becomes a Wayfern profile; items are isolated so one failure doesn't stop the rest".to_string(),
+        description: "Bulk-import browser profiles from on-disk profile folders (e.g. paths returned by detect_browser_profiles). Each imported profile becomes a Fury profile; items are isolated so one failure doesn't stop the rest".to_string(),
         input_schema: serde_json::json!({
           "type": "object",
           "properties": {
@@ -5382,7 +5323,7 @@ impl McpServer {
       },
       McpTool {
         name: "create_profiles_from_template".to_string(),
-        description: "Make 1 to 100 profiles from a template with the newest downloaded Wayfern, each with its own new device. Everything is checked first, each proxy once. One profile takes the name as given; several take it followed by numbers that continue after the highest in use. Creation stops at the hourly profile allowance; the result lists what was made and why it stopped early, if it did.".to_string(),
+        description: "Make 1 to 100 profiles from a template with the newest downloaded Fury core, each with its own new device. Everything is checked first, each proxy once. One profile takes the name as given; several take it followed by numbers that continue after the highest in use. Creation stops at the hourly profile allowance; the result lists what was made and why it stopped early, if it did.".to_string(),
         input_schema: serde_json::json!({
           "type": "object",
           "properties": {
@@ -5765,7 +5706,7 @@ impl McpServer {
       // Fingerprint management tools
       McpTool {
         name: "get_profile_fingerprint".to_string(),
-        description: "Get the fingerprint configuration for a Wayfern profile. `fingerprint` is the device the profile presents, as a JSON string, or null when there is none to show."
+        description: "Get the fingerprint configuration of a profile: its Fury persona, OS and seed. `fingerprint` is the device the profile presents, as a JSON string, or null when there is none to show."
           .to_string(),
         input_schema: serde_json::json!({
           "type": "object",
@@ -6003,7 +5944,7 @@ impl McpServer {
       // Cookie management tools
       McpTool {
         name: "import_profile_cookies".to_string(),
-        description: "Import cookies into a Wayfern profile from a JSON array (Puppeteer / EditThisCookie format) or a Netscape cookies.txt. Format is auto-detected. The browser must not be running.".to_string(),
+        description: "Import cookies into a profile from a JSON array (Puppeteer / EditThisCookie format) or a Netscape cookies.txt. Format is auto-detected. The browser must not be running.".to_string(),
         input_schema: serde_json::json!({
           "type": "object",
           "properties": {
@@ -6046,7 +5987,7 @@ impl McpServer {
       // Synchronizer tools
       McpTool {
         name: "start_sync_session".to_string(),
-        description: "Start a synchronizer session. Launches a leader profile and follower profiles, then mirrors all actions from the leader to the followers in real time. Only Wayfern profiles are supported. Requires paid subscription.".to_string(),
+        description: "Start a synchronizer session. Launches a leader profile and follower profiles, then mirrors all actions from the leader to the followers in real time. Requires paid subscription.".to_string(),
         input_schema: serde_json::json!({
           "type": "object",
           "properties": {
@@ -6561,7 +6502,7 @@ impl McpServer {
       // GUI — which is no use to an MCP client running on its own.
       McpTool {
         name: "run_profile_remote".to_string(),
-        description: "Start this profile on a remote host (Linux for a Wayfern profile, otherwise the profile's own operating system). The profile must have Regular cloud sync (set_profile_cloud_sync). Returns a session id; poll get_remote_session until state is 'live', then drive it with navigate, screenshot, click_element and the rest exactly as you would a local profile.".to_string(),
+        description: "Start this profile on a remote host (the operating system of the profile's persona). The profile must have Regular cloud sync (set_profile_cloud_sync). Returns a session id; poll get_remote_session until state is 'live', then drive it with navigate, screenshot, click_element and the rest exactly as you would a local profile.".to_string(),
         input_schema: serde_json::json!({
           "type": "object",
           "properties": {
@@ -6675,7 +6616,7 @@ impl McpServer {
             "platform": {
               "type": "string",
               "enum": ["windows", "macos", "linux"],
-              "description": "Must match the platform the profile runs on remotely (linux for a Wayfern profile); taken from the profile when omitted"
+              "description": "Must match the platform the profile runs on remotely; taken from the profile when omitted"
             },
             "enabled": {
               "type": "boolean",
@@ -7315,7 +7256,7 @@ impl McpServer {
       },
       McpTool {
         name: "get_diagnostics".to_string(),
-        description: "Read what a bug report would attach, to find out why Deiden Browser misbehaves: facts about this install (version, OS, install kind, sync, installed Wayfern versions, running browsers and proxy workers, one line per profile) and the newest app and proxy worker log lines. Profiles, proxies, VPNs and groups appear as aliases such as profile-3, the same in the facts and the logs; names, emails, account details, IP addresses, web addresses and secrets are removed. Use it when the person reports a problem: follow the triage playbook at https://raw.githubusercontent.com/donutbrowser/donutbrowser/main/docs/TRIAGE.md, then report with send_feedback (include_logs: true). Returns {diagnostics}.".to_string(),
+        description: "Read what a bug report would attach, to find out why Deiden Browser misbehaves: facts about this install (version, OS, install kind, sync, installed Fury versions, running browsers and proxy workers, one line per profile) and the newest app and proxy worker log lines. Profiles, proxies, VPNs and groups appear as aliases such as profile-3, the same in the facts and the logs; names, emails, account details, IP addresses, web addresses and secrets are removed. Use it when the person reports a problem: follow the triage playbook at https://raw.githubusercontent.com/donutbrowser/donutbrowser/main/docs/TRIAGE.md, then report with send_feedback (include_logs: true). Returns {diagnostics}.".to_string(),
         input_schema: serde_json::json!({
           "type": "object",
           "properties": {
@@ -7610,21 +7551,7 @@ impl McpServer {
       return Err(error);
     }
 
-    let mut result = self
-      .dispatch_tool_call(caller, tool_name, &arguments)
-      .await
-      .map_err(|error| explain_engine_refusal(error, CLOUD_AUTH.wayfern_device_refusal()));
-    if let Err(error) = &mut result {
-      if error
-        .message
-        .contains("requires a paid Deiden Browser plan")
-      {
-        let profile = arguments.get("profile_id").and_then(|v| v.as_str());
-        if let Some(reason) = stale_plan_token_refusal(profile).await {
-          error.message = reason;
-        }
-      }
-    }
+    let mut result = self.dispatch_tool_call(caller, tool_name, &arguments).await;
     let elapsed_ms = started.elapsed().as_millis();
     if human_tool {
       crate::agent_console::touch_session(caller.session);
@@ -8260,11 +8187,10 @@ impl McpServer {
         data: None,
       })?;
 
-    // Check if it's a Wayfern profile
     if !profile.drives_over_cdp() {
       return Err(McpError {
         code: -32000,
-        message: "MCP only supports Wayfern profiles".to_string(),
+        message: "MCP only supports Fury profiles".to_string(),
         data: None,
       });
     }
@@ -8322,11 +8248,10 @@ impl McpServer {
         data: None,
       })?;
 
-    // Check if it's a Wayfern profile
     if !profile.drives_over_cdp() {
       return Err(McpError {
         code: -32000,
-        message: "MCP only supports Wayfern profiles".to_string(),
+        message: "MCP only supports Fury profiles".to_string(),
         data: None,
       });
     }
@@ -8447,11 +8372,10 @@ impl McpServer {
         data: None,
       })?;
 
-    // Check if it's a Wayfern profile
     if !profile.drives_over_cdp() {
       return Err(McpError {
         code: -32000,
-        message: "MCP only supports Wayfern profiles".to_string(),
+        message: "MCP only supports Fury profiles".to_string(),
         data: None,
       });
     }
@@ -8564,7 +8488,7 @@ impl McpServer {
       };
       if !profile.drives_over_cdp() {
         lines.push(format!(
-          "{profile_id}: unsupported browser (MCP supports Wayfern)"
+          "{profile_id}: unsupported browser (MCP supports Fury)"
         ));
         continue;
       }
@@ -9247,11 +9171,10 @@ impl McpServer {
         data: None,
       })?;
 
-    // Check if it's a Wayfern profile
     if !profile.drives_over_cdp() {
       return Err(McpError {
         code: -32000,
-        message: "MCP only supports Wayfern profiles".to_string(),
+        message: "MCP only supports Fury profiles".to_string(),
         data: None,
       });
     }
@@ -11269,7 +11192,7 @@ impl McpServer {
   /// [`Self::resolve_cdp_target`] for what must work whatever the page is
   /// doing: cleanups, bringing the window forward, answering a dialog.
   async fn locate_cdp_target(&self, profile_id: &str) -> Result<CdpTarget, McpError> {
-    let profile = self.get_wayfern_profile(profile_id)?;
+    let profile = self.get_fury_profile(profile_id)?;
     locate_target(&profile).await
   }
 
@@ -11312,7 +11235,7 @@ impl McpServer {
   /// it refused every remote tool call before resolution had a chance to find
   /// the session. Whether a browser exists at all is [`resolve_cdp_target`]'s
   /// answer to give, because only it can see both places one could be.
-  fn get_wayfern_profile(&self, profile_id: &str) -> Result<BrowserProfile, McpError> {
+  fn get_fury_profile(&self, profile_id: &str) -> Result<BrowserProfile, McpError> {
     #[cfg(test)]
     if let Some((profile, _)) = pinned_profiles::get(profile_id) {
       return Ok(profile);
@@ -11337,7 +11260,7 @@ impl McpServer {
     if !profile.drives_over_cdp() {
       return Err(McpError {
         code: -32000,
-        message: "MCP only supports Wayfern profiles".to_string(),
+        message: "MCP only supports Fury profiles".to_string(),
         data: None,
       });
     }
@@ -11386,7 +11309,7 @@ impl McpServer {
     &self,
     arguments: &serde_json::Value,
   ) -> Result<crate::browser_tabs::TabBrowser, McpError> {
-    let profile = self.get_wayfern_profile(Self::require_str(arguments, "profile_id")?)?;
+    let profile = self.get_fury_profile(Self::require_str(arguments, "profile_id")?)?;
     #[cfg(test)]
     if let Some((_, target)) = pinned_profiles::get(&profile.id.to_string()) {
       if target.is_remote() {
@@ -11469,7 +11392,7 @@ impl McpServer {
     if target.is_remote() {
       return Err(cloud_downloads_unsupported());
     }
-    let profile = self.get_wayfern_profile(profile_id)?;
+    let profile = self.get_fury_profile(profile_id)?;
     let reply = crate::standard_downloads::list(&profile)
       .await
       .map_err(standard_downloads_error)?;
@@ -11520,7 +11443,7 @@ impl McpServer {
         "text": "This browser saves downloads without asking; nothing waited. Call list_downloads for the outcome."
       }] }));
     }
-    let profile = self.get_wayfern_profile(profile_id)?;
+    let profile = self.get_fury_profile(profile_id)?;
     let text = match crate::standard_downloads::cancel(&profile, id)
       .await
       .map_err(standard_downloads_error)?
@@ -12163,7 +12086,7 @@ impl McpServer {
     // (TYPING_TOO_LONG), and the typing below replaces what the field holds
     // when `clear_first` is set, so a refusal after it would answer "refused,
     // nothing happened" having already wiped the customer's form field.
-    let profile = self.get_wayfern_profile(profile_id)?;
+    let profile = self.get_fury_profile(profile_id)?;
     let inscribe_timeout = if instant {
       None
     } else {
@@ -12538,7 +12461,7 @@ impl McpServer {
       .unwrap_or(false);
 
     // The budget first, then the page: see handle_type_text.
-    let profile = self.get_wayfern_profile(profile_id)?;
+    let profile = self.get_fury_profile(profile_id)?;
     let inscribe_timeout = if instant {
       None
     } else {
@@ -12567,7 +12490,7 @@ impl McpServer {
 
   /// The running browser behind `profile_id`.
   async fn agent_context(&self, profile_id: &str) -> Result<AgentContext, McpError> {
-    let profile = self.get_wayfern_profile(profile_id)?;
+    let profile = self.get_fury_profile(profile_id)?;
     let target = resolve_target(&profile).await?;
     Ok(AgentContext::new(profile, target))
   }
@@ -12776,7 +12699,7 @@ impl McpServer {
   ) -> Result<serde_json::Value, McpError> {
     use crate::network_capture::StartError;
     let profile_id = Self::require_str(arguments, "profile_id")?;
-    let profile = self.get_wayfern_profile(profile_id)?;
+    let profile = self.get_fury_profile(profile_id)?;
     match crate::network_capture::start(&profile).await {
       Ok(answer) => Self::json_content(&answer),
       Err(StartError::NotLocal) => Err(McpError {
@@ -13687,7 +13610,7 @@ impl McpServer {
     if let Some(url) = url.as_deref() {
       validate_navigable_url(url)?;
     }
-    let profile = self.get_wayfern_profile(profile_id)?;
+    let profile = self.get_fury_profile(profile_id)?;
 
     // The host pulls the profile from cloud storage, so one that has never
     // synced would launch an empty browser and push that emptiness back over
@@ -13780,8 +13703,7 @@ impl McpServer {
 
     // `bot_precondition` already proved the profile has an OS the fleet can
     // lease. Taking the platform from the profile rather than the arguments is
-    // what stops an agent enrolling a macOS profile onto a Windows host; a
-    // Wayfern profile runs on a Linux host whatever OS it claims.
+    // what stops an agent enrolling a macOS profile onto a Windows host.
     let platform = profile
       .remote_platform()
       .ok_or_else(|| McpError {
@@ -13951,7 +13873,7 @@ static MCP_SERVER: std::sync::LazyLock<McpServer> = std::sync::LazyLock::new(Mcp
 fn cloud_failure_sentence(code: &str) -> Option<&'static str> {
   match code {
     "CLOUD_BROWSER_UPDATING" => Some(
-      "The cloud browser is updating to this profile's Wayfern version. Try again in a few minutes.",
+      "The cloud browser is updating to this profile's browser version. Try again in a few minutes.",
     ),
     _ => None,
   }
@@ -14015,35 +13937,6 @@ mod tests {
   }
 
   #[test]
-  fn an_engine_plan_refusal_is_explained_by_a_device_refusal() {
-    let engine = || {
-      McpError {
-      code: -32000,
-      message: r#"CDP error: {"code":-32000,"message":"Browser automation requires a paid Deiden Browser plan."}"#
-        .to_string(),
-      data: None,
-    }
-    };
-    let device = "Browser automation is restricted to your primary device. Log out other devices to use it here.";
-    assert_eq!(
-      explain_engine_refusal(engine(), Some(device.to_string())).message,
-      device
-    );
-    assert_eq!(
-      explain_engine_refusal(engine(), None).message,
-      engine().message
-    );
-    let other = McpError {
-      code: -32000,
-      message: "Profile not found".to_string(),
-      data: None,
-    };
-    assert_eq!(
-      explain_engine_refusal(other, Some(device.to_string())).message,
-      "Profile not found"
-    );
-  }
-  #[test]
   fn every_tool_has_explicit_annotations() {
     for tool in McpServer::new().get_tools() {
       let hints = tool_hints(&tool.name);
@@ -14079,18 +13972,6 @@ mod tests {
     assert_eq!(navigate["annotations"]["openWorldHint"], true);
     let list = tools.iter().find(|t| t["name"] == "list_profiles").unwrap();
     assert_eq!(list["annotations"]["readOnlyHint"], true);
-  }
-
-  #[test]
-  fn a_stale_plan_token_says_to_restart_and_how_long_the_browser_ran() {
-    let message = stale_plan_token_message(Some(204_189));
-    assert!(message.contains("56 h"), "{message}");
-    assert!(
-      message.contains("kill_profile, then run_profile"),
-      "{message}"
-    );
-    assert!(!message.contains("requires a paid"), "{message}");
-    assert!(!stale_plan_token_message(None).contains(" h."));
   }
 
   #[test]
@@ -16110,7 +15991,7 @@ mod tests {
 
   // --- The agent surface --------------------------------------------------
   //
-  // Driven against the fake Wayfern socket in `wayfern_cdp::test_support`,
+  // Driven against the fake browser socket in `page_cdp::test_support`,
   // because what a tool puts on the wire only shows up when something
   // answers.
 
@@ -16151,7 +16032,7 @@ mod tests {
 
   #[tokio::test]
   async fn the_rest_hold_names_its_element_exactly_one_way() {
-    use crate::wayfern_cdp::test_support::{fake_browser, Fake};
+    use crate::page_cdp::test_support::{fake_browser, Fake};
     let (target, _frames) = fake_browser(Fake::Cooperative).await;
     let ctx = agent_context_for(target);
     for body in [
@@ -16234,7 +16115,7 @@ mod tests {
 
   #[tokio::test]
   async fn click_at_strikes_nothing_it_refuses() {
-    use crate::wayfern_cdp::test_support::{fake_browser, methods, Fake};
+    use crate::page_cdp::test_support::{fake_browser, methods, Fake};
 
     let (target, frames) = fake_browser(Fake::Cooperative).await;
     let ctx = agent_context_for(target);
@@ -16257,7 +16138,7 @@ mod tests {
 
   /// What the fake saw, with each step of the typing function named by its
   /// step and every other frame by its method.
-  fn typing_steps(frames: &crate::wayfern_cdp::test_support::Frames) -> Vec<String> {
+  fn typing_steps(frames: &crate::page_cdp::test_support::Frames) -> Vec<String> {
     frames
       .lock()
       .unwrap()
@@ -16274,7 +16155,7 @@ mod tests {
 
   #[tokio::test]
   async fn typing_sends_key_events() {
-    use crate::wayfern_cdp::test_support::{fake_browser, methods, Fake};
+    use crate::page_cdp::test_support::{fake_browser, methods, Fake};
 
     let request: AgentTypeRequest = serde_json::from_value(serde_json::json!({
       "locator": { "role": "textbox", "name": "Email" },
@@ -16336,8 +16217,8 @@ mod tests {
 
   #[tokio::test]
   async fn an_open_dialog_refuses_a_page_tool_at_once_and_names_the_dialog() {
+    use crate::page_cdp::test_support::{fake_browser, methods, Fake};
     use crate::page_dialog::{test_support, PageState as Page};
-    use crate::wayfern_cdp::test_support::{fake_browser, methods, Fake};
 
     let (target, frames) = fake_browser(Fake::Cooperative).await;
     let open = test_support::dialog("alert", "Validation error: name is required");
@@ -16394,8 +16275,8 @@ mod tests {
 
   #[tokio::test]
   async fn a_dialog_is_read_the_same_way_by_every_front_door() {
+    use crate::page_cdp::test_support::{fake_browser, Fake};
     use crate::page_dialog::{test_support, PageState as Page};
-    use crate::wayfern_cdp::test_support::{fake_browser, Fake};
 
     let (target, _) = fake_browser(Fake::Cooperative).await;
     let read = |state: Page| {
@@ -16460,7 +16341,7 @@ mod tests {
 
   #[tokio::test]
   async fn typing_the_page_does_not_keep_is_refused_rather_than_reported() {
-    use crate::wayfern_cdp::test_support::{fake_browser, methods, Fake};
+    use crate::page_cdp::test_support::{fake_browser, methods, Fake};
 
     let request: AgentTypeRequest = serde_json::from_value(serde_json::json!({
       "locator": { "role": "textbox", "name": "Email" },
@@ -16513,7 +16394,7 @@ mod tests {
 
   #[tokio::test]
   async fn a_click_lands_where_the_page_aims_and_the_dom_decides_in_a_frame() {
-    use crate::wayfern_cdp::test_support::{fake_browser, methods, Fake};
+    use crate::page_cdp::test_support::{fake_browser, methods, Fake};
 
     let request: AgentClickRequest = serde_json::from_value(serde_json::json!({
       "locator": { "role": "radio", "name": "Female" }
@@ -16742,7 +16623,7 @@ mod tests {
 
   #[tokio::test]
   async fn an_ambiguous_locator_carries_its_candidates_in_the_error_data() {
-    use crate::wayfern_cdp::test_support::{fake_browser, Fake};
+    use crate::page_cdp::test_support::{fake_browser, Fake};
 
     let request: AgentResolveRequest = serde_json::from_value(serde_json::json!({
       "locator": { "role": "button", "name": "Save" },
@@ -16789,11 +16670,11 @@ mod tests {
       .await
       .expect_err("empty");
     assert!(matches!(refused, AgentError::InvalidArgument(_)));
-    assert!(crate::wayfern_cdp::test_support::methods(&frames).is_empty());
+    assert!(crate::page_cdp::test_support::methods(&frames).is_empty());
   }
 
   /// The `backendNodeId` every frame of `method` named.
-  fn node_ids_sent(frames: &crate::wayfern_cdp::test_support::Frames, method: &str) -> Vec<i64> {
+  fn node_ids_sent(frames: &crate::page_cdp::test_support::Frames, method: &str) -> Vec<i64> {
     frames
       .lock()
       .unwrap()
@@ -16805,7 +16686,7 @@ mod tests {
 
   #[tokio::test]
   async fn the_page_perceives_resolves_picks_and_extracts() {
-    use crate::wayfern_cdp::test_support::{fake_browser, methods, Fake};
+    use crate::page_cdp::test_support::{fake_browser, methods, Fake};
 
     let (target, frames) = fake_browser(Fake::Cooperative).await;
     let ctx = agent_context_for(target);
@@ -17023,7 +16904,7 @@ mod tests {
 
   #[test]
   fn aria_role_names_are_translated_to_the_browsers_tokens() {
-    // Wayfern indexes Blink's own role tokens, so `textbox` matches nothing
+    // The engine indexes Blink's own role tokens, so `textbox` matches nothing
     // there while `textField` does. An agent that has read ARIA writes the
     // former; the translation is the client's job, and only for the tokens
     // that differ in substance, since the browser already ignores case and
@@ -17051,7 +16932,7 @@ mod tests {
     let full = LocatorDescription {
       role: Some("textbox".into()),
       name: Some("Email".into()),
-      attributes: Some(vec![crate::wayfern_cdp::LocatorAttribute {
+      attributes: Some(vec![crate::page_cdp::LocatorAttribute {
         name: "id".into(),
         value: "email".into(),
       }]),

@@ -1,6 +1,6 @@
 //! The one interface the executor drives a browser through, whatever the
-//! engine: Wayfern over CDP (Fase 3, built on the MCP tool engine) or Camoufox
-//! (Fase 6). A script never names an engine.
+//! engine: Fury over CDP, built on the MCP tool engine. A script never names
+//! an engine.
 //!
 //! Every method acts on the page the profile's automation is attached to.
 //! Text reaching `type_text` is already resolved (template tokens replaced),

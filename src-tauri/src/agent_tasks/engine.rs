@@ -1,8 +1,8 @@
-//! The CDP link to the agent engine inside one profile's Wayfern.
+//! The CDP link to the agent engine inside one profile's browser (a cloud engine build).
 //!
 //! One browser-level socket per profile. Commands go out through a channel,
-//! replies come back to their caller, and `Wayfern.agent*` events go to
-//! `super::on_engine_event`. A Wayfern without the engine answers "method not
+//! replies come back to their caller, and `Agent.*` events go to
+//! `super::on_engine_event`. A browser without the engine answers "method not
 //! found", which reaches the person as `AGENT_UNSUPPORTED`.
 
 use crate::profile::BrowserProfile;
@@ -18,7 +18,7 @@ const CHANNEL_DEPTH: usize = 32;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum EngineError {
-  /// This Wayfern has no agent engine.
+  /// This browser has no agent engine.
   Unsupported,
   /// The engine refused with a code (`AGENT_BUSY`, `AGENT_TOKEN_REQUIRED`, ...).
   Coded(String),
@@ -190,7 +190,7 @@ async fn pump(profile_id: String, socket: Socket, mut rx: mpsc::Receiver<Request
           continue;
         }
         if let Some(method) = message.get("method").and_then(Value::as_str) {
-          if method.starts_with("Wayfern.agent") {
+          if method.starts_with("Agent.") {
             let params = message.get("params").cloned().unwrap_or(Value::Null);
             super::on_engine_event(&profile_id, method, &params);
           }
@@ -212,9 +212,7 @@ mod tests {
   #[test]
   fn a_missing_method_means_no_engine() {
     assert_eq!(
-      classify_cdp_error(
-        &json!({"code": -32601, "message": "'Wayfern.agentConfigure' wasn't found"})
-      ),
+      classify_cdp_error(&json!({"code": -32601, "message": "'Agent.configure' wasn't found"})),
       EngineError::Unsupported
     );
     assert_eq!(
@@ -247,7 +245,7 @@ mod tests {
     drop(rx);
     assert!(!link.is_open());
     assert!(matches!(
-      link.call("Wayfern.agentStart", json!({})).await,
+      link.call("Agent.start", json!({})).await,
       Err(EngineError::Gone(_))
     ));
   }

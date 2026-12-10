@@ -95,7 +95,7 @@ fn v24_cookie_is_reframed_for_the_target_key() {
   assert_eq!(report.cookies_migrated, 1);
   assert_eq!(report.cookies_unrecoverable, 0);
 
-  // Read it back exactly the way Wayfern will.
+  // Read it back exactly the way Fury will.
   let conn = Connection::open(&cookie_path).unwrap();
   let (value, encrypted): (String, Vec<u8>) = conn
     .query_row("SELECT value, encrypted_value FROM cookies", [], |r| {
@@ -546,7 +546,7 @@ fn bookmarks_are_counted_recursively() {
 }
 
 /// Load the freshly minted `os_crypt_key` back as a keyring, so tests assert
-/// against what Wayfern will actually do rather than against our own writer.
+/// against what Fury will actually do rather than against our own writer.
 fn target_as_keyring(user_data_dir: &Path) -> SourceKeyring {
   let contents =
     std::fs::read(user_data_dir.join(crate::profile_import::os_crypt::KEY_FILE_NAME)).unwrap();

@@ -13,8 +13,8 @@ use std::time::Duration;
 
 use serde_json::{json, Value};
 
+use crate::page_cdp::PageSession;
 use crate::profile::BrowserProfile;
-use crate::wayfern_cdp::WayfernSession;
 
 /// The path of the blank page the browser answers itself.
 const BLANK_PATH: &str = "/__donut_storage__";
@@ -311,9 +311,7 @@ pub async fn with_headless_browser<T, F>(
   work: F,
 ) -> Result<T, String>
 where
-  F: for<'a> FnOnce(
-    &'a mut WayfernSession,
-  ) -> futures_util::future::BoxFuture<'a, Result<T, String>>,
+  F: for<'a> FnOnce(&'a mut PageSession) -> futures_util::future::BoxFuture<'a, Result<T, String>>,
 {
   let port = {
     let listener = std::net::TcpListener::bind("127.0.0.1:0")
@@ -335,7 +333,7 @@ where
     let target = crate::cdp_target::resolve(&running)
       .await
       .map_err(|e| crate::backend_error_with_detail("INDEXED_DB_UNAVAILABLE", e))?;
-    let mut session = WayfernSession::open(&target)
+    let mut session = PageSession::open(&target)
       .await
       .map_err(|e| crate::backend_error_with_detail("INDEXED_DB_UNAVAILABLE", e))?;
     let result = prepare(&mut session).await;
@@ -362,10 +360,9 @@ where
   outcome
 }
 
-async fn prepare(session: &mut WayfernSession) -> Result<(), String> {
-  let unavailable = |e: crate::wayfern_cdp::WayfernError| {
-    crate::backend_error_with_detail("INDEXED_DB_UNAVAILABLE", e)
-  };
+async fn prepare(session: &mut PageSession) -> Result<(), String> {
+  let unavailable =
+    |e: crate::page_cdp::PageError| crate::backend_error_with_detail("INDEXED_DB_UNAVAILABLE", e);
   session
     .call("Page.enable", json!({}))
     .await
@@ -394,10 +391,9 @@ async fn prepare(session: &mut WayfernSession) -> Result<(), String> {
 }
 
 /// Load the blank page of `origin` that the browser answers itself.
-async fn open_origin(session: &mut WayfernSession, origin: &str) -> Result<(), String> {
-  let unavailable = |e: crate::wayfern_cdp::WayfernError| {
-    crate::backend_error_with_detail("INDEXED_DB_UNAVAILABLE", e)
-  };
+async fn open_origin(session: &mut PageSession, origin: &str) -> Result<(), String> {
+  let unavailable =
+    |e: crate::page_cdp::PageError| crate::backend_error_with_detail("INDEXED_DB_UNAVAILABLE", e);
   let url = format!("{origin}{BLANK_PATH}");
   session
     .send("Page.navigate", json!({ "url": url }))
@@ -461,7 +457,7 @@ async fn open_origin(session: &mut WayfernSession, origin: &str) -> Result<(), S
   }
 }
 
-async fn run_script(session: &mut WayfernSession, script: String) -> Result<Value, String> {
+async fn run_script(session: &mut PageSession, script: String) -> Result<Value, String> {
   let reply = session
     .call_with_timeout(
       "Runtime.evaluate",
@@ -497,7 +493,7 @@ pub struct Exported {
   pub skipped: u64,
 }
 
-pub async fn export(session: &mut WayfernSession, origins: &[String]) -> Result<Exported, String> {
+pub async fn export(session: &mut PageSession, origins: &[String]) -> Result<Exported, String> {
   let mut exported = Exported {
     origins: Vec::new(),
     skipped: 0,
@@ -530,7 +526,7 @@ pub async fn export(session: &mut WayfernSession, origins: &[String]) -> Result<
 
 /// Write each origin's databases; answers how many records went in.
 pub async fn import(
-  session: &mut WayfernSession,
+  session: &mut PageSession,
   origins: &[(String, Vec<Value>)],
 ) -> Result<u64, String> {
   let mut records = 0;

@@ -211,7 +211,7 @@ impl CryptoKey {
   }
 }
 
-/// Wayfern's key for the profile being created.
+/// Fury's key for the profile being created.
 pub struct TargetKey {
   key: CryptoKey,
   tag: &'static [u8; 3],
@@ -253,7 +253,7 @@ impl TargetKey {
     }
     #[cfg(not(target_os = "windows"))]
     {
-      // mac/Linux store a *password* that is fed to PBKDF2. Wayfern mints
+      // mac/Linux store a *password* that is fed to PBKDF2. Fury mints
       // `base64(16 random bytes)`; match it so the file is indistinguishable
       // from one the browser wrote itself.
       let raw: [u8; 16] = rand::rng().random();
@@ -305,7 +305,7 @@ impl TargetKey {
     Self::from_file_contents(&contents).ok_or_else(|| "Failed to derive os_crypt_key".to_string())
   }
 
-  /// Seal a value the way Wayfern will expect to find it: `tag || ciphertext`.
+  /// Seal a value the way Fury will expect to find it: `tag || ciphertext`.
   pub fn encrypt(&self, plaintext: &[u8]) -> Option<Vec<u8>> {
     let body = self.key.encrypt(plaintext)?;
     let mut out = Vec::with_capacity(3 + body.len());

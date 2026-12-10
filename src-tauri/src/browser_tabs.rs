@@ -1,5 +1,5 @@
 //! The tabs of a running browser, for an agent or an API client that takes it
-//! over: list them, open one, bring one to the front, close one. Every Wayfern
+//! over: list them, open one, bring one to the front, close one. Every Fury
 //! launch listens for DevTools on 127.0.0.1, so a profile the person opened can
 //! be driven without a restart. A profile running in a cloud session has its
 //! tabs reached through the session's relay socket instead.

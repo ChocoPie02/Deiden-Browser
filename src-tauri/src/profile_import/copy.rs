@@ -136,7 +136,7 @@ fn is_skipped_file(name: &str) -> bool {
 ///
 /// `fs::copy` already preserves the mode, but `VACUUM INTO` lets SQLite create
 /// the destination at its own default (0644). Cookies, Login Data and Web Data
-/// are 0600 in both the source browser and Wayfern, and an import must not be
+/// are 0600 in both the source browser and Fury, and an import must not be
 /// the step that widens them.
 #[cfg(unix)]
 fn mirror_mode(source: &Path, dest: &Path) {

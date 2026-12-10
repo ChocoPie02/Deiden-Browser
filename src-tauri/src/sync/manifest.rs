@@ -560,7 +560,7 @@ pub fn differing_key_files(a: &SyncManifest, b: &SyncManifest) -> String {
   }
 }
 
-/// The files that hold a Wayfern profile's cookies and the key that opens
+/// The files that hold a Fury profile's cookies and the key that opens
 /// them, by manifest path. A sync that moves one without the other logs the
 /// person out of every site, so the result line names what happened to each.
 const KEY_FILES: &[(&str, &str)] = &[

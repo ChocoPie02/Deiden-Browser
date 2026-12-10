@@ -194,66 +194,6 @@ impl Extractor {
   // NOTE: We intentionally do not rename or sanitize ZIP entry paths.
   // We only ensure paths are enclosed within the destination using zip's enclosed_name.
 
-  /// Ensure the extracted files are in the correct directory structure expected by verification
-  #[cfg(target_os = "linux")]
-  async fn ensure_correct_directory_structure(
-    &self,
-    dest_dir: &Path,
-    exe_path: &Path,
-  ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
-    // Determine browser type from the destination directory path
-    let browser_type = if dest_dir.to_string_lossy().contains("wayfern") {
-      "wayfern"
-    } else {
-      return Ok(());
-    };
-
-    // For Wayfern on Linux, we expect the executable directly under version directory
-    // e.g., binaries/wayfern/<version>/wayfern, without an extra subdirectory
-    if browser_type == "wayfern" {
-      return Ok(());
-    }
-
-    let expected_subdir = dest_dir.join(browser_type);
-
-    // If the executable is not in the expected subdirectory, create the structure
-    if !exe_path.starts_with(&expected_subdir) {
-      // Create the expected subdirectory
-      std::fs::create_dir_all(&expected_subdir)?;
-
-      // Move all files from the root to the subdirectory
-      if let Ok(entries) = std::fs::read_dir(dest_dir) {
-        for entry in entries.flatten() {
-          let path = entry.path();
-          let file_name = match path.file_name() {
-            Some(name) => name,
-            None => continue,
-          };
-
-          // Skip the subdirectory we just created
-          if path == expected_subdir {
-            continue;
-          }
-
-          let target_path = expected_subdir.join(file_name);
-
-          // Move the file/directory
-          if let Err(e) = std::fs::rename(&path, &target_path) {
-            log::warn!(
-              "Browser layout move failed from={} to={} err=\"{e}\"",
-              path.display(),
-              target_path.display()
-            );
-          }
-        }
-      }
-
-      log::debug!("Browser layout reorganized browser={browser_type}");
-    }
-
-    Ok(())
-  }
-
   pub async fn extract_browser(
     &self,
     _app_handle: &tauri::AppHandle,
@@ -1047,17 +987,7 @@ impl Extractor {
 
     #[cfg(target_os = "linux")]
     {
-      let result = self.find_linux_executable(dest_dir).await;
-
-      // If we found an executable, ensure it's in the correct directory structure
-      // that the verification expects
-      if let Ok(exe_path) = &result {
-        self
-          .ensure_correct_directory_structure(dest_dir, exe_path)
-          .await?;
-      }
-
-      result
+      self.find_linux_executable(dest_dir).await
     }
   }
 
@@ -1115,9 +1045,8 @@ impl Extractor {
       dest_dir.display()
     );
 
-    // Look for .exe files, preferring main browser executables. Wayfern is the
-    // current name; chromium/chrome cover builds extracted before the rename.
-    let priority_exe_names = ["wayfern.exe", "chromium.exe", "chrome.exe"];
+    // Look for .exe files, preferring main browser executables.
+    let priority_exe_names = ["fury.exe", "chromium.exe", "chrome.exe"];
 
     // First try priority executable names
     for exe_name in &priority_exe_names {
@@ -1182,7 +1111,7 @@ impl Extractor {
             if file_name.contains("chrome")
               || file_name.contains("chromium")
               || file_name.contains("browser")
-              || file_name.contains("wayfern")
+              || file_name.contains("fury")
             {
               return Ok(path);
             }
@@ -1228,15 +1157,10 @@ impl Extractor {
   ) -> Result<PathBuf, Box<dyn std::error::Error + Send + Sync>> {
     log::debug!("Searching for Linux executable in: {}", dest_dir.display());
 
-    // Enhanced list of common browser executable names, Wayfern first since it
-    // is the current name. Chrome/Chromium cover builds extracted before the
-    // rename.
+    // Common browser executable names, Fury first.
     let exe_names = [
-      // Wayfern variants (current naming)
-      "wayfern",
-      "wayfern-bin",
-      "wayfern-browser",
-      // Chrome/Chromium variants (builds extracted before the rename)
+      "fury",
+      "fury-core",
       "chrome",
       "chromium",
       "chromium-browser",
@@ -1260,8 +1184,7 @@ impl Extractor {
       "opt",
       "sbin",
       "usr/sbin",
-      "wayfern",
-      "wayfern-linux",
+      "fury",
       "chrome",
       "chromium",
       "chrome-linux",
@@ -1371,7 +1294,7 @@ impl Extractor {
             if name_lower.contains("chrome")
               || name_lower.contains("brave")
               || name_lower.contains("zen")
-              || name_lower.contains("wayfern")
+              || name_lower.contains("fury")
               || name_lower.ends_with(".appimage")
               || !name_lower.contains('.')
             {
@@ -1425,7 +1348,7 @@ impl Extractor {
             if name_lower.contains("chrome")
               || name_lower.contains("brave")
               || name_lower.contains("zen")
-              || name_lower.contains("wayfern")
+              || name_lower.contains("fury")
               || file_name.ends_with(".AppImage")
             {
               log::debug!(
@@ -1984,17 +1907,17 @@ mod tests {
     let extractor = Extractor::instance();
     let temp_dir = TempDir::new().unwrap();
 
-    // Create a Wayfern.app directory
-    let wayfern_app = temp_dir.path().join("Wayfern.app");
-    create_dir_all(&wayfern_app).unwrap();
+    // Create a Fury.app directory
+    let fury_app = temp_dir.path().join("Fury.app");
+    create_dir_all(&fury_app).unwrap();
 
     // Create the standard macOS app structure
-    let contents_dir = wayfern_app.join("Contents");
+    let contents_dir = fury_app.join("Contents");
     let macos_dir = contents_dir.join("MacOS");
     create_dir_all(&macos_dir).unwrap();
 
     // Create the executable
-    let executable = macos_dir.join("Wayfern");
+    let executable = macos_dir.join("Fury");
     File::create(&executable).unwrap();
 
     // Test finding the app
@@ -2002,7 +1925,7 @@ mod tests {
     assert!(result.is_ok());
 
     let found_app = result.unwrap();
-    assert_eq!(found_app.file_name().unwrap(), "Wayfern.app");
+    assert_eq!(found_app.file_name().unwrap(), "Fury.app");
     assert!(found_app.exists());
   }
 

@@ -3190,10 +3190,6 @@
     },
     "progress": "Kurulum ilerlemesi"
   },
-  "wayfernBlocked": {
-    "title": "Birincil cihazınız değil",
-    "description": "Tarayıcı otomasyonu ve başka bir işletim sistemi için olan profiller yalnızca birincil cihazınızda çalışır. Diğer bilgisayarlarınızda Deiden Browser oturumunu kapatın, ardından yeniden deneyin."
-  },
   "profileGenerationLimit": {
     "title": "Profil sınırına ulaşıldı",
     "description": "Planınızın yeni profil sınırına ulaşıldı. Yakında yeniden profil oluşturabilirsiniz. Hesabınız engellenmedi."

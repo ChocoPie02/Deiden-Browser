@@ -1,7 +1,7 @@
 //! The agent engine Deiden runs itself, for browsers without one (Fury).
 //!
-//! It answers the same `Wayfern.agent*` commands and sends the same events as
-//! the engine inside Wayfern, so chats, batches, approvals and host calls work
+//! It answers the same `Agent.*` commands and sends the same events as
+//! a browser-side engine, so chats, batches, approvals and host calls work
 //! unchanged on top of it. Each task is a loop: the person's model (see
 //! [`super::llm`]) picks a browser tool, the tool runs through the MCP tool
 //! engine on the profile's own browser, and the result goes back to the model
@@ -99,11 +99,11 @@ async fn pump(profile_id: String, mut rx: mpsc::Receiver<Request>) {
         .to_string()
     };
     let reply = match request.method.as_str() {
-      "Wayfern.agentConfigure" => Ok(json!({})),
-      "Wayfern.agentStart" | "Wayfern.agentMessage" if running.is_some() => {
+      "Agent.configure" => Ok(json!({})),
+      "Agent.start" | "Agent.message" if running.is_some() => {
         Err(EngineError::Coded("AGENT_BUSY".into()))
       }
-      "Wayfern.agentStart" => match llm::configured_model() {
+      "Agent.start" => match llm::configured_model() {
         Err(code) => Err(EngineError::Coded(super::error_code(&code))),
         Ok(model) => {
           let task_id = param("taskId");
@@ -142,7 +142,7 @@ async fn pump(profile_id: String, mut rx: mpsc::Receiver<Request>) {
           Ok(json!({ "taskId": task_id }))
         }
       },
-      "Wayfern.agentMessage" => {
+      "Agent.message" => {
         let task_id = param("taskId");
         let known = last_task.as_deref() == Some(task_id.as_str())
           && histories
@@ -172,7 +172,7 @@ async fn pump(profile_id: String, mut rx: mpsc::Receiver<Request>) {
           }
         }
       }
-      "Wayfern.agentHostReply" => {
+      "Agent.hostReply" => {
         let waiting = host_waits
           .lock()
           .unwrap_or_else(|p| p.into_inner())
@@ -185,11 +185,11 @@ async fn pump(profile_id: String, mut rx: mpsc::Receiver<Request>) {
           None => Err(EngineError::Coded("AGENT_CALL_UNKNOWN".into())),
         }
       }
-      "Wayfern.agentControl" | "Wayfern.agentAnswer" => match running {
+      "Agent.control" | "Agent.answer" => match running {
         None => Err(EngineError::Coded("AGENT_TASK_NOT_FOUND".into())),
         Some(tx) => {
           let params = &request.params;
-          let message = if request.method == "Wayfern.agentAnswer" {
+          let message = if request.method == "Agent.answer" {
             Control::Answer(params.get("approve").and_then(Value::as_bool) == Some(true))
           } else {
             match params.get("action").and_then(Value::as_str) {
@@ -223,7 +223,7 @@ enum Start {
   FollowUp(String),
 }
 
-/// How a task ended, as `Wayfern.agentFinished` reports it.
+/// How a task ended, as `Agent.finished` reports it.
 struct Ending {
   status: &'static str,
   result: Option<String>,
@@ -361,7 +361,7 @@ impl Run {
     if let Some(url) = url {
       step["url"] = Value::from(url);
     }
-    self.emit("Wayfern.agentStep", step);
+    self.emit("Agent.step", step);
     self.index += 1;
   }
 
@@ -377,7 +377,7 @@ impl Run {
     if let Some(error) = ending.error {
       payload["error"] = Value::from(error);
     }
-    self.emit("Wayfern.agentFinished", payload);
+    self.emit("Agent.finished", payload);
   }
 
   /// Take what the person sent since the last look. `Some` ends the task.
@@ -443,10 +443,7 @@ impl Run {
         Err(error) => return Ending::failed(error.code()),
       };
       self.tokens += reply.usage.input_tokens + reply.usage.output_tokens;
-      self.emit(
-        "Wayfern.agentCredits",
-        json!({ "creditsUsed": self.credits() }),
-      );
+      self.emit("Agent.credits", json!({ "creditsUsed": self.credits() }));
       self.messages.push(reply.as_message());
       let thought = reply.text.trim();
       if reply.tool_calls.is_empty() {
@@ -508,7 +505,7 @@ impl Run {
           .to_string();
         let approval_id = format!("{}-{}", self.task.task_id, self.index);
         self.emit(
-          "Wayfern.agentApproval",
+          "Agent.approval",
           json!({ "approvalId": approval_id, "question": question }),
         );
         loop {
@@ -632,7 +629,7 @@ impl Run {
       .unwrap_or_else(|| json!({}));
     (self.task.sink)(
       &self.task.profile_id,
-      "Wayfern.agentHostCall",
+      "Agent.hostCall",
       &json!({ "taskId": self.task.task_id, "callId": call_id, "method": method, "params": params }),
     );
     match tokio::time::timeout(HOST_WAIT, rx).await {
@@ -920,7 +917,7 @@ mod tests {
         .lock()
         .unwrap()
         .push((method.to_string(), params.clone()));
-      if method == "Wayfern.agentApproval" {
+      if method == "Agent.approval" {
         let _ = answer.send(Control::Answer(true));
       }
     });
@@ -950,10 +947,10 @@ mod tests {
     assert_eq!(
       methods,
       vec![
-        "Wayfern.agentCredits",
-        "Wayfern.agentApproval",
-        "Wayfern.agentCredits",
-        "Wayfern.agentFinished"
+        "Agent.credits",
+        "Agent.approval",
+        "Agent.credits",
+        "Agent.finished"
       ]
     );
     let (_, finished) = events.last().unwrap();

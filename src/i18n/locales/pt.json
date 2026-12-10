@@ -3209,10 +3209,6 @@
     },
     "progress": "Progresso da configuração"
   },
-  "wayfernBlocked": {
-    "title": "Não é o seu dispositivo principal",
-    "description": "A automação do navegador e os perfis de outro sistema operativo só funcionam no seu dispositivo principal. Saia do Deiden Browser nos seus outros computadores e tente novamente."
-  },
   "profileGenerationLimit": {
     "title": "Limite de perfis atingido",
     "description": "O limite de novos perfis do seu plano foi atingido. Em breve poderá criar perfis novamente. A sua conta não está bloqueada."

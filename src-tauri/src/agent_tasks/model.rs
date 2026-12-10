@@ -92,7 +92,7 @@ pub struct Approval {
   pub question: String,
 }
 
-/// What the engine reported, decoded from a `Wayfern.agent*` event.
+/// What the engine reported, decoded from a `Agent.*` event.
 #[derive(Debug, Clone, PartialEq)]
 pub enum EngineEvent {
   Step(Step),
@@ -155,7 +155,7 @@ impl EngineEvent {
   pub fn parse(method: &str, params: &Value, now_ms: u64) -> Option<(String, Self)> {
     let task_id = params.get("taskId")?.as_str()?.to_string();
     let event = match method {
-      "Wayfern.agentStep" => Self::Step(Step {
+      "Agent.step" => Self::Step(Step {
         index: params.get("index").and_then(Value::as_u64),
         kind: match params.get("kind").and_then(Value::as_str) {
           Some(kind @ ("think" | "act" | "observe")) => kind.to_string(),
@@ -166,18 +166,18 @@ impl EngineEvent {
         tool: text(params, "tool"),
         at: now_ms,
       }),
-      "Wayfern.agentApproval" => Self::Approval(Approval {
+      "Agent.approval" => Self::Approval(Approval {
         approval_id: params.get("approvalId")?.as_str()?.to_string(),
         question: text(params, "question").unwrap_or_default(),
       }),
-      "Wayfern.agentFinished" => Self::Finished {
+      "Agent.finished" => Self::Finished {
         status: TaskStatus::from_finished(params.get("status").and_then(Value::as_str)?),
         result: text_up_to(params, "result", MAX_ANSWER_CHARS),
         error: text(params, "error").map(coded_error),
         credits_used: credits(params),
         data: None,
       },
-      "Wayfern.agentCredits" => Self::Credits(credits(params)),
+      "Agent.credits" => Self::Credits(credits(params)),
       _ => return None,
     };
     Some((task_id, event))
@@ -361,7 +361,7 @@ mod tests {
   #[test]
   fn a_bare_engine_code_becomes_a_translatable_error() {
     let EngineEvent::Finished { error, .. } = event(
-      "Wayfern.agentFinished",
+      "Agent.finished",
       json!({"taskId": "t1", "status": "failed", "error": "AGENT_ENGINE_RESTARTED", "creditsUsed": 3}),
     ) else {
       panic!("a finished event");
@@ -371,7 +371,7 @@ mod tests {
       Some(crate::backend_error("AGENT_ENGINE_RESTARTED").as_str())
     );
     let EngineEvent::Finished { error, .. } = event(
-      "Wayfern.agentFinished",
+      "Agent.finished",
       json!({"taskId": "t1", "status": "failed", "error": "The page did not load.", "creditsUsed": 3}),
     ) else {
       panic!("a finished event");
@@ -388,7 +388,7 @@ mod tests {
   #[test]
   fn events_decode_to_the_task_they_name() {
     let (task, step) = EngineEvent::parse(
-      "Wayfern.agentStep",
+      "Agent.step",
       &json!({"taskId": "t1", "index": 2, "kind": "act", "text": "Click Buy", "tool": "click"}),
       5,
     )
@@ -397,12 +397,9 @@ mod tests {
     assert!(
       matches!(step, EngineEvent::Step(Step { index: Some(2), ref kind, .. }) if kind == "act")
     );
-    assert!(EngineEvent::parse("Wayfern.agentStep", &json!({"index": 1}), 0).is_none());
+    assert!(EngineEvent::parse("Agent.step", &json!({"index": 1}), 0).is_none());
     assert!(EngineEvent::parse("Page.loadEventFired", &json!({"taskId": "t1"}), 0).is_none());
-    let unknown = event(
-      "Wayfern.agentStep",
-      json!({"taskId": "t1", "kind": "dance"}),
-    );
+    let unknown = event("Agent.step", json!({"taskId": "t1", "kind": "dance"}));
     assert!(matches!(unknown, EngineEvent::Step(Step { ref kind, .. }) if kind == "observe"));
   }
 
@@ -411,7 +408,7 @@ mod tests {
     let mut task = running();
     assert!(task.apply(
       event(
-        "Wayfern.agentStep",
+        "Agent.step",
         json!({"taskId": "t1", "index": 0, "kind": "think", "text": "Plan"})
       ),
       1
@@ -419,7 +416,7 @@ mod tests {
     assert!(
       !task.apply(
         event(
-          "Wayfern.agentStep",
+          "Agent.step",
           json!({"taskId": "t1", "index": 0, "kind": "think", "text": "Plan"})
         ),
         1
@@ -428,7 +425,7 @@ mod tests {
     );
     task.apply(
       event(
-        "Wayfern.agentApproval",
+        "Agent.approval",
         json!({"taskId": "t1", "approvalId": "a1", "question": "Pay?"}),
       ),
       2,
@@ -438,23 +435,17 @@ mod tests {
     assert!(task.answered("a1", 2));
     assert_eq!(task.status, TaskStatus::Running);
     task.apply(
-      event(
-        "Wayfern.agentCredits",
-        json!({"taskId": "t1", "creditsUsed": 40}),
-      ),
+      event("Agent.credits", json!({"taskId": "t1", "creditsUsed": 40})),
       3,
     );
     assert!(!task.apply(
-      event(
-        "Wayfern.agentCredits",
-        json!({"taskId": "t1", "creditsUsed": 10})
-      ),
+      event("Agent.credits", json!({"taskId": "t1", "creditsUsed": 10})),
       3
     ));
     assert_eq!(task.credits_used, 40);
     task.apply(
       event(
-        "Wayfern.agentFinished",
+        "Agent.finished",
         json!({"taskId": "t1", "status": "done", "result": "Ordered", "creditsUsed": 55}),
       ),
       4,
@@ -465,7 +456,7 @@ mod tests {
     assert!(
       !task.apply(
         event(
-          "Wayfern.agentStep",
+          "Agent.step",
           json!({"taskId": "t1", "index": 9, "text": "late"})
         ),
         5
@@ -486,10 +477,7 @@ mod tests {
     ] {
       let mut task = running();
       task.apply(
-        event(
-          "Wayfern.agentFinished",
-          json!({"taskId": "t1", "status": wire}),
-        ),
+        event("Agent.finished", json!({"taskId": "t1", "status": wire})),
         1,
       );
       assert_eq!(task.status, status, "{wire}");
@@ -503,7 +491,7 @@ mod tests {
     for index in 0..(MAX_STEPS as u64 + 5) {
       task.apply(
         event(
-          "Wayfern.agentStep",
+          "Agent.step",
           json!({"taskId": "t1", "index": index, "text": "x".repeat(MAX_TEXT_CHARS + 10)}),
         ),
         1,
@@ -521,7 +509,7 @@ mod tests {
   fn a_long_answer_reaches_its_owner_whole_and_is_cut_when_kept() {
     let long = format!("{}```memory\nfact\n```", "x".repeat(MAX_TEXT_CHARS * 2));
     let finished = event(
-      "Wayfern.agentFinished",
+      "Agent.finished",
       json!({"taskId": "t1", "status": "done", "result": long}),
     );
     let EngineEvent::Finished { result, .. } = &finished else {
@@ -561,15 +549,12 @@ mod tests {
       json!({"taskId": "t1", "text": "b"}),
       json!({"taskId": "t1", "text": "c"}),
     ] {
-      assert!(task.apply(event("Wayfern.agentStep", params), 1));
+      assert!(task.apply(event("Agent.step", params), 1));
     }
     let numbers: Vec<_> = task.steps.iter().map(|step| step.index).collect();
     assert_eq!(numbers, vec![Some(4), Some(5), Some(6)]);
     let mut fresh = running();
-    assert!(fresh.apply(
-      event("Wayfern.agentStep", json!({"taskId": "t1", "text": "x"})),
-      1
-    ));
+    assert!(fresh.apply(event("Agent.step", json!({"taskId": "t1", "text": "x"})), 1));
     assert_eq!(fresh.steps[0].index, Some(0));
   }
 

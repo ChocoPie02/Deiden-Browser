@@ -222,11 +222,14 @@ fn publish(batch: &Batch) {
 
 // ---- Entitlement and engine support ----
 
-/// Whether the agent can work in this profile. Wayfern carries the cloud
-/// engine; Fury has none of its own and works only with the local engine.
+/// Whether the agent can work in this profile. Fury has no engine of its own
+/// and works only with the local engine.
 pub(crate) fn ensure_drivable(profile: &crate::profile::BrowserProfile) -> Result<(), String> {
+  #[cfg(feature = "e2e")]
+  if mock::active() && profile.browser == "fury" {
+    return Ok(());
+  }
   match profile.browser.as_str() {
-    "wayfern" => Ok(()),
     "fury" if local_engine::wanted() => Ok(()),
     "fury" => Err(crate::backend_error("AGENT_FURY_NEEDS_MODEL")),
     _ => Err(crate::backend_error("AGENT_UNSUPPORTED")),
@@ -301,7 +304,7 @@ fn hand_out(params: Value) {
   for link in open_links() {
     let params = params.clone();
     tokio::spawn(async move {
-      let _ = link.call("Wayfern.agentConfigure", params).await;
+      let _ = link.call("Agent.configure", params).await;
     });
   }
 }
@@ -309,9 +312,7 @@ fn hand_out(params: Value) {
 /// Hand the current agent token to the engine.
 async fn configure(link: &EngineLink) -> Result<(), String> {
   let token = agent_token().await?;
-  let outcome = link
-    .call("Wayfern.agentConfigure", configure_params(&token))
-    .await;
+  let outcome = link.call("Agent.configure", configure_params(&token)).await;
   outcome.map(|_| ()).map_err(|e| e.code())
 }
 
@@ -338,7 +339,7 @@ fn ensure_token_refresher() {
 /// Tell an engine to drop a task Donut no longer follows.
 async fn stop_engine_task(link: EngineLink, task_id: String) {
   let params = json!({ "taskId": task_id, "action": "stop" });
-  let _ = link.call("Wayfern.agentControl", params).await;
+  let _ = link.call("Agent.control", params).await;
 }
 
 // ---- Engine events ----
@@ -399,7 +400,7 @@ fn take_data(event: EngineEvent, columns: &[output::Column]) -> EngineEvent {
 }
 
 pub(crate) fn on_engine_event(profile_id: &str, method: &str, params: &Value) {
-  if method == "Wayfern.agentHostCall" {
+  if method == "Agent.hostCall" {
     host::on_call(profile_id, params);
     return;
   }
@@ -719,7 +720,7 @@ async fn start_task(batch_id: String, index: usize, profile_id: String, order: O
     )
     .await?;
     match link
-      .call("Wayfern.agentStart", start_params(&task_id, &order, &start))
+      .call("Agent.start", start_params(&task_id, &order, &start))
       .await
     {
       Ok(_) => Ok(Some(task_id)),
@@ -1263,7 +1264,7 @@ pub async fn control_agent_task(
   let (link, task_id) = active_task(&batch_id, &profile_id)?;
   params["taskId"] = Value::from(task_id);
   params["action"] = Value::from(action.as_str());
-  match link.call("Wayfern.agentControl", params).await {
+  match link.call("Agent.control", params).await {
     Ok(_) => {
       match action.as_str() {
         "pause" => set_status(&batch_id, &profile_id, TaskStatus::Paused),
@@ -1296,7 +1297,7 @@ pub async fn answer_agent_approval(
     params["text"] = Value::from(checked_steer(Some(text))?);
   }
   link
-    .call("Wayfern.agentAnswer", params)
+    .call("Agent.answer", params)
     .await
     .map_err(|e| e.code())?;
   let mut store = store();
@@ -1564,7 +1565,7 @@ mod tests {
     hand_out(json!({ "token": "t2" }));
     for rx in [&mut first_rx, &mut second_rx] {
       let request = rx.recv().await.unwrap();
-      assert_eq!(request.method, "Wayfern.agentConfigure");
+      assert_eq!(request.method, "Agent.configure");
       assert_eq!(request.params["token"], "t2");
     }
     store().links.retain(|id, _| !id.starts_with("token-"));

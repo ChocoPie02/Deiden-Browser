@@ -20,7 +20,7 @@ fn fury_executable() -> PathBuf {
 /// Every encrypted cookie row of the profile, and how many of them the
 /// profile's `os_crypt_key` opens.
 fn decryptable_cookies(user_data_dir: &Path) -> (usize, usize) {
-  let path = CookieManager::wayfern_cookie_path(user_data_dir);
+  let path = CookieManager::chromium_cookie_path(user_data_dir);
   if !path.exists() {
     return (0, 0);
   }
