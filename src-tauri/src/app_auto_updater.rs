@@ -2580,10 +2580,10 @@ mod tests {
 
     let hooks = include_str!("../installer-hooks.nsh");
     assert!(hooks.contains("NSIS_HOOK_PREINSTALL"));
-    assert!(hooks.contains("IfFileExists \"$INSTDIR\\deiden-proxy.exe\""));
+    assert!(hooks.contains("IfFileExists \"$INSTDIR\\donut-proxy.exe\""));
     assert!(hooks.contains("taskkill.exe"));
-    assert!(hooks.contains("deiden-proxy.exe"));
-    assert!(hooks.contains("Delete \"$INSTDIR\\deiden-proxy.exe\""));
+    assert!(hooks.contains("donut-proxy.exe"));
+    assert!(hooks.contains("Delete \"$INSTDIR\\donut-proxy.exe\""));
   }
 
   #[test]
