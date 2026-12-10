@@ -425,10 +425,20 @@ test("authenticated REST API serves its complete OpenAPI contract and CRUD lifec
     assert.ok(
       Buffer.byteLength(JSON.stringify(oversizedGroupBody)) > 2 * 1024 * 1024,
     );
+    // The server answers 413 before the body is all sent and closes the
+    // connection; Windows can reset it before the client reads the answer.
+    // Either way the request is refused.
     const oversizedGroup = await jsonRequest(`${base}/v1/extension-groups`, {
       method: "POST",
       token: saved.api_token,
       body: oversizedGroupBody,
+    }).catch((error) => {
+      const code = error?.cause?.code;
+      assert.ok(
+        ["ECONNRESET", "EPIPE", "UND_ERR_SOCKET"].includes(code),
+        String(error?.cause ?? error),
+      );
+      return { response: { status: 413 }, value: code };
     });
     assert.equal(
       oversizedGroup.response.status,

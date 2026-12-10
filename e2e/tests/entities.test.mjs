@@ -2800,25 +2800,25 @@ test("proxies distribute one to one, and group bookmarks reach the profile's Boo
   });
 });
 
-test("custom launch arguments require Pro and can be cleared after access ends", async () => {
+test("custom launch arguments need no account and can be cleared", async () => {
   await withApp("entities-launch-args-free", async (app) => {
     const profile = await createProfile(app, "Free Launch Arguments");
-    const error = await app.invokeError("update_profile_launch_args", {
+    // This fork unlocks every plan: signed out, launch arguments save.
+    await app.invoke("update_profile_launch_args", {
       profileId: profile.id,
       launchArgs: ["--disable-gpu"],
     });
-    assert.match(error, /"code":"LAUNCH_ARGS_REQUIRES_PRO"/);
     assert.deepEqual(
-      (await app.invoke("list_browser_profiles"))[0].launch_args ?? [],
-      [],
+      (await app.invoke("list_browser_profiles"))[0].launch_args,
+      ["--disable-gpu"],
     );
-    const createError = await app.invokeError("create_browser_profile_new", {
-      name: "Refused Launch Arguments",
+    const created = await app.invoke("create_browser_profile_new", {
+      name: "Created Launch Arguments",
       releaseType: "stable",
       launchArgs: ["--disable-gpu"],
     });
-    assert.match(createError, /"code":"LAUNCH_ARGS_REQUIRES_PRO"/);
-    assert.equal((await app.invoke("list_browser_profiles")).length, 1);
+    assert.deepEqual(created.launch_args, ["--disable-gpu"]);
+    assert.equal((await app.invoke("list_browser_profiles")).length, 2);
 
     const metadata = path.join(
       app.dataRoot,
@@ -2835,7 +2835,9 @@ test("custom launch arguments require Pro and can be cleared after access ends",
       profileId: profile.id,
       launchArgs: [],
     });
-    const cleared = (await app.invoke("list_browser_profiles"))[0];
+    const cleared = (await app.invoke("list_browser_profiles")).find(
+      (each) => each.id === profile.id,
+    );
     assert.deepEqual(cleared.launch_args ?? [], []);
     assert.ok(cleared.updated_at > 1);
     assert.deepEqual(cleared.fury_config, profile.fury_config);
