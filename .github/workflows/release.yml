@@ -18,6 +18,11 @@ concurrency:
 permissions:
   contents: read
 
+# build.rs reads it: the app then takes the tag as its version and follows the
+# stable update channel. Without it a release build calls itself nightly.
+env:
+  STABLE_RELEASE: "true"
+
 jobs:
   create:
     name: Create the draft release
