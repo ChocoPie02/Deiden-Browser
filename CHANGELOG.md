@@ -3,6 +3,12 @@
 
 ## v1.0.1 (2026-12-10)
 
+### Features
+
+- new Deiden logo: a D drawn as fingerprint ridges
+- no account needed: the Account page is now a Server page for your own deiden-sync server
+- Scripts has its own place on the main rail
+
 ### Bug Fixes
 
 - release builds follow the stable update channel; v1.0.0 called itself nightly
