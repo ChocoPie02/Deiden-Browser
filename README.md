@@ -32,20 +32,12 @@ Websites link accounts that come from the same device, and then one ban can take
 ## Install
 
 <!-- install-links-start -->
-> **Note:** There are no pre-built Deiden releases yet, so build from source
-> (see **Build from source** below). The links below go to the upstream Donut
-> Browser releases. They install Donut Browser, not Deiden.
+| OS | Package | Download |
+|---|---|---|
+| Windows x64 | Installer or portable ZIP | [Latest release](https://github.com/ChocoPie02/Deiden-Browser/releases/latest) |
+| macOS Apple silicon | DMG | [Latest release](https://github.com/ChocoPie02/Deiden-Browser/releases/latest) |
 
-<details>
-<summary>Upstream Donut Browser release links (reference only)</summary>
-
-| OS | Package | x64 | ARM64 |
-|---|---|---|---|
-| macOS | DMG | | [Apple Silicon](https://github.com/donutbrowser/donutbrowser/releases/latest) |
-| Windows | Installer | [setup.exe](https://github.com/donutbrowser/donutbrowser/releases/latest) | |
-| Linux | deb / rpm / AppImage | [releases page](https://github.com/donutbrowser/donutbrowser/releases/latest) | |
-
-</details>
+The builds are not code-signed yet: Windows SmartScreen and macOS Gatekeeper warn the first time. There is no Linux build, because Fury ships for Windows and macOS only; build from source (below) to run the app on Linux without an engine.
 <!-- install-links-end -->
 
 ## Build from source

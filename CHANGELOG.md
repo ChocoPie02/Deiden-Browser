@@ -1,6 +1,25 @@
 # Changelog
 
 
+## v1.0.0 (2026-12-10)
+
+First Deiden release, forked from Donut Browser v0.37.0. See [docs/releases/v1.0.0.md](docs/releases/v1.0.0.md).
+
+### Features
+
+- Fury core as the only engine; Wayfern and Camoufox profiles migrate at startup
+- every capability unlocked; cloud features need an account
+- local AI agent on any OpenAI-compatible endpoint
+- local MCP endpoint, `deiden-mcp` stdio binary and client installer
+- visual script editor, debug runs, recording and batches
+
+### Bug Fixes
+
+- Fury keeps the cookies and saved passwords of migrated profiles
+- running a script batch no longer crashes the app
+- the portable Windows build finds its own updates
+
+
 ## v0.37.0 (2026-12-04)
 
 ### Features
