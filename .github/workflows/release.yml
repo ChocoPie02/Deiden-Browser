@@ -188,7 +188,7 @@ jobs:
           VERSION="${TAG#v}"
           BUNDLE="src-tauri/target/${{ matrix.target }}/release/bundle"
           DMG="Deiden_${VERSION}_aarch64.dmg"
-          scripts/build-macos-dmg.sh "$BUNDLE/macos/Deiden.app" "$DMG"
+          bash scripts/build-macos-dmg.sh "$BUNDLE/macos/Deiden.app" "$DMG"
           gh release upload "$TAG" "$DMG" --clobber --repo "$GITHUB_REPOSITORY"
 
   # The app updater refuses a release it cannot verify against SHA256SUMS.txt,
