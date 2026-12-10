@@ -154,6 +154,17 @@ pub fn validate(p: &FuryPersona) -> Vec<String> {
   problems
 }
 
+/// The device a Fury profile presents, as a JSON object string: its persona
+/// and the seed that varies the noise. `None` for a profile without one.
+pub fn profile_fingerprint(profile: &crate::profile::BrowserProfile) -> Option<String> {
+  let config = profile.fury_config.as_ref()?;
+  serde_json::to_string(&serde_json::json!({
+    "persona": config.persona,
+    "seed": config.seed,
+  }))
+  .ok()
+}
+
 #[cfg(test)]
 mod tests {
   use super::*;

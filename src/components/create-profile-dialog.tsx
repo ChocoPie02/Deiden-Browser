@@ -16,7 +16,6 @@ import {
   LuCheck,
   LuChevronDown,
   LuChevronRight,
-  LuClock,
   LuEllipsis,
   LuFlame,
   LuFolder,
@@ -219,26 +218,6 @@ export function CreateProfileDialog({
     done: number;
     total: number;
   } | null>(null);
-  const [allowance, setAllowance] = useState<ProfileCreationAllowance | null>(
-    null,
-  );
-
-  const loadAllowance = useCallback(async () => {
-    try {
-      setAllowance(
-        await invoke<ProfileCreationAllowance | null>(
-          "get_profile_creation_allowance",
-        ),
-      );
-    } catch (error) {
-      console.error("Failed to read the profile creation allowance:", error);
-    }
-  }, []);
-
-  useEffect(() => {
-    if (isOpen) void loadAllowance();
-  }, [isOpen, loadAllowance]);
-
   // The name starts as the next free "Profile N", selected, so typing
   // replaces it and Create works at once. It is set while rendering the
   // opening, so the field has it when it mounts and takes the focus.
@@ -261,36 +240,7 @@ export function CreateProfileDialog({
     if (isOpen) selectPrefilledName(nameInputRef.current);
   }, [isOpen]);
 
-  // Read the allowance again once the wait is over.
-  useEffect(() => {
-    const wait = allowance?.retry_after_secs;
-    if (!isOpen || wait == null) return;
-    const timer = window.setTimeout(
-      () => void loadAllowance(),
-      wait * 1000 + 500,
-    );
-    return () => window.clearTimeout(timer);
-  }, [isOpen, allowance, loadAllowance]);
-
-  // -1 is a plan with no hourly limit.
-  const limited = allowance !== null && allowance.remaining >= 0;
-  const hourlyCapReached = limited && allowance.remaining === 0;
-
-  // The wait in the limit notice counts down by the minute.
-  useEffect(() => {
-    if (!isOpen || !hourlyCapReached) return;
-    const timer = window.setInterval(() => void loadAllowance(), 60_000);
-    return () => window.clearInterval(timer);
-  }, [isOpen, hourlyCapReached, loadAllowance]);
-
-  // A batch is never offered past what is left.
-  const maxCount = limited
-    ? Math.max(1, Math.min(MAX_BULK_CREATE, allowance.remaining))
-    : MAX_BULK_CREATE;
   const many = count > 1;
-  useEffect(() => {
-    setCount((current) => Math.min(current, maxCount));
-  }, [maxCount]);
   const [enablePassword, setEnablePassword] = useState(false);
   const [password, setPassword] = useState("");
   const [passwordConfirm, setPasswordConfirm] = useState("");
@@ -368,19 +318,11 @@ export function CreateProfileDialog({
 
   const coreVersion = furyCatalog?.version;
   const downloading = isBrowserDownloading("fury");
-  // Several profiles, or one from a template, go to one batch, which never
-  // goes past what is left.
-  const batchRefused =
-    limited &&
-    (many || appliedTemplate !== null) &&
-    count > allowance.remaining;
   const isCreateDisabled =
     !profileName.trim() ||
     !furyCatalog ||
     !furyPersona ||
     isCreating ||
-    hourlyCapReached ||
-    batchRefused ||
     !dnsServerValid;
   const selectedVpn = selectedProxyId?.startsWith("vpn-")
     ? vpnConfigs.find((vpn) => vpn.id === selectedProxyId.slice(4))
@@ -595,7 +537,6 @@ export function CreateProfileDialog({
           error: translateBackendError(t, error),
         }),
       );
-      void loadAllowance();
     } finally {
       stopListening();
       setIsCreating(false);
@@ -648,7 +589,6 @@ export function CreateProfileDialog({
       handleClose();
     } catch (error) {
       console.error("Failed to create profile:", error);
-      void loadAllowance();
     } finally {
       setIsCreating(false);
     }
@@ -681,21 +621,13 @@ export function CreateProfileDialog({
       }),
     });
   }
-  if (allowance !== null && allowance.remaining > 0) {
-    countHint.push({
-      text: t("templates.allowanceLeft", { count: allowance.remaining }),
-      limit: maxCount < MAX_BULK_CREATE,
-    });
-  }
-  if (maxCount === MAX_BULK_CREATE) {
-    countHint.push({
-      text: t("backendErrors.bulkCreateCountInvalid", {
-        max: MAX_BULK_CREATE,
-      }),
-      limit: true,
-      atLimitOnly: true,
-    });
-  }
+  countHint.push({
+    text: t("backendErrors.bulkCreateCountInvalid", {
+      max: MAX_BULK_CREATE,
+    }),
+    limit: true,
+    atLimitOnly: true,
+  });
 
   const reveal = animateEntry
     ? {
@@ -1271,26 +1203,6 @@ export function CreateProfileDialog({
             ))
           )}
 
-          {hourlyCapReached && (
-            <motion.p
-              role="status"
-              data-slot="hourly-limit"
-              className={cn(STATUS_CLASS, "items-start")}
-              {...reveal}
-            >
-              <LuClock
-                className="mt-0.5 size-3.5 shrink-0"
-                aria-hidden="true"
-              />
-              {t("createProfile.hourlyLimit.reached", {
-                minutes: Math.max(
-                  1,
-                  Math.ceil((allowance.retry_after_secs ?? 60) / 60),
-                ),
-              })}
-            </motion.p>
-          )}
-
           <div id={advancedOptionsId} hidden={!advancedOpen}>
             <AnimatedDisclosureContent
               open={advancedOpen}
@@ -1552,7 +1464,7 @@ export function CreateProfileDialog({
             </Button>
             <CountStepper
               value={count}
-              max={maxCount}
+              max={MAX_BULK_CREATE}
               onChange={changeCount}
               disabled={isCreating}
               hint={countHint}
@@ -1571,13 +1483,6 @@ export function CreateProfileDialog({
 
 function groupFromFilter(filter: string | undefined): string | null {
   return filter && filter !== "__all__" ? filter : null;
-}
-
-/** What `get_profile_creation_allowance` returns. */
-interface ProfileCreationAllowance {
-  /** Profiles the hour still admits; -1 when the plan has no hourly limit. */
-  remaining: number;
-  retry_after_secs: number | null;
 }
 
 const STATUS_CLASS =

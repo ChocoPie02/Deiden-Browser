@@ -1089,7 +1089,7 @@ mod tests {
   fn profiles_are_listed_with_their_group_name() {
     let profile = crate::profile::BrowserProfile {
       name: "Shop".into(),
-      browser: "wayfern".into(),
+      browser: "fury".into(),
       group_id: Some("g1".into()),
       tags: vec!["eu".into()],
       ..Default::default()

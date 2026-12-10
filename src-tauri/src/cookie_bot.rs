@@ -1595,7 +1595,7 @@ mod tests {
     BrowserProfile {
       id: uuid::Uuid::nil(),
       name: "warm me".to_string(),
-      browser: "wayfern".to_string(),
+      browser: "fury".to_string(),
       version: "latest".to_string(),
       sync_mode: SyncMode::Regular,
       host_os: Some("macos".to_string()),
@@ -1606,7 +1606,7 @@ mod tests {
 
   fn profile_in_zone(zone: &str) -> BrowserProfile {
     let mut profile = eligible_profile();
-    profile.wayfern_config = Some(crate::wayfern_manager::WayfernConfig {
+    profile.wayfern_config = Some(crate::wayfern_config::WayfernConfig {
       fingerprint: Some(serde_json::json!({ "timezone": zone, "language": "de-DE" }).to_string()),
       ..Default::default()
     });
@@ -1615,13 +1615,13 @@ mod tests {
 
   #[test]
   fn a_report_names_the_zone_the_platform_and_the_profile() {
-    // A Wayfern profile created on macOS runs on a Linux host.
+    // A Fury profile without a persona runs on the OS that created it.
     let identity = profile_identity(&profile_in_zone("Europe/Berlin"));
     assert_eq!(
       identity,
       ProfileIdentity {
         timezone: Some("Europe/Berlin".to_string()),
-        platform: Some("linux".to_string()),
+        platform: Some("macos".to_string()),
         profile_name: Some("warm me".to_string()),
       }
     );
@@ -1631,7 +1631,7 @@ mod tests {
       &identity,
     );
     assert_eq!(body["timezone"], "Europe/Berlin");
-    assert_eq!(body["platform"], "linux");
+    assert_eq!(body["platform"], "macos");
     assert_eq!(body["profile_name"], "warm me");
     assert_eq!(body["has_proxy"], true);
     assert_eq!(body["sync_enabled"], true);

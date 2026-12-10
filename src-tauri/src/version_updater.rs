@@ -238,9 +238,9 @@ impl VersionUpdater {
     let started = std::time::Instant::now();
     let supported_browsers = self.browser_version_manager.get_supported_browsers();
 
-    // Only fetch versions for active browsers (wayfern) plus any
+    // Only fetch versions for active browsers (fury) plus any
     // deprecated browsers that still have existing profiles
-    let active_browsers = ["wayfern"];
+    let active_browsers = ["fury"];
     let browsers_with_profiles: std::collections::HashSet<String> =
       crate::profile::ProfileManager::instance()
         .list_profiles()
@@ -373,10 +373,13 @@ impl VersionUpdater {
     &self,
     browser: &str,
   ) -> Result<usize, Box<dyn std::error::Error + Send + Sync>> {
+    // The Fury core is pinned, so a refresh finds no version the app does
+    // not already know; an unknown browser still reports its error.
     self
       .browser_version_manager
-      .update_browser_versions_incrementally(browser)
+      .fetch_browser_versions(browser, true)
       .await
+      .map(|_| 0)
   }
 
   pub async fn trigger_manual_update(

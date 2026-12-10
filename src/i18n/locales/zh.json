@@ -621,9 +621,6 @@
     "browsersDownloading": "浏览器仍在下载中。下载完成后即可创建配置文件。",
     "advancedOptions": "高级选项",
     "moreOptions": "更多选项",
-    "hourlyLimit": {
-      "reached": "你已达到套餐的新建配置文件上限。约 {{minutes}} 分钟后可创建下一个。"
-    },
     "group": {
       "notFound": "未找到分组。"
     },
@@ -2063,8 +2060,6 @@
     "fewer": "减少",
     "more": "增加",
     "namesHint": "配置文件将命名为 {{name}} 1、{{name}} 2 等，编号接在已用编号之后。",
-    "allowanceLeft_one": "目前还可以创建 {{count}} 个。",
-    "allowanceLeft_other": "目前还可以创建 {{count}} 个。",
     "progress": "正在创建第 {{done}} 个，共 {{total}} 个",
     "stop": "停止",
     "created_one": "已创建 {{count}} 个配置文件",

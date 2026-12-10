@@ -133,7 +133,7 @@ pub async fn connect(
   patience: Duration,
 ) -> Result<EngineLink, EngineError> {
   let deadline = tokio::time::Instant::now() + patience;
-  let manager = crate::wayfern_manager::WayfernManager::instance();
+  let manager = crate::browser_registry::BrowserRegistry::instance();
   let ws_url = loop {
     let attempt = match manager.cdp_port_for_profile(profile).await {
       Some(port) => browser_socket(port).await,

@@ -5,7 +5,7 @@
 use crate::profile::patch::ProfilePatch;
 use crate::profile::{BrowserProfile, ProfileManager};
 use crate::sync::config_entities::{self, ConfigEntity, ConfigKind, ConfigStore};
-use crate::wayfern_manager::WayfernConfig;
+use crate::wayfern_config::WayfernConfig;
 use serde::{Deserialize, Serialize};
 use std::sync::atomic::{AtomicBool, Ordering};
 

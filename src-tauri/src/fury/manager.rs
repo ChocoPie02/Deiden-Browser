@@ -1,17 +1,19 @@
 //! Starting a Fury profile from Deiden's launch path.
 //!
-//! The runner does everything a launch shares with Wayfern (proxy and VPN
-//! workers, gates, extensions, PID ownership) and calls [`launch`] where it
-//! would start Wayfern. The browser is then tracked in the same registry as a
-//! Wayfern browser, so status, stop and every CDP tool work unchanged.
+//! The runner does the shared launch steps (proxy and VPN workers, gates,
+//! extensions, PID ownership) and calls [`launch`] to start the core. The
+//! browser is then tracked in `browser_registry`, which status, stop and every
+//! CDP tool read.
 
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use super::launch::{self, ExitFacts, LaunchSpec};
-use crate::chromium_common::{find_free_port, force_kill_process, launch_pages, LaunchKind};
+use crate::browser_registry::{BrowserLaunchResult, BrowserRegistry};
+use crate::chromium_common::{
+  apply_launch_args, find_free_port, force_kill_process, launch_pages, LaunchKind,
+};
 use crate::profile::BrowserProfile;
-use crate::wayfern_manager::{WayfernLaunchResult, WayfernManager};
 
 /// How long the exit probe of a direct profile may hold up its launch.
 const DIRECT_PROBE_LIMIT: Duration = Duration::from_secs(8);
@@ -81,7 +83,7 @@ fn persona_missing() -> String {
 
 /// Starts the core and waits for its DevTools port. CDP is always on: every
 /// automation path in Deiden drives the browser through it.
-pub async fn launch(request: FuryLaunch<'_>) -> Result<WayfernLaunchResult, String> {
+pub async fn launch(request: FuryLaunch<'_>) -> Result<BrowserLaunchResult, String> {
   let profile = request.profile;
   let config = profile.fury_config.as_ref().ok_or_else(persona_missing)?;
   let ctx = launch::profile_context(request.exit);
@@ -106,7 +108,13 @@ pub async fn launch(request: FuryLaunch<'_>) -> Result<WayfernLaunchResult, Stri
     debug_port: Some(port),
     start_urls,
   };
-  let args = launch::build_args(&spec, &core);
+  let mut args = launch::build_args(&spec, &core);
+  // The person's own switches, checked against the launch-arg whitelist when
+  // they were saved.
+  if let Some(custom) = profile.wayfern_config.as_ref().map(|c| &c.launch_args) {
+    apply_launch_args(&mut args, custom);
+  }
+  crate::cookie_health::log_before_launch(&profile.id.to_string(), Path::new(request.profile_path));
 
   let (command, carrier) = launch::command(request.executable, &args, &core)?;
   let mut child = tokio::process::Command::from(command)
@@ -120,9 +128,9 @@ pub async fn launch(request: FuryLaunch<'_>) -> Result<WayfernLaunchResult, Stri
     crate::log_redaction::Plain(&config.persona.id),
   );
 
-  let manager = WayfernManager::instance();
+  let manager = BrowserRegistry::instance();
   if let Err(e) = manager
-    .wait_for_cdp_ready_while_running(port, &mut child, None, &profile.id)
+    .wait_for_cdp_ready_while_running(port, &mut child, &profile.id)
     .await
   {
     if let Some(pid) = pid {

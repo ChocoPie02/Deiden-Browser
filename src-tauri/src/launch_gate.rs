@@ -294,8 +294,7 @@ fn unapplied_edits_notice(
 
 fn has_fingerprint_edits(profile: &BrowserProfile) -> bool {
   profile.wayfern_config.as_ref().is_some_and(|config| {
-    !crate::wayfern_manager::WayfernManager::stored_object(config.identity_overrides.as_deref())
-      .is_empty()
+    !crate::wayfern_config::stored_object(config.identity_overrides.as_deref()).is_empty()
   })
 }
 
@@ -598,10 +597,10 @@ mod tests {
   fn profile_with(fingerprint: &str) -> BrowserProfile {
     let mut profile = BrowserProfile {
       id: uuid::Uuid::new_v4(),
-      browser: "wayfern".into(),
+      browser: "fury".into(),
       ..Default::default()
     };
-    profile.wayfern_config = Some(crate::wayfern_manager::WayfernConfig {
+    profile.wayfern_config = Some(crate::wayfern_config::WayfernConfig {
       fingerprint: Some(fingerprint.to_string()),
       ..Default::default()
     });
@@ -789,7 +788,7 @@ mod tests {
 
     let no_config = BrowserProfile {
       id: uuid::Uuid::new_v4(),
-      browser: "wayfern".into(),
+      browser: "fury".into(),
       ..Default::default()
     };
     assert_eq!(unapplied_edits_notice(&no_config, false), None);

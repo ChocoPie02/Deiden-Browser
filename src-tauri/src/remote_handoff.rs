@@ -813,7 +813,7 @@ mod tests {
     let profile = crate::profile::BrowserProfile {
       id: uuid::Uuid::new_v4(),
       name: "handoff-unwatched".to_string(),
-      browser: "wayfern".to_string(),
+      browser: "fury".to_string(),
       last_sync: Some(1_000),
       ..crate::profile::BrowserProfile::default()
     };

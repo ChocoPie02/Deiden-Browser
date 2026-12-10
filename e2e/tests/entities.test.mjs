@@ -2963,10 +2963,3 @@ test("Pro launch arguments persist, clone, validate, and update the edit time", 
     { extraEnv: { WAYFERN_TEST_TOKEN: "e2e-local-launch-args" } },
   );
 });
-
-test("with no browser to ask, the profile creation allowance is unknown", async () => {
-  await withApp("entities-generation-allowance", async (app) => {
-    // The allowance is the browser's answer; this suite has no Wayfern binary.
-    assert.equal(await app.invoke("get_profile_creation_allowance"), null);
-  });
-});

@@ -776,7 +776,7 @@ mod tests {
       fury_config: None,
       id,
       name: "test".to_string(),
-      browser: "wayfern".to_string(),
+      browser: "fury".to_string(),
       version: "1.0".to_string(),
       proxy_id: None,
       vpn_id: None,

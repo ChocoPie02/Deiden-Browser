@@ -1875,11 +1875,9 @@ async fn get_profile_fingerprint_api(
     .into_iter()
     .find(|p| p.id.to_string() == id)
     .ok_or((StatusCode::NOT_FOUND, "profile not found".to_string()))?;
-  crate::wayfern_manager::WayfernManager::instance()
-    .profile_fingerprint(&profile)
-    .await
-    .map(|fingerprint| Json(ApiProfileFingerprintResponse { fingerprint }))
-    .map_err(manager_error_response)
+  Ok(Json(ApiProfileFingerprintResponse {
+    fingerprint: crate::fury::persona::profile_fingerprint(&profile),
+  }))
 }
 
 /// Create a profile.
@@ -1996,8 +1994,7 @@ async fn create_profile(
   // Parse wayfern config if provided. A malformed config is a 400, never a
   // silent fallback: swallowing it here produced a host-OS profile from a
   // request that explicitly asked for another OS, with a 200 and no diagnostic.
-  let wayfern_config: Option<crate::wayfern_manager::WayfernConfig> = match &request.wayfern_config
-  {
+  let wayfern_config: Option<crate::wayfern_config::WayfernConfig> = match &request.wayfern_config {
     Some(config) => Some(serde_json::from_value(config.clone()).map_err(|e| {
       (
         StatusCode::BAD_REQUEST,
@@ -5365,7 +5362,7 @@ async fn import_profiles_api(
   Json(request): Json<ImportProfilesRequest>,
 ) -> Result<Json<crate::profile_importer::ProfileImportBatchResult>, (StatusCode, String)> {
   // A malformed config is a 400, never a silent default.
-  let wayfern_config: Option<crate::wayfern_manager::WayfernConfig> =
+  let wayfern_config: Option<crate::wayfern_config::WayfernConfig> =
     match request.wayfern_config.as_ref() {
       Some(config) => Some(serde_json::from_value(config.clone()).map_err(|e| {
         (
@@ -6157,7 +6154,7 @@ mod tests {
     BrowserProfile {
       id: uuid::Uuid::nil(),
       name: "p".to_string(),
-      browser: "wayfern".to_string(),
+      browser: "fury".to_string(),
       version: "latest".to_string(),
       sync_mode,
       host_os: host_os.map(|s| s.to_string()),
@@ -6371,7 +6368,7 @@ mod tests {
     // to be lost, so assert it round-trips.
     let json = r#"{"name": "p", "browser": "wayfern", "wayfern_config": {"os": "android"}}"#;
     let parsed: CreateProfileRequest = serde_json::from_str(json).expect("body must parse");
-    let config: crate::wayfern_manager::WayfernConfig =
+    let config: crate::wayfern_config::WayfernConfig =
       serde_json::from_value(parsed.wayfern_config.expect("config present"))
         .expect("a well-formed config must parse");
     assert_eq!(config.os.as_deref(), Some("android"));
@@ -6412,7 +6409,7 @@ mod tests {
       "wayfern_config": { "launch_args": ["--disable-gpu"] }
     }))
     .unwrap();
-    let config: crate::wayfern_manager::WayfernConfig =
+    let config: crate::wayfern_config::WayfernConfig =
       serde_json::from_value(request.wayfern_config.unwrap()).unwrap();
     assert_eq!(config.launch_args, vec!["--disable-gpu"]);
 
@@ -6437,7 +6434,7 @@ mod tests {
     // previously `.ok()` threw the whole config away, dropping the caller's
     // `os` with it and returning a host-OS profile with 200 and no diagnostic.
     let parse = |json: &str| {
-      serde_json::from_value::<crate::wayfern_manager::WayfernConfig>(
+      serde_json::from_value::<crate::wayfern_config::WayfernConfig>(
         serde_json::from_str(json).expect("value parses"),
       )
     };
@@ -8191,10 +8188,6 @@ mod tests {
     }
   }
 }
-
-#[cfg(all(test, feature = "e2e"))]
-#[path = "api_server_fingerprint_browser_tests.rs"]
-mod fingerprint_browser_tests;
 
 #[cfg(test)]
 mod local_mcp_tests {

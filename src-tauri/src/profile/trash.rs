@@ -569,7 +569,7 @@ pub async fn empty_trash() -> Result<usize, String> {
 #[cfg(test)]
 mod tests {
   use super::*;
-  use crate::wayfern_manager::WayfernConfig;
+  use crate::wayfern_config::WayfernConfig;
   use tempfile::TempDir;
 
   const NOW: u64 = 1_700_000_000;
@@ -579,7 +579,7 @@ mod tests {
     BrowserProfile {
       id: uuid::Uuid::new_v4(),
       name: name.to_string(),
-      browser: "wayfern".to_string(),
+      browser: "fury".to_string(),
       version: "150.0.7871.100".to_string(),
       proxy_id: Some("proxy-1".to_string()),
       group_id: Some("group-1".to_string()),

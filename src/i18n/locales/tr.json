@@ -621,9 +621,6 @@
     "browsersDownloading": "Tarayıcılar hâlâ indiriliyor. Bir indirme tamamlandığında profil oluşturma kullanılabilir olacak.",
     "advancedOptions": "Gelişmiş seçenekler",
     "moreOptions": "Diğer seçenekler",
-    "hourlyLimit": {
-      "reached": "Planınızın yeni profil sınırına ulaştınız. Bir sonrakini yaklaşık {{minutes}} dk sonra oluşturabilirsiniz."
-    },
     "group": {
       "notFound": "Grup bulunamadı."
     },
@@ -2063,8 +2060,6 @@
     "fewer": "Azalt",
     "more": "Artır",
     "namesHint": "Profiller, kullanılan numaralardan sonra gelecek şekilde {{name}} 1, {{name}} 2 diye adlandırılır.",
-    "allowanceLeft_one": "Şimdilik {{count}} tane daha oluşturabilirsiniz.",
-    "allowanceLeft_other": "Şimdilik {{count}} tane daha oluşturabilirsiniz.",
     "progress": "{{total}} profilden {{done}} tanesi oluşturuluyor",
     "stop": "Durdur",
     "created_one": "{{count}} profil oluşturuldu",

@@ -1418,7 +1418,7 @@ mod tests {
       crate::api_server::remote_launch_profile_rules(&profile, false).is_ok()
     );
 
-    profile.browser = "wayfern".to_string();
+    profile.browser = "fury".to_string();
     profile.host_os = Some("macos".to_string());
     assert_eq!(remote_rule_code(&profile, false), None);
     assert_eq!(
@@ -2206,7 +2206,7 @@ mod tests {
     BrowserProfile {
       id: uuid::Uuid::new_v4(),
       name: "p".to_string(),
-      browser: "wayfern".to_string(),
+      browser: "fury".to_string(),
       version: "1.0".to_string(),
       release_type: "stable".to_string(),
       sync_mode: sync,

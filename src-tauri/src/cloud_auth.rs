@@ -1660,8 +1660,7 @@ impl CloudAuthManager {
         let url = format!("{CLOUD_API_URL}/api/auth/wayfern-start");
         // Bound the request: without a timeout, an unreachable
         // api.deiden.example hangs the background fetch indefinitely,
-        // which in turn forces wayfern_manager's launch-time wait to
-        // exhaust its full polling budget every time.
+        // which in turn holds up every caller waiting on the token.
         let client = reqwest::Client::builder()
           .timeout(std::time::Duration::from_secs(8))
           .connect_timeout(std::time::Duration::from_secs(4))
@@ -2056,14 +2055,8 @@ pub(crate) async fn ensure_remote_bridge(app_handle: &tauri::AppHandle) {
   if crate::mcp_remote::is_running() {
     return;
   }
-  // The same two gates as `start_mcp_remote_bridge`. This helper runs at
-  // boot, on sign-in and on the reconnect tick, and it used to check only the
-  // sign-in half: a desktop whose terms acceptance had been withdrawn (or
-  // never given, with the flag seeded on disk) opened an internet-facing
-  // bridge into a browser the user had not agreed to automate.
-  if !crate::wayfern_terms::WayfernTermsManager::instance().is_terms_accepted() {
-    return;
-  }
+  // The same gate as `start_mcp_remote_bridge`. This helper runs at boot, on
+  // sign-in and on the reconnect tick.
   if !CLOUD_AUTH.is_logged_in().await {
     return;
   }
@@ -2433,27 +2426,6 @@ mod tests {
     let plain: serde_json::Value =
       serde_json::from_str(&mcp_key_refusal(502, "bad gateway")).unwrap();
     assert_eq!(plain["params"]["detail"], "502: bad gateway");
-  }
-
-  #[test]
-  fn the_boot_and_sign_in_paths_require_the_terms_like_the_command_does() {
-    // `ensure_remote_bridge` is reached from boot, sign-in and the reconnect
-    // tick, none of which pass through `start_mcp_remote_bridge`, so the
-    // command's terms gate protects only the toggle. The helper must carry
-    // the same gate itself.
-    let source = include_str!("cloud_auth.rs");
-    let helper = source
-      .split("pub(crate) async fn ensure_remote_bridge(")
-      .nth(1)
-      .expect("ensure_remote_bridge must exist");
-    let body = &helper[..helper.find("\n}").unwrap_or(helper.len())];
-    let terms = body
-      .find("is_terms_accepted()")
-      .expect("ensure_remote_bridge must check the Wayfern terms");
-    let start = body
-      .find("crate::mcp_remote::start(")
-      .expect("ensure_remote_bridge must be what starts the bridge");
-    assert!(terms < start, "the terms gate must sit ahead of the start");
   }
 
   #[test]

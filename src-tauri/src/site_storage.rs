@@ -454,7 +454,7 @@ fn now_secs() -> u64 {
 
 /// Whether a profile keeps site data on disk that this module can read.
 fn measurable(profile: &BrowserProfile) -> bool {
-  profile.browser == "wayfern" && !profile.ephemeral && !profile.password_protected
+  profile.browser == "fury" && !profile.ephemeral && !profile.password_protected
 }
 
 fn data_dir(profile: &BrowserProfile) -> PathBuf {
@@ -571,7 +571,11 @@ async fn hold_stopped(
   let guard = crate::browser_runner::try_lock_profile_launch(&profile.id.to_string())
     .await
     .ok_or_else(|| crate::backend_error("PROFILE_RUNNING"))?;
-  if crate::wayfern_identity_storage::is_running(profile).await {
+  if profile
+    .process_id
+    .is_some_and(crate::proxy_storage::is_process_running)
+    || crate::browser_runner::browser_is_running_for(&profile.id.to_string())
+  {
     return Err(crate::backend_error("PROFILE_RUNNING"));
   }
   Ok(guard)
@@ -870,7 +874,7 @@ mod tests {
   async fn repair_is_refused_while_the_browser_runs_or_launches() {
     let running = BrowserProfile {
       id: uuid::Uuid::new_v4(),
-      browser: "wayfern".into(),
+      browser: "fury".into(),
       process_id: Some(std::process::id()),
       ..Default::default()
     };
@@ -879,7 +883,7 @@ mod tests {
 
     let launching = BrowserProfile {
       id: uuid::Uuid::new_v4(),
-      browser: "wayfern".into(),
+      browser: "fury".into(),
       process_id: Some(std::process::id()),
       ..Default::default()
     };

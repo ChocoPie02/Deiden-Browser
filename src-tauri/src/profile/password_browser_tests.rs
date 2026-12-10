@@ -1,20 +1,20 @@
 use super::*;
+use crate::browser_registry::BrowserRegistry;
 use crate::cookie_manager::{chrome_decrypt, CookieManager};
 use crate::profile::BrowserProfile;
-use crate::wayfern_manager::WayfernManager;
 use serde_json::{json, Value};
 use std::time::Duration;
 
 const PASSWORD: &str = "correct horse battery";
 
-fn wayfern_executable() -> PathBuf {
-  let dir = std::env::var("DONUT_TEST_WAYFERN_DIR")
+fn fury_executable() -> PathBuf {
+  let dir = std::env::var("DONUT_TEST_FURY_DIR")
     .ok()
     .filter(|dir| !dir.trim().is_empty())
-    .expect("DONUT_TEST_WAYFERN_DIR is required");
-  crate::browser::create_browser(crate::browser::BrowserType::Wayfern)
+    .expect("DONUT_TEST_FURY_DIR is required");
+  crate::browser::create_browser(crate::browser::BrowserType::Fury)
     .get_executable_path(Path::new(&dir))
-    .expect("DONUT_TEST_WAYFERN_DIR holds a Wayfern build")
+    .expect("DONUT_TEST_FURY_DIR holds a Fury core")
 }
 
 /// Every encrypted cookie row of the profile, and how many of them the
@@ -65,7 +65,7 @@ async fn browser_ws_url(port: u16) -> String {
 }
 
 async fn cdp(ws_url: &str, method: &str, params: Value) -> Value {
-  WayfernManager::instance()
+  BrowserRegistry::instance()
     .send_cdp_command(ws_url, method, params)
     .await
     .unwrap_or_else(|e| panic!("{method} failed: {e}"))
@@ -76,7 +76,7 @@ async fn cdp(ws_url: &str, method: &str, params: Value) -> Value {
 /// button does. Returns the names of the cookies the browser had on start.
 async fn browser_session(user_data_dir: &Path, new_cookie: &str) -> Vec<String> {
   let port = crate::chromium_common::find_free_port().await.unwrap();
-  let mut command = tokio::process::Command::new(wayfern_executable());
+  let mut command = tokio::process::Command::new(fury_executable());
   command
     .arg(format!("--remote-debugging-port={port}"))
     .arg(format!("--user-data-dir={}", user_data_dir.display()))
@@ -129,20 +129,20 @@ async fn browser_session(user_data_dir: &Path, new_cookie: &str) -> Vec<String> 
   // asked to close in its first seconds does not shut down.
   tokio::time::sleep(Duration::from_secs(32)).await;
 
-  WayfernManager::instance()
+  BrowserRegistry::instance()
     .stop_browser_process(pid, Some(port))
     .await;
   let _ = tokio::time::timeout(Duration::from_secs(5), reaper).await;
   names
 }
 
-/// The whole life of a password-protected Wayfern profile, several times over:
+/// The whole life of a password-protected Fury profile, several times over:
 /// unlock, decrypt, browse, stop, re-encrypt. Each quit is sealed by two
 /// callers at once, as the Stop button and the exit watcher do. Every cookie a
 /// session set must be readable by the next one.
 #[tokio::test(flavor = "multi_thread")]
 #[serial_test::serial]
-#[ignore = "needs a Wayfern build in DONUT_TEST_WAYFERN_DIR"]
+#[ignore = "needs a Fury core in DONUT_TEST_FURY_DIR"]
 async fn cookies_survive_reencryption_through_a_real_browser() {
   let data = tempfile::TempDir::new().unwrap();
   let ephemeral = tempfile::TempDir::new().unwrap();
@@ -156,7 +156,7 @@ async fn cookies_survive_reencryption_through_a_real_browser() {
   let profile = BrowserProfile {
     id: uuid::Uuid::new_v4(),
     name: "reencrypt".to_string(),
-    browser: "wayfern".to_string(),
+    browser: "fury".to_string(),
     release_type: "stable".to_string(),
     ..Default::default()
   };

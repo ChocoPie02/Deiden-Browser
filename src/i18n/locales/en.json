@@ -621,9 +621,6 @@
     "browsersDownloading": "Browsers are still downloading. Profile creation will be available once a download finishes.",
     "advancedOptions": "Advanced options",
     "moreOptions": "More options",
-    "hourlyLimit": {
-      "reached": "You have reached your plan's limit for new profiles. You can create the next one in about {{minutes}} min."
-    },
     "group": {
       "notFound": "No groups found."
     },
@@ -2063,8 +2060,6 @@
     "fewer": "Fewer",
     "more": "More",
     "namesHint": "The profiles get the names {{name}} 1, {{name}} 2 and so on, after the numbers already in use.",
-    "allowanceLeft_one": "You can create {{count}} more for now.",
-    "allowanceLeft_other": "You can create {{count}} more for now.",
     "progress": "Creating {{done}} of {{total}}",
     "stop": "Stop",
     "created_one": "Created {{count}} profile",

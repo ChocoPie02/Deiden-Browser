@@ -43,7 +43,7 @@ pub async fn local_port(profile: &BrowserProfile) -> Option<u16> {
   if !crate::browser_runner::browser_is_running_for(&profile.id.to_string()) {
     return None;
   }
-  crate::wayfern_manager::WayfernManager::instance()
+  crate::browser_registry::BrowserRegistry::instance()
     .cdp_port_for_profile(profile)
     .await
 }

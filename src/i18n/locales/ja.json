@@ -621,9 +621,6 @@
     "browsersDownloading": "ブラウザをダウンロード中です。ダウンロードが完了するとプロファイルを作成できます。",
     "advancedOptions": "詳細オプション",
     "moreOptions": "その他のオプション",
-    "hourlyLimit": {
-      "reached": "ご利用プランの新規プロファイル上限に達しました。次は約{{minutes}}分後に作成できます。"
-    },
     "group": {
       "notFound": "グループが見つかりません。"
     },
@@ -2063,8 +2060,6 @@
     "fewer": "減らす",
     "more": "増やす",
     "namesHint": "プロファイル名は {{name}} 1、{{name}} 2 のように、使用済みの番号の続きになります。",
-    "allowanceLeft_one": "現在あと {{count}} 件作成できます。",
-    "allowanceLeft_other": "現在あと {{count}} 件作成できます。",
     "progress": "{{total}} 件中 {{done}} 件を作成中",
     "stop": "停止",
     "created_one": "{{count}} 件のプロファイルを作成しました",

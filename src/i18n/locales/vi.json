@@ -621,9 +621,6 @@
     "browsersDownloading": "Trình duyệt vẫn đang được tải xuống. Việc tạo hồ sơ sẽ khả dụng khi quá trình tải hoàn tất.",
     "advancedOptions": "Tùy chọn nâng cao",
     "moreOptions": "Tùy chọn khác",
-    "hourlyLimit": {
-      "reached": "Bạn đã đạt giới hạn hồ sơ mới của gói. Bạn có thể tạo hồ sơ tiếp theo sau khoảng {{minutes}} phút."
-    },
     "group": {
       "notFound": "Không tìm thấy nhóm."
     },
@@ -2063,8 +2060,6 @@
     "fewer": "Bớt",
     "more": "Thêm",
     "namesHint": "Các profile được đặt tên {{name}} 1, {{name}} 2, v.v., tiếp sau các số đã dùng.",
-    "allowanceLeft_one": "Hiện bạn có thể tạo thêm {{count}}.",
-    "allowanceLeft_other": "Hiện bạn có thể tạo thêm {{count}}.",
     "progress": "Đang tạo {{done}} trên {{total}}",
     "stop": "Dừng",
     "created_one": "Đã tạo {{count}} profile",

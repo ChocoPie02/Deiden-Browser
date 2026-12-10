@@ -4,8 +4,8 @@
 /// a substring match, or the path accepted as a standalone argv token, also
 /// caught unrelated processes that legitimately name the directory (`du -sh
 /// <profile>`, `tar czf backup.tgz <profile>`, an editor, a sibling profile
-/// whose path has this one as a prefix). `wayfern_manager.rs` only ever emits
-/// the flag form, so nothing Donut launches is missed.
+/// whose path has this one as a prefix). The Fury launch only ever emits the
+/// flag form, so nothing Deiden launches is missed.
 ///
 /// Only the macOS and Linux process-kill paths use this; Windows has no
 /// profile-path sweep, so gate it to avoid a dead-code error there.
@@ -20,13 +20,13 @@ fn cmd_matches_profile_path(cmd: &[std::ffi::OsString], profile_path: &str) -> b
 }
 
 /// The profile sweep only ever wants browser processes. Every other sweep in
-/// the app (`wayfern_manager`, `profile::manager`) already filters on the
+/// the app (`browser_registry`, `profile::manager`) already filters on the
 /// executable name; without it a stray match here becomes a SIGKILL on an
 /// unrelated process.
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 fn is_browser_process_name(name: &std::ffi::OsStr) -> bool {
   let exe_name = name.to_string_lossy().to_lowercase();
-  exe_name.contains("wayfern") || exe_name.contains("chromium") || exe_name.contains("chrome")
+  exe_name.contains("fury") || exe_name.contains("chromium") || exe_name.contains("chrome")
 }
 
 /// Process lookups for the kill paths: one refresh of only what is read, instead
@@ -179,11 +179,11 @@ mod profile_path_match_tests {
   fn user_data_dir_flag_matches() {
     let profile = "/tmp/donut/profiles/work";
     assert!(cmd_matches_profile_path(
-      &cmd(&["wayfern", &format!("--user-data-dir={profile}")]),
+      &cmd(&["chrome", &format!("--user-data-dir={profile}")]),
       profile
     ));
     assert!(cmd_matches_profile_path(
-      &cmd(&["wayfern", &format!("-profile={profile}")]),
+      &cmd(&["chrome", &format!("-profile={profile}")]),
       profile
     ));
   }
@@ -192,14 +192,14 @@ mod profile_path_match_tests {
   fn a_sibling_profile_prefix_does_not_match() {
     let profile = "/tmp/donut/profiles/work";
     assert!(!cmd_matches_profile_path(
-      &cmd(&["wayfern", "--user-data-dir=/tmp/donut/profiles/work-2"]),
+      &cmd(&["chrome", "--user-data-dir=/tmp/donut/profiles/work-2"]),
       profile
     ));
   }
 
   #[test]
   fn only_browser_executables_are_swept() {
-    assert!(is_browser_process_name(OsStr::new("Wayfern Helper")));
+    assert!(is_browser_process_name(OsStr::new("Fury Helper")));
     assert!(is_browser_process_name(OsStr::new("chromium")));
     assert!(!is_browser_process_name(OsStr::new("du")));
     assert!(!is_browser_process_name(OsStr::new("rsync")));

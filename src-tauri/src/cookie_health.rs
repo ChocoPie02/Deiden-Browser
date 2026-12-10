@@ -1,4 +1,4 @@
-//! Whether a Wayfern profile's key file still opens its cookies, checked
+//! Whether a profile's key file still opens its cookies, checked
 //! before each launch.
 //!
 //! The browser drops every cookie its key cannot open, so a key file that
@@ -281,7 +281,7 @@ pub fn report(
   )
 }
 
-/// Check a Wayfern profile's key file and cookies before a launch and log
+/// Check a profile's key file and cookies before a launch and log
 /// what was found. `profile_data_dir` is the browser's user-data dir.
 pub fn log_before_launch(profile_id: &str, profile_data_dir: &Path) {
   let contents = std::fs::read(profile_data_dir.join(os_crypt::KEY_FILE_NAME)).ok();

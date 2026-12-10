@@ -159,7 +159,7 @@ impl GeoIPDownloader {
       .list_profiles()
       .map_err(|e| format!("Failed to list profiles: {e}"))?;
 
-    let needs_geoip = profiles.iter().any(|profile| profile.browser == "wayfern");
+    let needs_geoip = profiles.iter().any(|profile| profile.drives_over_cdp());
 
     if needs_geoip {
       return Ok(
