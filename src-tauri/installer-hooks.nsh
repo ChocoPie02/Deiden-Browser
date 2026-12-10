@@ -1,15 +1,15 @@
 !macro NSIS_HOOK_PREINSTALL
-  IfFileExists "$INSTDIR\deiden-proxy.exe" 0 donut_proxy_preinstall_done
+  IfFileExists "$INSTDIR\donut-proxy.exe" 0 donut_proxy_preinstall_done
 
   DetailPrint "Stopping Deiden proxy workers before replacing application files"
-  nsExec::ExecToStack '"$SYSDIR\taskkill.exe" /F /T /IM "deiden-proxy.exe"'
+  nsExec::ExecToStack '"$SYSDIR\taskkill.exe" /F /T /IM "donut-proxy.exe"'
   Pop $0
   Pop $1
   Sleep 1000
 
   ; Removing the old sidecar first prevents NSIS from retaining a same-version
   ; or previously locked executable while updating the main application.
-  Delete "$INSTDIR\deiden-proxy.exe"
+  Delete "$INSTDIR\donut-proxy.exe"
 
   donut_proxy_preinstall_done:
 !macroend

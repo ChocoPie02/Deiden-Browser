@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Writes SHA256SUMS.txt for every Donut* asset of release TAG and uploads it,
+# Writes SHA256SUMS.txt for every Deiden* asset of release TAG and uploads it,
 # replacing an older one. The app updater refuses a release it cannot verify
 # against this file, so release.yml runs it as soon as the builds are up, and
 # again once the Flatpak and the Snap are attached.
@@ -15,9 +15,9 @@ tag=$1
 assets_dir=$(mktemp -d)
 trap 'rm -rf "$assets_dir"' EXIT
 
-gh release download "$tag" --repo "$GITHUB_REPOSITORY" --dir "$assets_dir" --pattern 'Donut*'
+gh release download "$tag" --repo "$GITHUB_REPOSITORY" --dir "$assets_dir" --pattern 'Deiden*'
 cd "$assets_dir"
-sha256sum Donut* > SHA256SUMS.txt
+sha256sum Deiden* > SHA256SUMS.txt
 cat SHA256SUMS.txt
 gh release upload "$tag" SHA256SUMS.txt --clobber --repo "$GITHUB_REPOSITORY"
 if [ -n "${2:-}" ]; then
