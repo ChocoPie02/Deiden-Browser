@@ -4,7 +4,7 @@ The table below is the whole public surface. Each row names a method, the
 arguments to call it with, and the request that must appear on the wire: the
 verb, the concrete path, the query string and the JSON body. ``operation`` is
 the path template the app publishes, which ties this file to
-``donutbrowser.coverage.OPERATIONS`` and, through it, to ``sdk/api-paths.json``.
+``deidenbrowser.coverage.OPERATIONS`` and, through it, to ``sdk/api-paths.json``.
 """
 
 from __future__ import annotations
@@ -15,8 +15,8 @@ from typing import Any, Dict, List, Optional, Tuple
 import pytest
 from fake_donut import FakeDonut
 
-from donutbrowser import DonutClient
-from donutbrowser.coverage import OPERATIONS
+from deidenbrowser import DonutClient
+from deidenbrowser.coverage import OPERATIONS
 
 Case = Tuple[
     str,  # client method
@@ -57,20 +57,20 @@ CASES: List[Case] = [
     (
         "create_profile",
         (),
-        {"name": "Shopper", "browser": "wayfern", "tags": ["eu"], "ephemeral": True},
+        {"name": "Shopper", "browser": "fury", "tags": ["eu"], "ephemeral": True},
         "POST",
         "/v1/profiles",
-        {"name": "Shopper", "browser": "wayfern", "tags": ["eu"], "ephemeral": True},
+        {"name": "Shopper", "browser": "fury", "tags": ["eu"], "ephemeral": True},
         {},
         "/v1/profiles",
     ),
     (
         "create_profile",
         (),
-        {"name": "Bare", "browser": "wayfern"},
+        {"name": "Bare", "browser": "fury"},
         "POST",
         "/v1/profiles",
-        {"name": "Bare", "browser": "wayfern"},
+        {"name": "Bare", "browser": "fury"},
         {},
         "/v1/profiles",
     ),
@@ -79,7 +79,7 @@ CASES: List[Case] = [
         (),
         {
             "name": "Started",
-            "browser": "wayfern",
+            "browser": "fury",
             "status_id": "st1",
             "start_urls": ["https://example.com"],
         },
@@ -87,7 +87,7 @@ CASES: List[Case] = [
         "/v1/profiles",
         {
             "name": "Started",
-            "browser": "wayfern",
+            "browser": "fury",
             "status_id": "st1",
             "start_urls": ["https://example.com"],
         },
@@ -842,29 +842,29 @@ CASES: List[Case] = [
     (
         "download_browser",
         (),
-        {"browser": "wayfern", "version": "152.0.1"},
+        {"browser": "fury", "version": "152.0.1"},
         "POST",
         "/v1/browsers/download",
-        {"browser": "wayfern", "version": "152.0.1"},
+        {"browser": "fury", "version": "152.0.1"},
         {},
         "/v1/browsers/download",
     ),
     (
         "list_browser_versions",
-        ("wayfern",),
+        ("fury",),
         {},
         "GET",
-        "/v1/browsers/wayfern/versions",
+        "/v1/browsers/fury/versions",
         None,
         {},
         "/v1/browsers/{browser}/versions",
     ),
     (
         "is_browser_downloaded",
-        ("wayfern", "152.0.1"),
+        ("fury", "152.0.1"),
         {},
         "GET",
-        "/v1/browsers/wayfern/versions/152.0.1/downloaded",
+        "/v1/browsers/fury/versions/152.0.1/downloaded",
         None,
         {},
         "/v1/browsers/{browser}/versions/{version}/downloaded",
@@ -944,4 +944,4 @@ def test_a_json_answer_is_returned_as_sent(client: DonutClient, fake: FakeDonut)
 
 def test_a_bare_boolean_answer_is_returned(client: DonutClient, fake: FakeDonut) -> None:
     fake.enqueue_json(True)
-    assert client.is_browser_downloaded("wayfern", "152.0.1") is True
+    assert client.is_browser_downloaded("fury", "152.0.1") is True

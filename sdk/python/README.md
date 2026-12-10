@@ -1,4 +1,4 @@
-# donutbrowser
+# deidenbrowser
 
 A thin Python client for the [Deiden Browser](https://deiden.example) local
 REST API. Every method wraps exactly one documented endpoint; nothing is
@@ -13,7 +13,7 @@ pip install -e .            # from this directory
 ```
 
 ```python
-from donutbrowser import DonutClient
+from deidenbrowser import DonutClient
 
 with DonutClient(token="...") as client:
     with client.run(profile_id, url="https://example.com", headless=True) as session:

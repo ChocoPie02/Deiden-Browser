@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import en from "../../src/i18n/locales/en.json" with { type: "json" };
-import { installWayfernStatusStub, TEST_BROWSER_VERSION } from "./fixtures.mjs";
+import { seedFuryStub, TEST_BROWSER_VERSION } from "./fixtures.mjs";
 import { WebDriverClient } from "./webdriver.mjs";
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -59,20 +59,6 @@ function isolatedEnvironment(root, extra = {}) {
   };
 }
 
-export function wayfernTermsPath({ home, appData, configHome }) {
-  if (process.platform === "darwin") {
-    return path.join(
-      home,
-      "Library",
-      "Application Support",
-      "Wayfern",
-      "license-accepted",
-    );
-  }
-  const base = process.platform === "win32" ? appData : configHome;
-  return path.join(base, "Wayfern", "license-accepted");
-}
-
 export class AppSession {
   constructor({
     name,
@@ -80,13 +66,10 @@ export class AppSession {
     application,
     driverUrl,
     cwd,
-    token,
     extraEnv = {},
     args = [],
-    seedVersionCache = true,
     seedDownloadedBrowser = false,
     onboardingCompleted = true,
-    wayfernTermsAccepted = true,
     settings = {},
   }) {
     this.name = name;
@@ -94,13 +77,10 @@ export class AppSession {
     this.application = application;
     this.driver = new WebDriverClient(driverUrl);
     this.cwd = cwd;
-    this.token = token;
     this.extraEnv = extraEnv;
     this.args = args;
-    this.seedVersionCache = seedVersionCache;
     this.seedDownloadedBrowser = seedDownloadedBrowser;
     this.onboardingCompleted = onboardingCompleted;
-    this.wayfernTermsAccepted = wayfernTermsAccepted;
     // Extra keys for the seeded app_settings.json, on top of the defaults.
     this.settings = settings;
     this.session = null;
@@ -108,14 +88,6 @@ export class AppSession {
 
   get dataRoot() {
     return path.join(this.root, "donut");
-  }
-
-  get wayfernTermsFile() {
-    return wayfernTermsPath({
-      home: path.join(this.root, "home"),
-      appData: path.join(this.root, "windows", "roaming"),
-      configHome: path.join(this.root, "xdg", "config"),
-    });
   }
 
   async start() {
@@ -170,92 +142,16 @@ export class AppSession {
         }
       });
     }
-    if (this.wayfernTermsAccepted) {
-      const termsFile = this.wayfernTermsFile;
-      await mkdir(path.dirname(termsFile), { recursive: true });
-      await writeFile(termsFile, `${Math.floor(Date.now() / 1000)}\n`, {
-        flag: "wx",
-      }).catch((error) => {
-        if (error.code !== "EEXIST") {
-          throw error;
-        }
-      });
-    }
-    if (this.seedVersionCache) {
-      const seededVersion =
-        typeof this.seedVersionCache === "string"
-          ? this.seedVersionCache
-          : TEST_BROWSER_VERSION;
-      const versionCache = path.join(
-        this.root,
-        "donut",
-        "cache",
-        "version_cache",
-        "wayfern_versions.json",
-      );
-      await mkdir(path.dirname(versionCache), { recursive: true });
-      await writeFile(
-        versionCache,
-        `${JSON.stringify({
-          releases: [{ version: seededVersion, date: "2026-07-01" }],
-          timestamp: Math.floor(Date.now() / 1000),
-        })}\n`,
-        { flag: "wx" },
-      ).catch((error) => {
-        if (error.code !== "EEXIST") {
-          throw error;
-        }
-      });
-    }
     if (this.seedDownloadedBrowser) {
-      // Registers a Wayfern version as "downloaded" with a stand-in that only
-      // answers the terms query. Profile import derives its version from this
-      // registry and fails with BROWSER_NOT_DOWNLOADED otherwise, and the
-      // terms gate asks the browser, so suites that never launch a browser
-      // need the entry and the stand-in.
-      const seededVersion =
+      // Registers the Fury core as downloaded with a stand-in executable:
+      // profile import and the download state read the registry, and suites
+      // that never launch a browser need the entry.
+      await seedFuryStub(
+        this.dataRoot,
         typeof this.seedDownloadedBrowser === "string"
           ? this.seedDownloadedBrowser
-          : TEST_BROWSER_VERSION;
-      const installDir = path.join(
-        this.dataRoot,
-        "data",
-        "binaries",
-        "wayfern",
-        seededVersion,
+          : TEST_BROWSER_VERSION,
       );
-      await mkdir(installDir, { recursive: true });
-      await installWayfernStatusStub(installDir, this.cwd);
-      const registryPath = path.join(
-        this.dataRoot,
-        "data",
-        "data",
-        "downloaded_browsers.json",
-      );
-      await mkdir(path.dirname(registryPath), { recursive: true });
-      await writeFile(
-        registryPath,
-        `${JSON.stringify(
-          {
-            browsers: {
-              wayfern: {
-                [seededVersion]: {
-                  browser: "wayfern",
-                  version: seededVersion,
-                  file_path: installDir,
-                },
-              },
-            },
-          },
-          null,
-          2,
-        )}\n`,
-        { flag: "wx" },
-      ).catch((error) => {
-        if (error.code !== "EEXIST") {
-          throw error;
-        }
-      });
     }
     const env = isolatedEnvironment(this.root, {
       DONUT_E2E_DISABLE_STARTUP_NETWORK: "1",
@@ -277,7 +173,6 @@ export class AppSession {
               : {}),
           }
         : {}),
-      ...(this.token ? { WAYFERN_TEST_TOKEN: this.token } : {}),
       ...this.extraEnv,
     });
     this.session = await this.driver.createSession({
@@ -664,13 +559,10 @@ export function appFromEnvironment(name, options = {}) {
     application: process.env.DONUT_E2E_APP,
     driverUrl: process.env.DONUT_E2E_DRIVER_URL,
     cwd: process.env.DONUT_E2E_PROJECT_ROOT,
-    token: process.env.WAYFERN_TEST_TOKEN,
     extraEnv: options.extraEnv,
     args: options.args,
-    seedVersionCache: options.seedVersionCache,
     seedDownloadedBrowser: options.seedDownloadedBrowser,
     onboardingCompleted: options.onboardingCompleted,
-    wayfernTermsAccepted: options.wayfernTermsAccepted,
     settings: options.settings,
   });
 }

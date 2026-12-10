@@ -129,13 +129,13 @@ donutbrowser/
 │   │                               # at_rest.rs + sealed_store.rs + transfer.rs (optional encryption at rest, SYNC_AT_REST_KEY), migrate.rs (migrate/verify-at-rest)
 │   └── tests/                      # End-to-end tests: the binary against the compose S3 server
 │   └── src/                        # Controllers, services, auth, S3 sync
-├── e2e/                            # Isolated native UI/sync/Wayfern E2E system
+├── e2e/                            # Isolated native UI/sync/Fury E2E system
 │   ├── app/                        # Test-only Tauri harness that injects the private driver
 │   ├── lib/                        # WebDriver, CDP, fixtures, app-session helpers
 │   └── tests/                      # Smoke, UI/motion, entity, network, integration, sync, browser suites
 ├── sdk/                            # Standalone Python + Node clients for the local REST API
 │   ├── api-paths.json              # Snapshot of every published operation; drift check for both SDKs
-│   ├── python/                     # `donutbrowser` (stdlib only, pytest)
+│   ├── python/                     # `deidenbrowser` (stdlib only, pytest)
 │   └── node/                       # `@donutbrowser/sdk` (ESM TypeScript, node --test)
 ├── packaging/                      # Flatpak manifest, shared AppStream metainfo, Linux package smoke tests
 ├── snap/                           # snapcraft.yaml (strict confinement, repackages the .deb)
@@ -186,13 +186,12 @@ suite passes:
 | Profile/group/proxy/VPN/extension UI, proxy routing, VPN routing, or their browser-launch integration | `pnpm e2e:network` |
 | REST API/OpenAPI, MCP, cloud/update contracts, team locks, real-time synchronizer | `pnpm e2e:integrations` |
 | Sync client/server, manifests, timestamps, deletion, encryption, password rollover | `pnpm e2e:sync` |
-| Wayfern download/terms/fingerprint, browser runner, CDP, automation endpoints, process cleanup | `pnpm e2e:browser` |
+| Fury core download/fingerprint, browser runner, CDP, automation endpoints, process cleanup | `pnpm e2e:browser` (Windows and macOS: Fury has no Linux build) |
 | `deiden-sync/` server code (routes, auth, S3 client, presigning, subscriptions) | `cd deiden-sync && cargo test` against the compose S3 server |
 | Cloud (remote) sessions: relay targets, the page a session's tools drive, dialogs and typing there | `pnpm test:fleet` with `DONUT_FLEET_TEST_KEY` (a `dsk_` key of a service account); it starts a real cloud session, so it is not in `pnpm e2e` |
 | E2E harness, WebDriver plugin/driver, app isolation hooks, or changes spanning multiple rows | Run every affected row; use `pnpm e2e` for cross-cutting changes |
 
-`e2e:browser` requires `WAYFERN_TEST_TOKEN` in the environment or local `.env`. `e2e:network`
-and the full suite additionally require Docker plus `RESIDENTIAL_PROXY_URL_ONE_HTTP` and
+`e2e:network` and the full suite require Docker plus `RESIDENTIAL_PROXY_URL_ONE_HTTP` and
 `RESIDENTIAL_PROXY_URL_ONE_SOCKS`. Other individual suites must run without credentials. Use
 `--no-build` only when the frontend, Rust app, sidecar, and WebDriver binaries are already current.
 Keep failed artifacts and inspect the per-session app/driver logs and screenshot before changing

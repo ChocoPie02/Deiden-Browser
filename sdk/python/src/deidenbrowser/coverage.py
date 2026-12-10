@@ -20,7 +20,7 @@ __all__ = ["OPERATIONS", "OMITTED"]
 
 Operation = Tuple[str, str]
 
-#: ``(method, path template)`` to the name of the :class:`~donutbrowser.DonutClient`
+#: ``(method, path template)`` to the name of the :class:`~deidenbrowser.DonutClient`
 #: method that calls it.
 OPERATIONS: Dict[Operation, str] = {
     ("POST", "/v1/browsers/download"): "download_browser",

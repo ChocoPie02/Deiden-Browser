@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 from fake_donut import FakeDonut
 
-from donutbrowser import Conflict, DonutClient, DonutError
+from deidenbrowser import Conflict, DonutClient, DonutError
 
 RUN_BODY = {"profile_id": "p1", "remote_debugging_port": 9222, "headless": True}
 

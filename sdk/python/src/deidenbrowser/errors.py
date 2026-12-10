@@ -120,7 +120,7 @@ class PaymentRequired(DonutAPIError):
 
 
 class Forbidden(DonutAPIError):
-    """403: the Wayfern terms are not accepted, or this desktop is not signed in."""
+    """403: this desktop is not signed in, or the action is not allowed."""
 
     status = 403
 

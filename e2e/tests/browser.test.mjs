@@ -2,19 +2,16 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
-import http from "node:http";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import en from "../../src/i18n/locales/en.json" with { type: "json" };
-import { appFromEnvironment, wayfernTermsPath } from "../lib/app.mjs";
+import { appFromEnvironment } from "../lib/app.mjs";
 import { CdpClient } from "../lib/cdp.mjs";
 import { personaMismatches } from "../lib/fingerprint.mjs";
 import {
-  cachedFixtureVersion,
   currentHostOs,
-  prepareWayfern,
+  prepareFury,
   writeUnpackedExtension,
 } from "../lib/fixtures.mjs";
 import { mcpClient } from "../lib/mcp.mjs";
@@ -74,7 +71,7 @@ function processCommandLine(pid) {
 async function waitForProcessExit(app, pid) {
   await app.waitFor(() => !processExists(pid), {
     timeoutMs: 20_000,
-    description: `Wayfern process ${pid} to exit`,
+    description: `browser process ${pid} to exit`,
   });
 }
 
@@ -88,69 +85,22 @@ function assertIdleResourceBounds(pid) {
   const cpuPercent = Number(cpuText);
   assert.ok(
     rssKiB > 0 && rssKiB < 2_000_000,
-    `Wayfern main process RSS is ${rssKiB} KiB`,
+    `browser main process RSS is ${rssKiB} KiB`,
   );
   assert.ok(
     cpuPercent >= 0 && cpuPercent < 200,
-    `Wayfern main process CPU is ${cpuPercent}%`,
+    `browser main process CPU is ${cpuPercent}%`,
   );
 }
 
-function realWayfernTermsPath() {
-  const home = os.homedir();
-  return wayfernTermsPath({
-    home,
-    appData: process.env.APPDATA ?? path.join(home, "AppData", "Roaming"),
-    configHome: process.env.XDG_CONFIG_HOME ?? path.join(home, ".config"),
-  });
-}
-
-async function snapshotFile(file) {
-  try {
-    const [contents, metadata] = await Promise.all([
-      readFile(file),
-      stat(file, { bigint: true }),
-    ]);
-    return {
-      exists: true,
-      contents: contents.toString("base64"),
-      size: metadata.size.toString(),
-      mtime: metadata.mtimeNs.toString(),
-    };
-  } catch (error) {
-    if (error.code === "ENOENT") return { exists: false };
-    throw error;
-  }
-}
-
-/**
- * The exit-derived fields `WayfernConfig.location` may hold. Anything else is
- * a device field, and a device field never belongs to the location.
- */
-const LOCATION_KEYS = new Set([
-  "timezone",
-  "timezoneOffset",
-  "language",
-  "languages",
-  "latitude",
-  "longitude",
-  "accuracy",
-]);
-
-/** `fingerprint` is the serialised fingerprint STRING, or null for a fresh one. */
-async function createRealProfile(app, version, name, fingerprint = null) {
+/** A Fury profile with the first built-in persona and a seed of its own. */
+async function createRealProfile(app, version, name) {
   return app.invoke("create_browser_profile_new", {
     name,
-    browserStr: "wayfern",
     version,
     releaseType: "stable",
     proxyId: null,
     vpnId: null,
-    wayfernConfig: {
-      fingerprint,
-      randomize_fingerprint_on_launch: false,
-      geoip: false,
-    },
     groupId: null,
     ephemeral: false,
     dnsBlocklist: null,
@@ -158,55 +108,24 @@ async function createRealProfile(app, version, name, fingerprint = null) {
   });
 }
 
-test("real Wayfern fingerprinting, terms, API automation, CDP, cookies, and process cleanup", async () => {
-  assert.ok(process.env.WAYFERN_TEST_TOKEN, "WAYFERN_TEST_TOKEN is required");
-  const realTermsFile = realWayfernTermsPath();
-  const realTermsBefore = await snapshotFile(realTermsFile);
-  const localWayfernVersion = cachedFixtureVersion(
-    process.env.DONUT_E2E_PROJECT_ROOT,
-  );
-  const app = appFromEnvironment("browser-wayfern", {
-    seedVersionCache: localWayfernVersion ?? false,
-    wayfernTermsAccepted: false,
-  });
+test("real Fury launch, API automation, CDP, cookies, and process cleanup", async () => {
+  const app = appFromEnvironment("browser-fury");
   let cdp;
   let browserPid;
   try {
-    const prepared = await prepareWayfern(
-      app,
-      process.env.DONUT_E2E_PROJECT_ROOT,
-    );
+    const prepared = await prepareFury(app, process.env.DONUT_E2E_PROJECT_ROOT);
     if (!app.session) await app.start();
 
-    assert.equal(await app.invoke("check_wayfern_downloaded"), true);
-    assert.equal(await app.invoke("check_wayfern_terms_accepted"), false);
-    // The gate is a real modal until the terms are accepted, and acceptance
-    // through the bridge (not the dialog's own button) must lift it too: the
-    // frontend learns about the marker from the backend's event, not from a
-    // restart.
-    const termsDialogVisible = () =>
-      app.execute(
-        `return [...document.querySelectorAll('[role="dialog"]')].some(node => node.textContent.includes(arguments[0]));`,
-        [en.wayfernTerms.title],
-      );
-    await app.waitFor(termsDialogVisible, {
-      description: "the Wayfern terms dialog before acceptance",
-    });
-    await app.invoke("accept_wayfern_terms");
-    assert.equal(await app.invoke("check_wayfern_terms_accepted"), true);
-    await app.waitFor(async () => !(await termsDialogVisible()), {
-      description: "the Wayfern terms dialog to close after acceptance",
-    });
     assert.ok(
       (
         await app.invoke("get_downloaded_browser_versions", {
-          browserStr: "wayfern",
+          browserStr: "fury",
         })
       ).includes(prepared.version),
     );
     assert.equal(
       await app.invoke("check_browser_exists", {
-        browserStr: "wayfern",
+        browserStr: "fury",
         version: prepared.version,
       }),
       true,
@@ -214,105 +133,62 @@ test("real Wayfern fingerprinting, terms, API automation, CDP, cookies, and proc
     assert.deepEqual(await app.invoke("check_missing_binaries"), []);
     assert.deepEqual(await app.invoke("ensure_all_binaries_exist"), []);
     assert.deepEqual(await app.invoke("ensure_active_browsers_downloaded"), []);
-    assert.deepEqual(await app.invoke("get_supported_browsers"), ["wayfern"]);
+    assert.deepEqual(await app.invoke("get_supported_browsers"), ["fury"]);
     assert.equal(
       await app.invoke("is_browser_supported_on_platform", {
-        browserStr: "wayfern",
+        browserStr: "fury",
       }),
       true,
     );
     assert.ok(
       (
         await app.invoke("fetch_browser_versions_cached_first", {
-          browserStr: "wayfern",
+          browserStr: "fury",
         })
       ).some((item) => item.version === prepared.version),
     );
-    assert.ok(
-      (
-        await app.invoke("fetch_browser_versions_with_count_cached_first", {
-          browserStr: "wayfern",
-        })
-      ).versions.includes(prepared.version),
-    );
-    // The app's own resolver must agree with the release manifest the harness
-    // read when it decided the cached fixture was current. If these two ever
-    // diverge, the fixture check compares against a version the app will never
-    // ask for, and the suite silently runs an old browser again.
-    assert.ok(
+    // Both offer only the pinned core.
+    assert.deepEqual(
       (
         await app.invoke("fetch_browser_versions_with_count", {
-          browserStr: "wayfern",
+          browserStr: "fury",
         })
-      ).versions.includes(prepared.version),
-      "the app must resolve the same published version the fixture was chosen for",
+      ).versions,
+      [prepared.version],
     );
-    assert.equal(
-      (await app.invoke("get_browser_release_types", { browserStr: "wayfern" }))
-        .stable,
-      prepared.version,
+    assert.deepEqual(
+      (
+        await app.invoke("fetch_browser_versions_with_count_cached_first", {
+          browserStr: "fury",
+        })
+      ).versions,
+      [prepared.version],
     );
     assert.match(
       await app.invokeError("cancel_download", {
-        browserStr: "wayfern",
+        browserStr: "fury",
         version: prepared.version,
       }),
       /No active download/,
     );
 
-    const sample = await app.invoke("generate_sample_fingerprint", {
-      browser: "wayfern",
-      version: prepared.version,
-      configJson: JSON.stringify({ geoip: false }),
-    });
-    const fingerprint = JSON.parse(sample.fingerprint);
-    assert.ok(
-      Object.keys(fingerprint).length >= 10,
-      "Wayfern returned an incomplete fingerprint",
-    );
-    // The browser hands back the profile's identity id. The device itself is a
-    // view to show once and discard: the profile stores the id and the exit's
-    // location, never the payload.
-    assert.equal(
-      typeof sample.identity_id,
-      "string",
-      "identity_id must be present",
-    );
-    assert.equal(
-      sample.identity_baseline,
-      undefined,
-      "the sample must carry no identity_baseline",
-    );
-    assert.ok(
-      sample.location === null || typeof sample.location === "string",
-      "location is the exit-derived JSON object, or null when none resolved",
-    );
-    if (typeof sample.location === "string") {
-      const locationKeys = Object.keys(JSON.parse(sample.location));
-      assert.ok(locationKeys.length > 0, "a resolved location is never empty");
-      for (const key of locationKeys) {
-        assert.ok(
-          LOCATION_KEYS.has(key),
-          `${key} is a device field and must not travel in the location`,
-        );
-      }
-    }
-
     const profile = await createRealProfile(
       app,
       prepared.version,
-      `Real Wayfern (${prepared.source})`,
+      `Real Fury (${prepared.source})`,
     );
-    // A profile stores the identity and the location and never the device.
-    assert.equal(
-      typeof profile.wayfern_config.identity_id,
-      "string",
-      "a created profile must carry its identity",
-    );
-    assert.equal(
-      profile.wayfern_config.fingerprint,
-      undefined,
-      "a profile must store no device payload",
+    // A new exit is measured again at the next check.
+    await app.invoke("match_profile_fingerprint_to_exit", {
+      profileId: profile.id,
+      exitIp: "8.8.8.8",
+    });
+    // A profile stores its persona and seed; the core derives the device.
+    assert.equal(profile.browser, "fury");
+    assert.ok(profile.fury_config?.persona?.id, "a profile carries a persona");
+    assert.ok(
+      Number.isSafeInteger(profile.fury_config.seed) &&
+        profile.fury_config.seed > 0,
+      "a profile carries its own seed",
     );
     assert.equal(await app.invoke("check_missing_geoip_database"), true);
     assert.equal(await app.invoke("is_geoip_database_available"), false);
@@ -320,226 +196,19 @@ test("real Wayfern fingerprinting, terms, API automation, CDP, cookies, and proc
     assert.equal(await app.invoke("is_geoip_database_available"), true);
     assert.equal(await app.invoke("check_missing_geoip_database"), false);
 
-    // The screen sizes a new profile can have. Android lists none.
-    const hostOs =
-      { darwin: "macos", win32: "windows" }[process.platform] ?? "linux";
-    const screens = await app.invoke("get_wayfern_screen_options", {
-      version: prepared.version,
-      os: hostOs,
-    });
-    assert.equal(
-      await app.invoke("get_wayfern_screen_options", {
-        version: prepared.version,
-        os: "android",
-      }),
-      null,
-    );
-    assert.ok(
-      Array.isArray(screens) && screens.length > 0,
-      `the published browser lists screen sizes: ${JSON.stringify(screens)}`,
-    );
-    for (const size of screens) {
-      assert.deepEqual(Object.keys(size).sort(), ["height", "width"]);
-      assert.ok(Number.isInteger(size.width) && size.width > 0);
-      assert.ok(Number.isInteger(size.height) && size.height > 0);
-    }
-
-    // The new-profile form (which needs a downloaded browser and its release
-    // types, so it renders here and not in the UI suite): session restore is
-    // on by default and the checkbox is a live control. It sits under the
-    // collapsed advanced options.
-    await app.clickSelector('[aria-label="Profiles"]');
-    await app.clickText("New");
-    const screenPill = () =>
-      app.execute(
-        `const pill = document.querySelector("[role='dialog'] #profile-screen");
-         return pill ? { busy: pill.getAttribute("aria-busy"), text: pill.textContent } : null;`,
-      );
-    await app.waitFor(async () => (await screenPill())?.busy === "false", {
-      description: "the screen picker with its sizes",
-    });
-    assert.equal((await screenPill()).text, en.createProfile.screen.anyScreen);
-    await app.clickSelector("#profile-screen");
-    const firstScreen = en.createProfile.screen.size
-      .replace("{{width}}", String(screens[0].width))
-      .replace("{{height}}", String(screens[0].height));
-    await app.clickText(firstScreen, { roles: ["option"] });
-    await app.waitFor(async () => (await screenPill())?.text === firstScreen, {
-      description: "the chosen screen on the picker",
-    });
-    // The closed menu must be gone before the next key: a hidden window runs
-    // the end of its exit late, and until then it takes Escape.
-    await app.waitFor(
-      () =>
-        app.execute(
-          `return !document.querySelector('[data-slot="popover-content"]');`,
-        ),
-      { description: "the screen menu to close" },
-    );
-    await app.clickText(en.createProfile.advancedOptions, {
-      roles: ["button"],
-    });
-    const restoreChecked = () =>
-      app.execute(
-        `return document.querySelector("#restore-session")?.getAttribute("aria-checked") ?? null;`,
-      );
-    await app.waitFor(async () => (await restoreChecked()) !== null, {
-      description: "the session-restore checkbox in the new-profile form",
-    });
-    assert.equal(
-      await restoreChecked(),
-      "true",
-      "a new profile must default to continuing its last session",
-    );
-    await app.clickSelector("#restore-session");
-    await app.waitFor(async () => (await restoreChecked()) === "false", {
-      description: "the session-restore checkbox to switch off",
-    });
-    await app.pressShortcut({ key: "Escape" });
-    await app.waitFor(
-      () =>
-        app.execute(
-          `return !document.querySelector("[role='dialog'] #restore-session");`,
-        ),
-      { description: "the new-profile dialog to close" },
-    );
-    // Closing the form lets its helper browser go; a second release is a no-op.
-    await app.invoke("release_wayfern_screen_helper");
-    // The created device has the chosen screen. The second size, when there
-    // is one, so the default cannot pass.
-    const chosen = screens[1] ?? screens[0];
-    const minted = JSON.parse(
-      (
-        await app.invoke("generate_sample_fingerprint", {
-          browser: "wayfern",
-          version: prepared.version,
-          configJson: JSON.stringify({
-            geoip: false,
-            os: hostOs,
-            screen: chosen,
-          }),
-        })
-      ).fingerprint,
-    );
-    assert.equal(minted.screenWidth, chosen.width);
-    assert.equal(minted.screenHeight, chosen.height);
-    assert.match(
-      await app.invokeError("generate_sample_fingerprint", {
-        browser: "wayfern",
-        version: prepared.version,
-        configJson: JSON.stringify({
-          geoip: false,
-          os: hostOs,
-          screen: { width: 1001, height: 703 },
-        }),
-      }),
-      /WAYFERN_SCREEN_NOT_OFFERED/,
-    );
-
-    await app.invoke("update_wayfern_config", {
-      profileId: profile.id,
-      config: profile.wayfern_config,
-    });
-    await app.invoke("match_profile_fingerprint_to_exit", {
-      profileId: profile.id,
-      exitIp: "8.8.8.8",
-    });
-    // Neither call above sends the identity id back, and both must keep it
-    // unchanged: losing it would replace the device and the user's edits. The
-    // exit re-match changes only the location and stores the exit's timezone.
-    const stored = (await app.invoke("list_browser_profiles")).find(
-      (p) => p.id === profile.id,
-    );
-    assert.equal(
-      stored.wayfern_config.identity_id,
-      profile.wayfern_config.identity_id,
-      "the identity must survive update_wayfern_config and an exit re-match",
-    );
-    assert.equal(
-      stored.wayfern_config.fingerprint,
-      undefined,
-      "neither call may leave a device payload behind",
-    );
-    assert.equal(
-      typeof JSON.parse(stored.wayfern_config.location).timezone,
-      "string",
-      "an exit re-match stores the exit's timezone in the location",
-    );
-    // The session-restore switch is profile configuration and round-trips
-    // like the rest of it; `undefined` (the default) reads as on.
-    await app.invoke("update_wayfern_config", {
-      profileId: profile.id,
-      config: {
-        ...(await app.invoke("list_browser_profiles")).find(
-          (p) => p.id === profile.id,
-        ).wayfern_config,
-        restore_session: false,
-      },
+    // Session restore is on by default and round-trips like the rest of the
+    // launch options.
+    assert.notEqual(profile.launch_options?.restore_session, false);
+    await app.invoke("bulk_update_profiles", {
+      profileIds: [profile.id],
+      patch: { restore_session: false },
     });
     assert.equal(
       (await app.invoke("list_browser_profiles")).find(
         (p) => p.id === profile.id,
-      ).wayfern_config.restore_session,
+      ).launch_options.restore_session,
       false,
-      "restore_session must persist through update_wayfern_config",
-    );
-
-    // The persona the browser will offer in its fill menu: stable for this
-    // profile, unique to it, and never empty.
-    const persona = await app.invoke("get_profile_persona", {
-      profileId: profile.id,
-    });
-    assert.ok(
-      persona.length >= 8,
-      "a persona carries the fields to fill a form",
-    );
-    assert.deepEqual(
-      await app.invoke("get_profile_persona", { profileId: profile.id }),
-      persona,
-      "the same profile presents the same person every time",
-    );
-    for (const entry of persona) {
-      assert.ok(entry.id && entry.label && entry.value.trim());
-    }
-    const email = persona.find((entry) => entry.id === "email");
-    assert.match(email.value, /@/);
-    assert.match(
-      await app.invokeError("get_profile_persona", {
-        profileId: "00000000-0000-0000-0000-000000000000",
-      }),
-      /PROFILE_NOT_FOUND/,
-    );
-    // An edit replaces one value and leaves the rest as they were.
-    await app.invoke("update_wayfern_config", {
-      profileId: profile.id,
-      config: {
-        ...(await app.invoke("list_browser_profiles")).find(
-          (p) => p.id === profile.id,
-        ).wayfern_config,
-        persona: JSON.stringify([
-          { id: "email", label: "Email", value: "someone@example.com" },
-        ]),
-      },
-    });
-    const edited = await app.invoke("get_profile_persona", {
-      profileId: profile.id,
-    });
-    assert.equal(
-      edited.find((entry) => entry.id === "email").value,
-      "someone@example.com",
-    );
-    assert.equal(
-      edited.find((entry) => entry.id === "full_name").value,
-      persona.find((entry) => entry.id === "full_name").value,
-      "an edit to one field must not redraw the others",
-    );
-    // What "reset to generated" shows: the person before any edit.
-    assert.deepEqual(
-      await app.invoke("get_profile_persona", {
-        profileId: profile.id,
-        derivedOnly: true,
-      }),
-      persona,
+      "restore_session must persist through a profile patch",
     );
 
     // Pre-launch gate: local-only checks that must answer without starting a
@@ -757,7 +426,7 @@ test("real Wayfern fingerprinting, terms, API automation, CDP, cookies, and proc
     const launched = await request(`${base}/v1/profiles/${profile.id}/run`, {
       method: "POST",
       token: saved.api_token,
-      body: { url: `${fixtureUrl}/wayfern`, headless: true },
+      body: { url: `${fixtureUrl}/fury`, headless: true },
     });
     assert.equal(launched.response.status, 200, JSON.stringify(launched.value));
     assert.equal(launched.value.headless, true);
@@ -768,7 +437,7 @@ test("real Wayfern fingerprinting, terms, API automation, CDP, cookies, and proc
     });
     assert.equal(
       await cdp.evaluate("document.querySelector('#path').textContent"),
-      "/wayfern",
+      "/fury",
     );
     assert.equal(
       await cdp.evaluate(
@@ -779,11 +448,11 @@ test("real Wayfern fingerprinting, terms, API automation, CDP, cookies, and proc
     const echo = await cdp.evaluate(
       `fetch(${JSON.stringify(`${fixtureUrl}/api/echo`)}, {
         method: "POST",
-        body: "wayfern-cdp-body"
+        body: "fury-cdp-body"
       }).then((response) => response.json())`,
     );
     assert.equal(echo.method, "POST");
-    assert.equal(echo.body, "wayfern-cdp-body");
+    assert.equal(echo.body, "fury-cdp-body");
     assert.ok(echo.userAgent.length > 20);
     assert.match(await cdp.evaluate("document.cookie"), /donut_e2e=browser-ok/);
 
@@ -857,7 +526,7 @@ test("real Wayfern fingerprinting, terms, API automation, CDP, cookies, and proc
       diagnostics.startsWith("===== facts =====\n"),
       diagnostics.slice(0, 400),
     );
-    assert.match(diagnostics, /^profile-\d+ browser=wayfern .*running=true/m);
+    assert.match(diagnostics, /^profile-\d+ browser=fury .*running=true/m);
     assert.ok(!diagnostics.includes(profile.id));
     assert.ok(Buffer.byteLength(diagnostics) <= 16 * 1024);
     assert.match(
@@ -893,10 +562,10 @@ test("real Wayfern fingerprinting, terms, API automation, CDP, cookies, and proc
 
     const back = await tool("go_back");
     assert.match(back.text, /^Went back/);
-    assert.match(back.text, /Page: Donut E2E Browser Fixture <.*\/wayfern>/);
+    assert.match(back.text, /Page: Donut E2E Browser Fixture <.*\/fury>/);
     assert.equal(
       await cdp.evaluate("document.querySelector('#path').textContent"),
-      "/wayfern",
+      "/fury",
     );
 
     const scrolled = await toolJson("scroll", { direction: "down" });
@@ -1319,7 +988,7 @@ test("real Wayfern fingerprinting, terms, API automation, CDP, cookies, and proc
           ) ?? false
         );
       },
-      { timeoutMs: 20_000, description: "API-opened Wayfern target" },
+      { timeoutMs: 20_000, description: "API-opened browser target" },
     );
     // The tab's document request starts before the tab exists as a target, so
     // the capture cannot see it; what the tab sends once it is open is
@@ -1401,13 +1070,7 @@ test("real Wayfern fingerprinting, terms, API automation, CDP, cookies, and proc
     const batchProfile = await createRealProfile(
       app,
       prepared.version,
-      "Wayfern Batch Automation",
-      // The fingerprint STRING, not the envelope `generate_sample_fingerprint`
-      // returns it in. `WayfernConfig.fingerprint` is an `Option<String>`
-      // (wayfern_manager.rs), so passing `sample` made the whole command fail
-      // to deserialise with "invalid type: map, expected a string", before any
-      // of the automation this test exists to check could run.
-      sample.fingerprint,
+      "Fury Batch Automation",
     );
     const batchRun = await request(`${base}/v1/profiles/batch/run`, {
       method: "POST",
@@ -1487,7 +1150,7 @@ test("real Wayfern fingerprinting, terms, API automation, CDP, cookies, and proc
       includeData: true,
     });
     assert.equal(exported.profile_name, profile.name);
-    assert.equal(exported.browser, "wayfern");
+    assert.equal(exported.browser, "fury");
     assert.ok((await stat(exportPath)).size > 0);
     const archivePreview = await app.invoke("preview_profile_archive", {
       path: exportPath,
@@ -1509,10 +1172,10 @@ test("real Wayfern fingerprinting, terms, API automation, CDP, cookies, and proc
       null,
       "a proxy id belongs to the machine that assigned it",
     );
-    assert.equal(
-      importedProfile.wayfern_config.identity_id,
-      profile.wayfern_config.identity_id,
-      "the device travels: the same identity rebuilds the same browser",
+    assert.deepEqual(
+      importedProfile.fury_config,
+      profile.fury_config,
+      "the device travels: the same persona and seed rebuild the same browser",
     );
     // Twice from one archive gives two profiles, under distinct names.
     const importedAgain = await app.invoke("import_profile_archive", {
@@ -1541,7 +1204,7 @@ test("real Wayfern fingerprinting, terms, API automation, CDP, cookies, and proc
       token: saved.api_token,
       body: {
         name: "Temporary Run",
-        browser: "wayfern",
+        browser: "fury",
         version: prepared.version,
         temporary: true,
         tags: ["e2e-rest-tag"],
@@ -1631,11 +1294,6 @@ test("real Wayfern fingerprinting, terms, API automation, CDP, cookies, and proc
         await app.invoke("kill_browser_profile", { profile }).catch(() => {});
     }
     await app.close();
-    assert.deepEqual(
-      await snapshotFile(realTermsFile),
-      realTermsBefore,
-      "the browser suite modified the real Wayfern terms marker",
-    );
   }
 });
 
@@ -1646,25 +1304,12 @@ test("real Wayfern fingerprinting, terms, API automation, CDP, cookies, and proc
 // share settles on the exact one, and typing either leaves the text in the
 // field, through the input events a framework listens to, or fails and says so.
 test("MCP locators and typing act on the field a person sees", async () => {
-  assert.ok(process.env.WAYFERN_TEST_TOKEN, "WAYFERN_TEST_TOKEN is required");
-  const localWayfernVersion = cachedFixtureVersion(
-    process.env.DONUT_E2E_PROJECT_ROOT,
-  );
-  const app = appFromEnvironment("browser-mcp-forms", {
-    seedVersionCache: localWayfernVersion ?? false,
-    wayfernTermsAccepted: false,
-  });
+  const app = appFromEnvironment("browser-mcp-forms");
   let cdp;
   let browserPid;
   try {
-    const prepared = await prepareWayfern(
-      app,
-      process.env.DONUT_E2E_PROJECT_ROOT,
-    );
+    const prepared = await prepareFury(app, process.env.DONUT_E2E_PROJECT_ROOT);
     if (!app.session) await app.start();
-    if (!(await app.invoke("check_wayfern_terms_accepted"))) {
-      await app.invoke("accept_wayfern_terms");
-    }
     const profile = await createRealProfile(app, prepared.version, "MCP Forms");
     const settings = await app.invoke("get_app_settings");
     const saved = await app.invoke("save_app_settings", {
@@ -1914,24 +1559,11 @@ test("MCP locators and typing act on the field a person sees", async () => {
 });
 
 test("a help request ends when the person closes the profile's window", async () => {
-  assert.ok(process.env.WAYFERN_TEST_TOKEN, "WAYFERN_TEST_TOKEN is required");
-  const localWayfernVersion = cachedFixtureVersion(
-    process.env.DONUT_E2E_PROJECT_ROOT,
-  );
-  const app = appFromEnvironment("browser-help-hold", {
-    seedVersionCache: localWayfernVersion ?? false,
-    wayfernTermsAccepted: false,
-  });
+  const app = appFromEnvironment("browser-help-hold");
   let browserPid;
   try {
-    const prepared = await prepareWayfern(
-      app,
-      process.env.DONUT_E2E_PROJECT_ROOT,
-    );
+    const prepared = await prepareFury(app, process.env.DONUT_E2E_PROJECT_ROOT);
     if (!app.session) await app.start();
-    if (!(await app.invoke("check_wayfern_terms_accepted"))) {
-      await app.invoke("accept_wayfern_terms");
-    }
     const profile = await createRealProfile(app, prepared.version, "Help");
     const settings = await app.invoke("get_app_settings");
     const saved = await app.invoke("save_app_settings", {
@@ -2016,14 +1648,7 @@ test("a help request ends when the person closes the profile's window", async ()
 });
 
 test("MCP answers native dialogs and types into a background tab", async (t) => {
-  assert.ok(process.env.WAYFERN_TEST_TOKEN, "WAYFERN_TEST_TOKEN is required");
-  const localWayfernVersion = cachedFixtureVersion(
-    process.env.DONUT_E2E_PROJECT_ROOT,
-  );
-  const app = appFromEnvironment("browser-mcp-dialogs", {
-    seedVersionCache: localWayfernVersion ?? false,
-    wayfernTermsAccepted: false,
-  });
+  const app = appFromEnvironment("browser-mcp-dialogs");
   // On Linux the browser window opens on the suite's own display, where a tab
   // in the background behaves as on a desktop. Elsewhere it stays headless,
   // so no window shows on the desktop.
@@ -2031,14 +1656,8 @@ test("MCP answers native dialogs and types into a background tab", async (t) => 
   let cdp;
   let browserPid;
   try {
-    const prepared = await prepareWayfern(
-      app,
-      process.env.DONUT_E2E_PROJECT_ROOT,
-    );
+    const prepared = await prepareFury(app, process.env.DONUT_E2E_PROJECT_ROOT);
     if (!app.session) await app.start();
-    if (!(await app.invoke("check_wayfern_terms_accepted"))) {
-      await app.invoke("accept_wayfern_terms");
-    }
     const profile = await createRealProfile(
       app,
       prepared.version,
@@ -2415,7 +2034,7 @@ async function launchWithWorker(app, version, name) {
     url: `${fixtureUrl}/worker-lifecycle`,
   });
   const browserPid = launched.process_id;
-  assert.ok(browserPid, "Wayfern must report a process id");
+  assert.ok(browserPid, "the browser must report a process id");
 
   const worker = await app.waitFor(
     async () =>
@@ -2440,20 +2059,14 @@ async function launchWithWorker(app, version, name) {
   return { profile, browserPid, workerPid: worker.pid, workerId: worker.id };
 }
 
-// The reported orphan, reproduced end to end with a real Wayfern. A detached
+// The reported orphan, reproduced end to end with a real browser. A detached
 // donut-proxy has to notice its browser is gone and exit on its own — before it
 // recorded a verified owner identity it just kept running and users killed it
 // by hand. Phase one covers closing the browser; phase two covers the reported
 // order (app closed first, so nothing is left to reap anything).
 test("a proxy worker recovers for a live browser and dies with its browser", async () => {
-  assert.ok(process.env.WAYFERN_TEST_TOKEN, "WAYFERN_TEST_TOKEN is required");
-  const localWayfernVersion = cachedFixtureVersion(
-    process.env.DONUT_E2E_PROJECT_ROOT,
-  );
   const app = appFromEnvironment("browser-worker-lifecycle", {
-    seedVersionCache: localWayfernVersion ?? false,
     // Let the app run the real acceptance flow below.
-    wayfernTermsAccepted: false,
     // The worker polls its owner every 15s in production; shorten it so a reap
     // is observable without padding the suite by minutes.
     extraEnv: { DONUT_PROXY_WATCHDOG_INTERVAL_MS: "500" },
@@ -2461,14 +2074,8 @@ test("a proxy worker recovers for a live browser and dies with its browser", asy
 
   const strays = new Set();
   try {
-    const prepared = await prepareWayfern(
-      app,
-      process.env.DONUT_E2E_PROJECT_ROOT,
-    );
+    const prepared = await prepareFury(app, process.env.DONUT_E2E_PROJECT_ROOT);
     if (!app.session) await app.start();
-    if (!(await app.invoke("check_wayfern_terms_accepted"))) {
-      await app.invoke("accept_wayfern_terms");
-    }
 
     // Phase one: the app is up, the browser goes away.
     const first = await launchWithWorker(app, prepared.version, "Worker Reap");
@@ -2511,7 +2118,7 @@ test("a proxy worker recovers for a live browser and dies with its browser", asy
     process.kill(first.browserPid, "SIGKILL");
     await waitForCondition(
       () => !processExists(first.browserPid),
-      `Wayfern ${first.browserPid} to exit`,
+      `browser ${first.browserPid} to exit`,
     );
     await waitForCondition(
       () => !processExists(first.workerPid),
@@ -2548,7 +2155,7 @@ test("a proxy worker recovers for a live browser and dies with its browser", asy
     process.kill(second.browserPid, "SIGKILL");
     await waitForCondition(
       () => !processExists(second.browserPid),
-      `Wayfern ${second.browserPid} to exit`,
+      `browser ${second.browserPid} to exit`,
     );
     await waitForCondition(
       () => !processExists(second.workerPid),
@@ -2577,7 +2184,6 @@ test("a proxy worker recovers for a live browser and dies with its browser", asy
 // disk mounted after Donut quits, so macOS lists Donut as running in the
 // background, and keeps the Windows RAM volume's host process running.
 test("a closed browser takes its proxy worker and in-memory profile with it", async () => {
-  assert.ok(process.env.WAYFERN_TEST_TOKEN, "WAYFERN_TEST_TOKEN is required");
   const name = "browser-exit-cleanup";
   const ephemeralRoot = path.join(
     process.env.DONUT_E2E_RUN_ROOT,
@@ -2586,9 +2192,6 @@ test("a closed browser takes its proxy worker and in-memory profile with it", as
     "ephemeral",
   );
   const app = appFromEnvironment(name, {
-    seedVersionCache:
-      cachedFixtureVersion(process.env.DONUT_E2E_PROJECT_ROOT) ?? false,
-    wayfernTermsAccepted: false,
     extraEnv: { DONUTBROWSER_EPHEMERAL_ROOT: ephemeralRoot },
   });
 
@@ -2596,16 +2199,10 @@ test("a closed browser takes its proxy worker and in-memory profile with it", as
   const launchEphemeral = async (version, profileName) => {
     const profile = await app.invoke("create_browser_profile_new", {
       name: profileName,
-      browserStr: "wayfern",
       version,
       releaseType: "stable",
       proxyId: null,
       vpnId: null,
-      wayfernConfig: {
-        fingerprint: null,
-        randomize_fingerprint_on_launch: false,
-        geoip: false,
-      },
       groupId: null,
       ephemeral: true,
       dnsBlocklist: null,
@@ -2616,7 +2213,7 @@ test("a closed browser takes its proxy worker and in-memory profile with it", as
       url: `${fixtureUrl}/worker-lifecycle`,
     });
     const browserPid = launched.process_id;
-    assert.ok(browserPid, "Wayfern must report a process id");
+    assert.ok(browserPid, "the browser must report a process id");
     strays.add(browserPid);
     const worker = await app.waitFor(
       async () =>
@@ -2635,18 +2232,12 @@ test("a closed browser takes its proxy worker and in-memory profile with it", as
   };
   const killBrowser = async (pid) => {
     if (processExists(pid)) process.kill(pid, "SIGKILL");
-    await waitForCondition(() => !processExists(pid), `Wayfern ${pid} to exit`);
+    await waitForCondition(() => !processExists(pid), `browser ${pid} to exit`);
   };
 
   try {
-    const prepared = await prepareWayfern(
-      app,
-      process.env.DONUT_E2E_PROJECT_ROOT,
-    );
+    const prepared = await prepareFury(app, process.env.DONUT_E2E_PROJECT_ROOT);
     if (!app.session) await app.start();
-    if (!(await app.invoke("check_wayfern_terms_accepted"))) {
-      await app.invoke("accept_wayfern_terms");
-    }
 
     // The app is up and the browser goes away.
     const first = await launchEphemeral(prepared.version, "Closed Beside App");
@@ -2692,32 +2283,19 @@ test("a closed browser takes its proxy worker and in-memory profile with it", as
 });
 
 // Two things nothing else covers. First, that an assigned extension group
-// actually reaches Wayfern: a loaded MV3 extension registers a
+// actually reaches the browser: a loaded MV3 extension registers a
 // `chrome-extension://<id>/background.js` service-worker target, so CDP can see
 // it from outside. Second, that staging is per profile. It used to be one
 // shared `extensions/unpacked` directory wiped on every launch, and because
 // Chromium records the absolute staging path and reads those files lazily for
 // the life of the process instead of copying them into the profile, launching a
 // second profile broke the extension in every browser already running.
-test("an assigned extension group reaches Wayfern and each profile stages its own copy", async () => {
-  assert.ok(process.env.WAYFERN_TEST_TOKEN, "WAYFERN_TEST_TOKEN is required");
-  const localWayfernVersion = cachedFixtureVersion(
-    process.env.DONUT_E2E_PROJECT_ROOT,
-  );
-  const app = appFromEnvironment("browser-extensions", {
-    seedVersionCache: localWayfernVersion ?? false,
-    wayfernTermsAccepted: false,
-  });
+test("an assigned extension group reaches Fury and each profile stages its own copy", async () => {
+  const app = appFromEnvironment("browser-extensions");
   const launched = [];
   try {
-    const prepared = await prepareWayfern(
-      app,
-      process.env.DONUT_E2E_PROJECT_ROOT,
-    );
+    const prepared = await prepareFury(app, process.env.DONUT_E2E_PROJECT_ROOT);
     if (!app.session) await app.start();
-    if (!(await app.invoke("check_wayfern_terms_accepted"))) {
-      await app.invoke("accept_wayfern_terms");
-    }
 
     const extension = await app.invoke("add_unpacked_extension", {
       name: "Donut Launch Fixture",
@@ -2757,8 +2335,8 @@ test("an assigned extension group reaches Wayfern and each profile stages its ow
         extension.id,
         "manifest.json",
       );
-    // Wayfern 158 runs a component extension of its own (`thunk.js`), so
-    // only the assigned extension's worker counts.
+    // The browser can run component extensions of its own, so only the
+    // assigned extension's worker counts.
     const extensionWorkers = async (debuggingPort) => {
       const targets = await fetch(
         `http://127.0.0.1:${debuggingPort}/json`,
@@ -2827,7 +2405,7 @@ test("an assigned extension group reaches Wayfern and each profile stages its ow
         command.includes(
           `--load-extension=${path.dirname(stagedManifest(first.profile.id))}`,
         ),
-        "Wayfern must be pointed at this profile's own staged copy",
+        "the browser must be pointed at this profile's own staged copy",
       );
     }
     await launchWithExtension("Extension Launch Two");
@@ -2892,39 +2470,17 @@ async function targetUrls(port) {
 }
 
 test("an interactive launch continues the last session", async () => {
-  assert.ok(process.env.WAYFERN_TEST_TOKEN, "WAYFERN_TEST_TOKEN is required");
-  const localWayfernVersion = cachedFixtureVersion(
-    process.env.DONUT_E2E_PROJECT_ROOT,
-  );
-  const app = appFromEnvironment("browser-session", {
-    seedVersionCache: localWayfernVersion ?? false,
-    wayfernTermsAccepted: false,
-  });
+  const app = appFromEnvironment("browser-session");
   let browserPid;
   try {
-    const prepared = await prepareWayfern(
-      app,
-      process.env.DONUT_E2E_PROJECT_ROOT,
-    );
+    const prepared = await prepareFury(app, process.env.DONUT_E2E_PROJECT_ROOT);
     if (!app.session) await app.start();
-    await app.invoke("accept_wayfern_terms");
 
     const profile = await createRealProfile(
       app,
       prepared.version,
       "Session Restore",
     );
-    // The geoip match stores the exit's timezone.
-    await app.invoke("download_geoip_database");
-    await app.invoke("match_profile_fingerprint_to_exit", {
-      profileId: profile.id,
-      exitIp: "8.8.8.8",
-    });
-    const stored = (await app.invoke("list_browser_profiles")).find(
-      (p) => p.id === profile.id,
-    );
-    const location = JSON.parse(stored.wayfern_config.location);
-    assert.equal(typeof location.timezone, "string");
     const userDataDir = path.join(
       app.dataRoot,
       "data",
@@ -2979,17 +2535,6 @@ test("an interactive launch continues the last session", async () => {
     const first = await launch(`${fixtureUrl}/session-a`);
     const { port: firstPort, command } = debuggingPortOf(first.process_id);
     assert.match(command, /--restore-last-session/);
-    assert.match(command, /--wayfern-identity-file=/);
-    const identityFile = JSON.parse(
-      await readFile(path.join(userDataDir, "wayfern-identity.json"), "utf8"),
-    );
-    assert.equal(identityFile.identityId, stored.wayfern_config.identity_id);
-    assert.equal(identityFile.timezone, location.timezone);
-    // A profile with no OS set names the host OS.
-    assert.equal(
-      identityFile.operatingSystem,
-      stored.wayfern_config.os ?? currentHostOs(),
-    );
     await waitForTargets(firstPort, ["/session-a"]);
     await app.invoke("open_url_with_profile", {
       profileId: profile.id,
@@ -3038,9 +2583,9 @@ test("an interactive launch continues the last session", async () => {
     await stop();
 
     // Switched off, the profile starts on a fresh tab.
-    await app.invoke("update_wayfern_config", {
-      profileId: profile.id,
-      config: { ...stored.wayfern_config, restore_session: false },
+    await app.invoke("bulk_update_profiles", {
+      profileIds: [profile.id],
+      patch: { restore_session: false },
     });
     const fourth = await launch(`${fixtureUrl}/session-d`);
     const { port: fourthPort, command: fourthCommand } = debuggingPortOf(
@@ -3069,32 +2614,21 @@ test("an interactive launch continues the last session", async () => {
   }
 });
 
-test("a profile an older app version stored still launches", async () => {
-  assert.ok(process.env.WAYFERN_TEST_TOKEN, "WAYFERN_TEST_TOKEN is required");
-  const localWayfernVersion = cachedFixtureVersion(
-    process.env.DONUT_E2E_PROJECT_ROOT,
-  );
-  const app = appFromEnvironment("browser-legacy-payload", {
-    seedVersionCache: localWayfernVersion ?? false,
-    wayfernTermsAccepted: false,
-  });
+test("a Wayfern profile an older app version stored launches on Fury", async () => {
+  const app = appFromEnvironment("browser-legacy-payload");
   let browserPid;
   try {
-    const prepared = await prepareWayfern(
-      app,
-      process.env.DONUT_E2E_PROJECT_ROOT,
-    );
+    const prepared = await prepareFury(app, process.env.DONUT_E2E_PROJECT_ROOT);
     if (!app.session) await app.start();
-    await app.invoke("accept_wayfern_terms");
 
     const profile = await createRealProfile(
       app,
       prepared.version,
-      "Stored By 0.30",
+      "Stored By Wayfern",
     );
 
-    // The file as v0.30 wrote it: the whole device payload, no identity, and
-    // none of the fields added since.
+    // The file as a Wayfern build of the app wrote it: no Fury config, the
+    // launch switches inside `wayfern_config`.
     const metadataFile = path.join(
       app.dataRoot,
       "data",
@@ -3103,66 +2637,42 @@ test("a profile an older app version stored still launches", async () => {
       "metadata.json",
     );
     const stored = JSON.parse(await readFile(metadataFile, "utf8"));
-    // Set, so listing the profiles never rewrites the file in the new shape.
-    assert.equal(typeof stored.host_os, "string");
-    delete stored.temporary;
-    for (const key of [
-      "webrtc_mode",
-      "persona",
-      "camera_file",
-      "camera_crop",
-      "restore_session",
-      "identity_overrides",
-      "location",
-    ]) {
-      delete stored.wayfern_config[key];
-    }
-    stored.wayfern_config.identity_id = null;
-    stored.wayfern_config.fingerprint = JSON.stringify({
-      userAgent:
-        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/151.0.0.0 Safari/537.36",
-      platform: "MacIntel",
-      vendor: "Google Inc.",
-      hardwareConcurrency: 8,
-      deviceMemory: 8,
-      maxTouchPoints: 0,
-      screenWidth: 1512,
-      screenHeight: 982,
-      screenAvailWidth: 1512,
-      screenAvailHeight: 944,
-      screenColorDepth: 30,
-      devicePixelRatio: 2,
-      language: "en-US",
-      languages: ["en-US", "en"],
-      timezone: "Europe/Berlin",
-      timezoneOffset: -120,
-    });
+    stored.browser = "wayfern";
+    stored.version = "158.0.8127.37";
+    delete stored.fury_config;
+    delete stored.launch_args;
+    delete stored.launch_options;
+    stored.wayfern_config = {
+      os: currentHostOs(),
+      fingerprint: "{}",
+      launch_args: ["--disable-gpu"],
+      block_images: true,
+      restore_session: false,
+    };
     await writeFile(metadataFile, JSON.stringify(stored, null, 2));
+    // The migration runs at startup.
+    await app.restart();
 
-    const legacy = (await app.invoke("list_browser_profiles")).find(
+    const migrated = (await app.invoke("list_browser_profiles")).find(
       (p) => p.id === profile.id,
     );
-    assert.equal(legacy.wayfern_config.identity_id, null);
+    assert.equal(migrated.browser, "fury");
+    assert.ok(migrated.fury_config?.persona?.id);
+    assert.deepEqual(migrated.launch_args, ["--disable-gpu"]);
+    assert.equal(migrated.launch_options.block_images, true);
+    assert.equal(migrated.launch_options.restore_session, false);
+    assert.equal(migrated.wayfern_config, undefined);
+
     const launched = await app.invoke("launch_browser_profile", {
-      profile: legacy,
+      profile: migrated,
     });
     assert.ok(launched.process_id);
     browserPid = launched.process_id;
-
-    const converted = (await app.invoke("list_browser_profiles")).find(
-      (p) => p.id === profile.id,
-    );
-    assert.equal(
-      typeof converted.wayfern_config.identity_id,
-      "string",
-      "the launch must give the profile an identity id",
-    );
-    assert.equal(
-      converted.wayfern_config.fingerprint,
-      undefined,
-      "after the launch the profile must store no device payload",
-    );
-    await app.invoke("kill_browser_profile", { profile: converted });
+    const { command } = debuggingPortOf(browserPid);
+    assert.match(command, /--disable-gpu/);
+    assert.match(command, /imagesEnabled=false/);
+    assert.doesNotMatch(command, /--restore-last-session/);
+    await app.invoke("kill_browser_profile", { profile: migrated });
     await waitForProcessExit(app, browserPid);
     await app.invoke("delete_profile", { profileId: profile.id });
   } catch (error) {
@@ -3181,20 +2691,11 @@ test("a profile an older app version stored still launches", async () => {
 });
 
 test("start pages open on a launch from the app, and a given URL replaces them", async () => {
-  assert.ok(process.env.WAYFERN_TEST_TOKEN, "WAYFERN_TEST_TOKEN is required");
-  const app = appFromEnvironment("browser-start-pages", {
-    seedVersionCache:
-      cachedFixtureVersion(process.env.DONUT_E2E_PROJECT_ROOT) ?? false,
-    wayfernTermsAccepted: false,
-  });
+  const app = appFromEnvironment("browser-start-pages");
   let browserPid;
   try {
-    const prepared = await prepareWayfern(
-      app,
-      process.env.DONUT_E2E_PROJECT_ROOT,
-    );
+    const prepared = await prepareFury(app, process.env.DONUT_E2E_PROJECT_ROOT);
     if (!app.session) await app.start();
-    await app.invoke("accept_wayfern_terms");
     const profile = await createRealProfile(
       app,
       prepared.version,
@@ -3282,19 +2783,10 @@ test("start pages open on a launch from the app, and a given URL replaces them",
 });
 
 test("a batch from a template makes numbered profiles, each with its own device", async () => {
-  assert.ok(process.env.WAYFERN_TEST_TOKEN, "WAYFERN_TEST_TOKEN is required");
-  const app = appFromEnvironment("browser-template-batch", {
-    seedVersionCache:
-      cachedFixtureVersion(process.env.DONUT_E2E_PROJECT_ROOT) ?? false,
-    wayfernTermsAccepted: false,
-  });
+  const app = appFromEnvironment("browser-template-batch");
   try {
-    const prepared = await prepareWayfern(
-      app,
-      process.env.DONUT_E2E_PROJECT_ROOT,
-    );
+    const prepared = await prepareFury(app, process.env.DONUT_E2E_PROJECT_ROOT);
     if (!app.session) await app.start();
-    await app.invoke("accept_wayfern_terms");
     // A profile that already holds the name, so numbering continues after it.
     await createRealProfile(app, prepared.version, "Real Batch 1");
     const template = await app.invoke("create_profile_template", {
@@ -3302,10 +2794,6 @@ test("a batch from a template makes numbered profiles, each with its own device"
       settings: {
         tags: ["batch"],
         start_urls: ["shop.example"],
-        wayfern_config: {
-          geoip: false,
-          randomize_fingerprint_on_launch: false,
-        },
       },
     });
 
@@ -3329,9 +2817,7 @@ test("a batch from a template makes numbered profiles, each with its own device"
       assert.deepEqual(profile.start_urls, ["https://shop.example/"]);
       assert.equal(profile.version, prepared.version);
     }
-    const devices = stored.map(
-      (p) => p.wayfern_config?.identity_id ?? p.wayfern_config?.fingerprint,
-    );
+    const devices = stored.map((p) => p.fury_config?.seed);
     assert.ok(devices.every(Boolean), "every profile got a device");
     assert.notEqual(devices[0], devices[1], "no two profiles share a device");
 
@@ -3349,21 +2835,12 @@ test("a batch from a template makes numbered profiles, each with its own device"
   }
 });
 
-test("Local Storage that Donut writes, Wayfern reads, and what Wayfern writes exports", async () => {
-  assert.ok(process.env.WAYFERN_TEST_TOKEN, "WAYFERN_TEST_TOKEN is required");
-  const app = appFromEnvironment("browser-local-storage", {
-    seedVersionCache:
-      cachedFixtureVersion(process.env.DONUT_E2E_PROJECT_ROOT) ?? false,
-    wayfernTermsAccepted: false,
-  });
+test("Local Storage that Deiden writes, Fury reads, and what Fury writes exports", async () => {
+  const app = appFromEnvironment("browser-local-storage");
   let browserPid;
   try {
-    const prepared = await prepareWayfern(
-      app,
-      process.env.DONUT_E2E_PROJECT_ROOT,
-    );
+    const prepared = await prepareFury(app, process.env.DONUT_E2E_PROJECT_ROOT);
     if (!app.session) await app.start();
-    await app.invoke("accept_wayfern_terms");
     const profile = await createRealProfile(
       app,
       prepared.version,
@@ -3445,7 +2922,7 @@ test("Local Storage that Donut writes, Wayfern reads, and what Wayfern writes ex
       await cdp.evaluate("localStorage.getItem('unicode')"),
       "日本語 🍩",
     );
-    await cdp.evaluate("localStorage.setItem('written', 'by Wayfern'); true");
+    await cdp.evaluate("localStorage.setItem('written', 'by Fury'); true");
     const inShop = (body) =>
       cdp.evaluate(`(async () => {
         const db = await new Promise((resolve, reject) => {
@@ -3504,7 +2981,7 @@ test("Local Storage that Donut writes, Wayfern reads, and what Wayfern writes ex
       site.localStorage.map((i) => [i.name, i.value]),
     );
     assert.equal(items.imported, "from Donut");
-    assert.equal(items.written, "by Wayfern");
+    assert.equal(items.written, "by Fury");
     assert.equal(site.indexedDB, undefined, "IndexedDB only when asked for");
 
     // With IndexedDB the closed profile opens headless for a moment.
@@ -3559,21 +3036,12 @@ test("Local Storage that Donut writes, Wayfern reads, and what Wayfern writes ex
   }
 });
 
-test("custom launch arguments reach only their Wayfern profile", async () => {
-  assert.ok(process.env.WAYFERN_TEST_TOKEN, "WAYFERN_TEST_TOKEN is required");
-  const app = appFromEnvironment("browser-launch-args", {
-    seedVersionCache:
-      cachedFixtureVersion(process.env.DONUT_E2E_PROJECT_ROOT) ?? false,
-    wayfernTermsAccepted: false,
-  });
+test("custom launch arguments reach only their own profile", async () => {
+  const app = appFromEnvironment("browser-launch-args");
   let cdp;
   try {
-    const prepared = await prepareWayfern(
-      app,
-      process.env.DONUT_E2E_PROJECT_ROOT,
-    );
+    const prepared = await prepareFury(app, process.env.DONUT_E2E_PROJECT_ROOT);
     if (!app.session) await app.start();
-    await app.invoke("accept_wayfern_terms");
     const profile = await createRealProfile(
       app,
       prepared.version,
@@ -3590,13 +3058,10 @@ test("custom launch arguments reach only their Wayfern profile", async () => {
       "--renderer-process-limit=4",
       "--disable-features=DonutLaunchArgsTest",
     ];
-    await app.invoke("update_wayfern_config", {
+    await app.invoke("update_profile_launch_args", {
       profileId: profile.id,
-      config: { ...profile.wayfern_config, launch_args: custom },
+      launchArgs: custom,
     });
-    const stored = (await app.invoke("list_browser_profiles")).find(
-      (p) => p.id === profile.id,
-    );
     const settings = await app.invoke("get_app_settings");
     const savedSettings = await app.invoke("save_app_settings", {
       settings: {
@@ -3647,28 +3112,18 @@ test("custom launch arguments reach only their Wayfern profile", async () => {
         `--user-data-dir=${path.join(app.dataRoot, "data", "profiles", profile.id, "profile")}`,
       ),
     );
-    assert.match(
-      await app.invokeError("update_wayfern_config", {
-        profileId: profile.id,
-        config: { ...stored.wayfern_config, launch_args: [] },
-      }),
-      /running|PROFILE_RUNNING/i,
-    );
     cdp.close();
     cdp = null;
     await stop();
     assert.deepEqual(
       (await app.invoke("list_browser_profiles")).find((p) => p.id === other.id)
-        .wayfern_config.launch_args ?? [],
+        .launch_args ?? [],
       [],
     );
 
-    await app.invoke("update_wayfern_config", {
+    await app.invoke("update_profile_launch_args", {
       profileId: profile.id,
-      config: {
-        ...stored.wayfern_config,
-        launch_args: ["--mute-audio"],
-      },
+      launchArgs: ["--mute-audio"],
     });
     const relaunched = await launch();
     cdp = await CdpClient.connect(relaunched.remote_debugging_port);
@@ -3699,134 +3154,14 @@ test("custom launch arguments reach only their Wayfern profile", async () => {
   }
 });
 
-// An HTTP proxy on loopback that tunnels CONNECT straight out, so the route's
-// exit is this machine's own public address.
-async function startConnectProxy() {
-  const server = http.createServer((_request, response) => {
-    response.writeHead(405);
-    response.end();
-  });
-  server.on("connect", (request, client, head) => {
-    const [host, port] = request.url.split(":");
-    const upstream = net.connect(Number(port) || 443, host, () => {
-      client.write("HTTP/1.1 200 Connection Established\r\n\r\n");
-      if (head.length) upstream.write(head);
-      upstream.pipe(client);
-      client.pipe(upstream);
-    });
-    upstream.on("error", () => client.destroy());
-    client.on("error", () => upstream.destroy());
-  });
-  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
-  return server;
-}
-
-// Wayfern reports the route's exit as the public WebRTC address. A launch from
-// the API on a cold app must hand it over the way a launch from the app does,
-// with nothing measured before.
-test("a launch from the API gives WebRTC the proxy's exit on a cold app", async () => {
-  assert.ok(process.env.WAYFERN_TEST_TOKEN, "WAYFERN_TEST_TOKEN is required");
-  const app = appFromEnvironment("browser-webrtc-exit", {
-    seedVersionCache:
-      cachedFixtureVersion(process.env.DONUT_E2E_PROJECT_ROOT) ?? false,
-    wayfernTermsAccepted: false,
-  });
-  const proxyServer = await startConnectProxy();
-  let cdp;
-  try {
-    const exitIp = (await (await fetch("https://api.ipify.org")).text()).trim();
-    assert.ok(net.isIP(exitIp), `this machine's exit: ${exitIp}`);
-    const prepared = await prepareWayfern(
-      app,
-      process.env.DONUT_E2E_PROJECT_ROOT,
-    );
-    if (!app.session) await app.start();
-    await app.invoke("accept_wayfern_terms");
-    const proxy = await app.invoke("create_stored_proxy", {
-      name: "Loopback CONNECT",
-      proxySettings: {
-        proxy_type: "http",
-        host: "127.0.0.1",
-        port: proxyServer.address().port,
-      },
-    });
-    const created = await createRealProfile(
-      app,
-      prepared.version,
-      "WebRTC Exit",
-    );
-    await app.invoke("update_profile_proxy", {
-      profileId: created.id,
-      proxyId: proxy.id,
-    });
-    const profile = (await app.invoke("list_browser_profiles")).find(
-      (p) => p.id === created.id,
-    );
-    await app.invoke("update_wayfern_config", {
-      profileId: profile.id,
-      config: { ...profile.wayfern_config, webrtc_mode: "tcp_only" },
-    });
-    const settings = await app.invoke("get_app_settings");
-    const savedSettings = await app.invoke("save_app_settings", {
-      settings: {
-        ...settings,
-        api_enabled: true,
-        api_port: 0,
-        api_token: null,
-      },
-    });
-    const port = await app.invoke("start_api_server", { port: 0 });
-    const result = await request(
-      `http://127.0.0.1:${port}/v1/profiles/${profile.id}/run`,
-      {
-        method: "POST",
-        token: savedSettings.api_token,
-        body: { url: "about:blank", headless: true },
-      },
-    );
-    assert.equal(result.response.status, 200, JSON.stringify(result.value));
-    cdp = await CdpClient.connect(result.value.remote_debugging_port);
-    const running = (await app.invoke("list_browser_profiles")).find(
-      (p) => p.id === profile.id,
-    );
-    const args = processCommandLine(running.process_id);
-    assert.ok(args.includes("--wayfern-webrtc-mode=tcp_only"), args);
-    assert.ok(args.includes(`--wayfern-webrtc-exit-ip=${exitIp}`), args);
-  } catch (error) {
-    await app.capture("failure");
-    throw error;
-  } finally {
-    cdp?.close();
-    if (app.session) {
-      const profiles = await app
-        .invoke("list_browser_profiles")
-        .catch(() => []);
-      for (const profile of profiles.filter((p) => p.process_id)) {
-        await app.invoke("kill_browser_profile", { profile }).catch(() => {});
-      }
-    }
-    await app.close();
-    proxyServer.close();
-  }
-});
-
 test("a password-protected profile keeps what each session saved", async () => {
-  assert.ok(process.env.WAYFERN_TEST_TOKEN, "WAYFERN_TEST_TOKEN is required");
-  const app = appFromEnvironment("browser-sealed", {
-    seedVersionCache:
-      cachedFixtureVersion(process.env.DONUT_E2E_PROJECT_ROOT) ?? false,
-    wayfernTermsAccepted: false,
-  });
+  const app = appFromEnvironment("browser-sealed");
   const password = "sealed-sessions";
   let cdp;
   let browserPid;
   try {
-    const prepared = await prepareWayfern(
-      app,
-      process.env.DONUT_E2E_PROJECT_ROOT,
-    );
+    const prepared = await prepareFury(app, process.env.DONUT_E2E_PROJECT_ROOT);
     if (!app.session) await app.start();
-    await app.invoke("accept_wayfern_terms");
     const profile = await createRealProfile(
       app,
       prepared.version,
@@ -3976,7 +3311,6 @@ test("Fury shows fingerprintjs a stable device per profile that matches its pers
         releaseType: "stable",
         proxyId: null,
         vpnId: null,
-        wayfernConfig: null,
         groupId: null,
         ephemeral: false,
         dnsBlocklist: null,

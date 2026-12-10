@@ -12,7 +12,6 @@ import {
   OVERSIZED_EXTENSION_NAME,
   oversizedExtensionZipBase64,
   TEST_BROWSER_VERSION,
-  TEST_IDENTITY_ID,
   writeUnpackedExtension,
 } from "../lib/fixtures.mjs";
 import { mcpClient } from "../lib/mcp.mjs";
@@ -45,7 +44,7 @@ async function jsonRequest(
   return { response, value };
 }
 
-/** An app whose terms gate is open: a stand-in Wayfern says they are accepted. */
+/** An app with the Fury core registered as downloaded (a stand-in). */
 function withTermsApp(name, callback, options = {}) {
   return withApp(name, callback, { ...options, seedDownloadedBrowser: true });
 }
@@ -573,14 +572,12 @@ test("authenticated REST API serves its complete OpenAPI contract and CRUD lifec
     // sequence that has to work for extensions to be usable over REST at all.
     const launchProfile = await app.invoke("create_browser_profile_new", {
       name: "REST Extension Profile",
-      browserStr: "wayfern",
       version: TEST_BROWSER_VERSION,
       releaseType: "stable",
       proxyId: null,
       vpnId: null,
       // A stored fingerprint keeps this suite off the real browser; the
       // browser suite covers generation.
-      wayfernConfig: { identity_id: TEST_IDENTITY_ID },
       groupId: null,
       ephemeral: false,
       dnsBlocklist: null,
@@ -792,12 +789,10 @@ test("MCP tools keep statuses, templates and storage state, and say what cloud s
     const port = await app.invoke("start_api_server", { port: 0 });
     const profile = await app.invoke("create_browser_profile_new", {
       name: "MCP Tools Profile",
-      browserStr: "wayfern",
       version: TEST_BROWSER_VERSION,
       releaseType: "stable",
       proxyId: null,
       vpnId: null,
-      wayfernConfig: { identity_id: TEST_IDENTITY_ID },
       groupId: null,
       ephemeral: false,
       dnsBlocklist: null,
@@ -929,12 +924,10 @@ test("MCP update_profile stores launch arguments and refuses arguments it does n
     const port = await app.invoke("start_api_server", { port: 0 });
     const profile = await app.invoke("create_browser_profile_new", {
       name: "MCP Launch Arguments",
-      browserStr: "wayfern",
       version: TEST_BROWSER_VERSION,
       releaseType: "stable",
       proxyId: null,
       vpnId: null,
-      wayfernConfig: { identity_id: TEST_IDENTITY_ID },
       groupId: null,
       ephemeral: false,
       dnsBlocklist: null,
@@ -967,27 +960,21 @@ test("MCP update_profile stores launch arguments and refuses arguments it does n
     await tool("update_profile", {
       launch_args: ["  --disable-gpu ", "", custom[1]],
     });
-    assert.deepEqual((await stored()).wayfern_config.launch_args, custom);
-    assert.deepEqual(
-      (await toolJson("get_profile")).wayfern_config.launch_args,
-      custom,
-    );
+    assert.deepEqual((await stored()).launch_args, custom);
+    assert.deepEqual((await toolJson("get_profile")).launch_args, custom);
 
     const reserved = await toolError("update_profile", {
       name: "Renamed",
       launch_args: ["--user-data-dir=/tmp/other"],
     });
-    assert.equal(reserved.data.code, "WAYFERN_LAUNCH_ARG_RESERVED");
+    assert.equal(reserved.data.code, "LAUNCH_ARG_RESERVED");
     const kept = await stored();
     assert.equal(kept.name, "MCP Launch Arguments");
-    assert.deepEqual(kept.wayfern_config.launch_args, custom);
+    assert.deepEqual(kept.launch_args, custom);
 
     await tool("update_profile", { launch_args: [] });
-    assert.deepEqual((await stored()).wayfern_config.launch_args ?? [], []);
-    assert.deepEqual(
-      (await toolJson("get_profile")).wayfern_config.launch_args,
-      [],
-    );
+    assert.deepEqual((await stored()).launch_args ?? [], []);
+    assert.deepEqual((await toolJson("get_profile")).launch_args, []);
 
     const rest = await jsonRequest(
       `http://127.0.0.1:${port}/v1/profiles/${profile.id}`,
@@ -998,7 +985,7 @@ test("MCP update_profile stores launch arguments and refuses arguments it does n
       },
     );
     assert.equal(rest.response.status, 200);
-    assert.deepEqual((await stored()).wayfern_config.launch_args, custom);
+    assert.deepEqual((await stored()).launch_args, custom);
     const refused = await jsonRequest(
       `http://127.0.0.1:${port}/v1/profiles/${profile.id}`,
       {
@@ -1030,12 +1017,10 @@ test("MCP extension tools answer with content", async () => {
     const port = await app.invoke("start_api_server", { port: 0 });
     const profile = await app.invoke("create_browser_profile_new", {
       name: "MCP Extensions",
-      browserStr: "wayfern",
       version: TEST_BROWSER_VERSION,
       releaseType: "stable",
       proxyId: null,
       vpnId: null,
-      wayfernConfig: { identity_id: TEST_IDENTITY_ID },
       groupId: null,
       ephemeral: false,
       dnsBlocklist: null,
@@ -1287,12 +1272,10 @@ test("the agent console keeps notes, take-overs and the pause for connected agen
 
     const profile = await app.invoke("create_browser_profile_new", {
       name: "Agent Console Profile",
-      browserStr: "wayfern",
       version: TEST_BROWSER_VERSION,
       releaseType: "stable",
       proxyId: null,
       vpnId: null,
-      wayfernConfig: { identity_id: TEST_IDENTITY_ID },
       groupId: null,
       ephemeral: false,
       dnsBlocklist: null,
@@ -1440,12 +1423,10 @@ test("agent tasks and routines follow the engine contract", async () => {
       const profile = (name) =>
         app.invoke("create_browser_profile_new", {
           name,
-          browserStr: "wayfern",
           version: TEST_BROWSER_VERSION,
           releaseType: "stable",
           proxyId: null,
           vpnId: null,
-          wayfernConfig: { identity_id: TEST_IDENTITY_ID },
           groupId: null,
           ephemeral: false,
           dnsBlocklist: null,
@@ -1741,7 +1722,7 @@ function chromiumTime(ms) {
   return (BigInt(ms) + 11_644_473_600_000n) * 1000n;
 }
 
-/** A profile's own `History` and `Login Data`, as Wayfern writes them. */
+/** A profile's own `History` and `Login Data`, as the browser writes them. */
 async function seedBrowsing(app, profileId) {
   const dir = path.join(
     app.dataRoot,
@@ -1797,12 +1778,10 @@ test("agentic v2: options, memory, history, logins, playbooks, columns, triggers
       const profile = (name) =>
         app.invoke("create_browser_profile_new", {
           name,
-          browserStr: "wayfern",
           version: TEST_BROWSER_VERSION,
           releaseType: "stable",
           proxyId: null,
           vpnId: null,
-          wayfernConfig: { identity_id: TEST_IDENTITY_ID },
           groupId: null,
           ephemeral: false,
           dnsBlocklist: null,
@@ -2396,47 +2375,6 @@ test("the remote-control bridge refuses a signed-out desktop and stays off", asy
   });
 });
 
-test("the remote-control bridge refuses before the terms are accepted", async () => {
-  // `start_mcp_remote_bridge` has TWO gates (the Wayfern terms, then the
-  // signed-in check), and every other test seeds the terms first, so only the
-  // second one was ever reached. The first could have been deleted with the
-  // whole suite green, which would let a desktop that never accepted the terms
-  // open an internet-facing hook into itself.
-  //
-  // `wayfernTermsAccepted: false` is what makes this session different: the
-  // harness seeds the acceptance file by DEFAULT, so the stand-in Wayfern would
-  // say the terms are accepted and this test would prove nothing (it first ran
-  // that way and hit the sign-in gate instead).
-  await withApp(
-    "integrations-mcp-remote-terms",
-    async (app) => {
-      assert.match(
-        await app.invokeError("start_mcp_remote_bridge"),
-        /"code":"WAYFERN_TERMS_REQUIRED"/,
-      );
-
-      const status = await app.invoke("get_mcp_remote_status");
-      // `enabled` first, for the same reason as the sign-in gate: it is
-      // `is_running()` and flips inside `mcp_remote::start`, so it is what
-      // catches a gate that stopped sitting above the start. `connected` alone
-      // would stay false on a bridge that was started and merely never got a
-      // socket up.
-      assert.equal(
-        status.enabled,
-        false,
-        "the bridge may not have been started",
-      );
-      assert.equal(status.connected, false, "no socket may have been opened");
-      assert.equal(
-        (await app.invoke("get_app_settings")).mcp_remote_enabled,
-        false,
-        "a terms refusal must not leave the setting on either",
-      );
-    },
-    { wayfernTermsAccepted: false },
-  );
-});
-
 test("REST browser automation requests hit the shared automation rate limit", async () => {
   await withTermsApp(
     "integrations-rate-limit",
@@ -2488,475 +2426,465 @@ test("REST browser automation requests hit the shared automation rate limit", as
 });
 
 test("offline cloud, update, team-lock, trial, and synchronizer contracts are deterministic", async () => {
-  await withApp(
-    "integrations-contracts",
-    async (app) => {
-      assert.equal(await app.invoke("cloud_get_user"), null);
-      assert.equal(await app.invoke("cloud_get_proxy_usage"), null);
-      assert.deepEqual(await app.invoke("get_team_locks"), []);
-      assert.equal(
-        await app.invoke("get_team_lock_status", {
-          profileId: "00000000-0000-0000-0000-000000000000",
-        }),
-        null,
-      );
-      assert.deepEqual(await app.invoke("get_sync_sessions"), []);
-      const startResult = await invokeContract(app, "start_sync_session", {
-        leaderProfileId: "00000000-0000-0000-0000-000000000001",
-        followerProfileIds: ["00000000-0000-0000-0000-000000000002"],
-      });
-      assert.equal(startResult.ok, false);
-      const stopError = await app.invokeError("stop_sync_session", {
+  await withApp("integrations-contracts", async (app) => {
+    assert.equal(await app.invoke("cloud_get_user"), null);
+    assert.equal(await app.invoke("cloud_get_proxy_usage"), null);
+    assert.deepEqual(await app.invoke("get_team_locks"), []);
+    assert.equal(
+      await app.invoke("get_team_lock_status", {
+        profileId: "00000000-0000-0000-0000-000000000000",
+      }),
+      null,
+    );
+    assert.deepEqual(await app.invoke("get_sync_sessions"), []);
+    const startResult = await invokeContract(app, "start_sync_session", {
+      leaderProfileId: "00000000-0000-0000-0000-000000000001",
+      followerProfileIds: ["00000000-0000-0000-0000-000000000002"],
+    });
+    assert.equal(startResult.ok, false);
+    const stopError = await app.invokeError("stop_sync_session", {
+      sessionId: "missing",
+    });
+    assert.match(stopError, /not found|session/i);
+    const removeError = await app.invokeError("remove_sync_follower", {
+      sessionId: "missing",
+      followerProfileId: "missing",
+    });
+    assert.match(removeError, /not found|session/i);
+
+    // The controls a person uses on a live session. Without one to act on,
+    // each has to refuse by its own code rather than pretend it worked: the
+    // panel reads these back, and a silent success would leave a button
+    // claiming a state the backend never entered.
+    assert.match(
+      await app.invokeError("set_sync_session_paused", {
         sessionId: "missing",
-      });
-      assert.match(stopError, /not found|session/i);
-      const removeError = await app.invokeError("remove_sync_follower", {
+        paused: true,
+      }),
+      /SYNC_SESSION_NOT_FOUND/,
+    );
+    assert.match(
+      await app.invokeError("set_sync_follower_held", {
         sessionId: "missing",
         followerProfileId: "missing",
-      });
-      assert.match(removeError, /not found|session/i);
+        held: true,
+      }),
+      /SYNC_SESSION_NOT_FOUND/,
+    );
+    assert.match(
+      await app.invokeError("arrange_sync_windows", {
+        sessionId: "missing",
+        layout: "grid",
+      }),
+      /SYNC_SESSION_NOT_FOUND/,
+    );
+    // An unknown layout never reaches the display: it fails to deserialise.
+    assert.ok(
+      await app.invokeError("arrange_sync_windows", {
+        sessionId: "missing",
+        layout: "diagonal",
+      }),
+    );
 
-      // The controls a person uses on a live session. Without one to act on,
-      // each has to refuse by its own code rather than pretend it worked: the
-      // panel reads these back, and a silent success would leave a button
-      // claiming a state the backend never entered.
-      assert.match(
-        await app.invokeError("set_sync_session_paused", {
-          sessionId: "missing",
-          paused: true,
-        }),
-        /SYNC_SESSION_NOT_FOUND/,
-      );
-      assert.match(
-        await app.invokeError("set_sync_follower_held", {
-          sessionId: "missing",
-          followerProfileId: "missing",
-          held: true,
-        }),
-        /SYNC_SESSION_NOT_FOUND/,
-      );
-      assert.match(
-        await app.invokeError("arrange_sync_windows", {
-          sessionId: "missing",
-          layout: "grid",
-        }),
-        /SYNC_SESSION_NOT_FOUND/,
-      );
-      // An unknown layout never reaches the display: it fails to deserialise.
-      assert.ok(
-        await app.invokeError("arrange_sync_windows", {
-          sessionId: "missing",
-          layout: "diagonal",
-        }),
-      );
-
-      assert.equal(await app.invoke("check_for_app_updates"), null);
-      assert.equal(await app.invoke("check_for_app_updates_manual"), null);
-      await assertContract(
-        app,
-        "cloud_exchange_device_code",
-        {
-          // Any of these proves the command's BODY ran and reached its network
-          // layer, which is what the evidence is for. Pinning only the server's
-          // "invalid or expired login code" sentence made a test named
-          // "offline ... deterministic" depend on a live round-trip to
-          // api.deiden.example: red offline, behind a proxy, when the
-          // unauthenticated challenge is rate-limited, or the day the backend
-          // rewords it, with no signal that the desktop is fine.
-          refusedWith:
-            /invalid or expired login code|failed to fetch challenge|challenge request failed/i,
-        },
-        { code: "DONUT-E2E-INVALID-CODE" },
-      );
-      await assertContract(app, "cloud_refresh_profile", {
-        refusedWith: /not logged in/i,
-      });
-      await assertContract(app, "cloud_get_countries", {
-        refusedWith: /not logged in/i,
-      });
-      await assertContract(
-        app,
-        "create_cloud_location_proxy",
-        { refusedWith: /no cloud proxy available/i },
-        {
-          name: "E2E unavailable cloud proxy",
-          country: "ZZ",
-          region: null,
-          city: null,
-          isp: null,
-        },
-      );
-      await assertContract(app, "trigger_manual_version_update", {
-        answers: (report) => {
-          assert.ok(
-            Array.isArray(report),
-            "the update run must report per browser",
-          );
-          // Non-empty, or the per-entry loop below asserts nothing at all: an
-          // `[]` satisfied every check while the command did no work.
-          assert.ok(
-            report.length > 0,
-            `the update run must report at least one browser, got ${JSON.stringify(report)}`,
-          );
-          for (const entry of report) {
-            assert.ok(
-              typeof entry.browser === "string" && entry.browser.length > 0,
-              `every entry names its browser: ${JSON.stringify(entry)}`,
-            );
-            assert.equal(typeof entry.updated_successfully, "boolean");
-          }
-        },
-      });
-      await assertContract(app, "clear_all_version_cache_and_refetch", {
-        answers: (value) => assert.equal(value, null),
-      });
-      await assertContract(app, "check_for_browser_updates", {
-        answers: (updates) =>
-          assert.ok(
-            Array.isArray(updates),
-            `the update check must answer with a list, got ${JSON.stringify(updates)}`,
-          ),
-      });
-      await app.invoke("dismiss_update_notification", {
-        notificationId: "missing-e2e-notification",
-      });
-      assert.deepEqual(
-        await app.invoke("complete_browser_update_with_auto_update", {
-          browser: "wayfern",
-          newVersion: TEST_BROWSER_VERSION,
-        }),
-        [],
-      );
-      const prepareError = await app.invokeError(
-        "download_and_prepare_app_update",
-        {
-          updateInfo: {
-            current_version: "0.0.0",
-            new_version: "0.0.1-e2e",
-            release_notes: "E2E invalid update contract",
-            download_url: `${process.env.DONUT_E2E_FIXTURE_URL}/invalid-update.zip`,
-            is_nightly: false,
-            published_at: "2026-01-01T00:00:00Z",
-            manual_update_required: false,
-            release_page_url: null,
-            repo_update: false,
-            checksums_url: null,
-            asset_digest: null,
-          },
-        },
-      );
-      assert.match(prepareError, /checksum|verif|Failed to download/i);
-      const versionStatus = await app.invoke("get_version_update_status");
-      assert.ok(versionStatus && typeof versionStatus === "object");
-      assert.equal(typeof (await app.invoke("is_default_browser")), "boolean");
-
-      // Remote sessions and the cookie bot are brokered by the cloud backend.
-      // Signed out, every one of them must fail as a code the UI can
-      // translate — a raw English string from the transport would reach the
-      // user untranslated, which is what the {"code":…} convention prevents.
-      const notSignedIn = /"code":"CLOUD_NOT_SIGNED_IN"/;
-      const missingProfileId = "00000000-0000-0000-0000-0000000000ff";
-      assert.match(await app.invokeError("list_remote_sessions"), notSignedIn);
-      assert.match(
-        await app.invokeError("get_remote_session", {
-          sessionId: "missing-e2e-session",
-        }),
-        notSignedIn,
-      );
-      assert.match(
-        await app.invokeError("stop_remote_session", {
-          sessionId: "missing-e2e-session",
-        }),
-        notSignedIn,
-      );
-      assert.match(
-        await app.invokeError("start_profile_remote_session", {
-          profileId: missingProfileId,
-        }),
-        notSignedIn,
-      );
-      // The local-launch gate. Nothing has run remotely in this session, so it
-      // is empty — but it must answer, because a UI that cannot read it shows
-      // an enabled Run button over a profile the backend will refuse.
-      const handoff = await app.invoke("get_remote_handoff_states");
-      assert.ok(
-        handoff && typeof handoff === "object" && !Array.isArray(handoff),
-        "the handoff gate must answer with a profile-keyed object",
-      );
-      assert.equal(Object.keys(handoff).length, 0);
-
-      // The transition stream is what the desktop uses instead of polling, so
-      // its subscriber has to start, report itself, and stop on demand. Both
-      // calls are repeated: a second start must not open a second socket, and
-      // a second stop must not fail.
-      assert.equal(await app.invoke("get_remote_session_events_status"), false);
-      await app.invoke("start_remote_session_events");
-      assert.equal(await app.invoke("get_remote_session_events_status"), true);
-      await app.invoke("start_remote_session_events");
-      assert.equal(await app.invoke("get_remote_session_events_status"), true);
-      await app.invoke("stop_remote_session_events");
-      assert.equal(await app.invoke("get_remote_session_events_status"), false);
-      await app.invoke("stop_remote_session_events");
-      assert.equal(await app.invoke("get_remote_session_events_status"), false);
-
-      assert.match(
-        await app.invokeError("get_cookie_bot_schedules", { scope: "mine" }),
-        notSignedIn,
-      );
-      assert.match(
-        await app.invokeError("get_cookie_bot_schedule", {
-          profileId: missingProfileId,
-        }),
-        notSignedIn,
-      );
-      assert.match(
-        await app.invokeError("delete_cookie_bot_schedule", {
-          profileId: missingProfileId,
-        }),
-        notSignedIn,
-      );
-      // Saved site lists are cloud-backed like the schedules above, so they
-      // must refuse the same way rather than appearing to work offline.
-      assert.match(
-        await app.invokeError("get_cookie_bot_user_templates", {}),
-        notSignedIn,
-      );
-      assert.match(
-        await app.invokeError("create_cookie_bot_user_template", {
-          name: "e2e list",
-          sites: ["example.com"],
-        }),
-        notSignedIn,
-      );
-      assert.match(
-        await app.invokeError("update_cookie_bot_user_template", {
-          id: "00000000-0000-0000-0000-000000000000",
-          name: "renamed",
-          sites: null,
-        }),
-        notSignedIn,
-      );
-      assert.match(
-        await app.invokeError("delete_cookie_bot_user_template", {
-          id: "00000000-0000-0000-0000-000000000000",
-        }),
-        notSignedIn,
-      );
-      assert.match(
-        await app.invokeError("check_cookie_bot_conflicts", {
-          profileId: missingProfileId,
-          runAtMinute: 120,
-          daysMask: 127,
-        }),
-        notSignedIn,
-      );
-      assert.match(
-        await app.invokeError("get_cookie_bot_runs", { limit: 10 }),
-        notSignedIn,
-      );
-      assert.match(
-        await app.invokeError("cancel_cookie_bot_run", {
-          runId: "missing-e2e-run",
-        }),
-        notSignedIn,
-      );
-      assert.match(
-        await app.invokeError("get_cookie_bot_presets"),
-        notSignedIn,
-      );
-      assert.match(
-        await app.invokeError("get_remote_hours_quota"),
-        notSignedIn,
-      );
-      assert.match(
-        await app.invokeError("get_cookie_bot_usage", { period: "2026-01" }),
-        notSignedIn,
-      );
-
-      // Enrolling and running act on a profile this machine holds: both are
-      // refused before any network call when it does not exist, so a bad id
-      // can never reach a leased host or an hour of the pooled budget.
-      assert.match(
-        await app.invokeError("save_cookie_bot_schedule", {
-          profileId: missingProfileId,
-          schedule: {
-            profile_name: "E2E missing profile",
-            platform: "windows",
-            enabled: true,
-            run_at_minute: 120,
-            days_mask: 127,
-            timezone: "UTC",
-            preset: "balanced",
-            max_minutes: 60,
-            sites: ["https://example.com"],
-          },
-          acknowledgeConflict: false,
-        }),
-        /"code":"PROFILE_NOT_FOUND"/,
-      );
-      assert.match(
-        await app.invokeError("run_cookie_bot_now", {
-          profileId: missingProfileId,
-          maxMinutes: 30,
-        }),
-        /"code":"PROFILE_NOT_FOUND"/,
-      );
-
-      // Schedules live in the cloud too, which checks the plan on every save
-      // and every fire; signed out, every call refuses with a code, and what
-      // the app can check itself is checked before anything is sent.
-      const scheduleId = "00000000-0000-0000-0000-000000000000";
-      assert.match(await app.invokeError("list_agent_schedules"), notSignedIn);
-
-      // The team's log is read in the cloud, by owners and admins only.
-      // Without a team seat there is no log to ask for.
-      assert.match(
-        await app.invokeError("list_team_activity", {
-          cursor: null,
-          limit: 50,
-        }),
-        /"code":"TEAM_ACTIVITY_FORBIDDEN"/,
-      );
-      assert.match(
-        await app.invokeError("export_team_activity_csv", {
-          path: "/nonexistent/activity.csv",
-          filter: { targetType: "profile" },
-        }),
-        /"code":"TEAM_ACTIVITY_FORBIDDEN"/,
-      );
-      assert.match(
-        await app.invokeError("list_team_members"),
-        /"code":"TEAM_ACCESS_FORBIDDEN"/,
-      );
-      assert.match(
-        await app.invokeError("set_team_member_access", {
-          userId: "u-1",
-          groups: ["g1"],
-        }),
-        /"code":"TEAM_ACCESS_FORBIDDEN"/,
-      );
-      assert.match(
-        await app.invokeError("create_agent_schedule", {
-          schedule: {
-            name: "Nightly",
-            recipeId: "r",
-            target: "fleet",
-            profileIds: ["p"],
-          },
-        }),
-        notSignedIn,
-      );
-      assert.match(
-        await app.invokeError("create_agent_schedule", {
-          schedule: ["not", "an", "object"],
-        }),
-        /"code":"AGENT_SCHEDULE_INVALID"/,
-      );
-      assert.match(
-        await app.invokeError("update_agent_schedule", {
-          id: scheduleId,
-          patch: { enabled: false },
-        }),
-        notSignedIn,
-      );
-      assert.match(
-        await app.invokeError("update_agent_schedule", { id: "  ", patch: {} }),
-        /"code":"AGENT_SCHEDULE_NOT_FOUND"/,
-      );
-      assert.match(
-        await app.invokeError("delete_agent_schedule", { id: scheduleId }),
-        notSignedIn,
-      );
-      assert.match(
-        await app.invokeError("run_agent_schedule_now", { id: scheduleId }),
-        notSignedIn,
-      );
-      assert.match(
-        await app.invokeError("list_agent_schedule_runs", { id: scheduleId }),
-        notSignedIn,
-      );
-      assert.match(
-        await app.invokeError("test_agent_schedule_notice", { id: scheduleId }),
-        notSignedIn,
-      );
-
-      // Recipes are kept on this computer: they work signed out.
-      assert.deepEqual(await app.invoke("get_agent_recipes"), []);
-      const recipe = await app.invoke("create_agent_recipe", {
-        name: "E2E recipe",
-        steps: [{ type: "navigate", url: "https://example.com" }],
-      });
-      const changed = await app.invoke("update_agent_recipe", {
-        id: recipe.id,
-        name: "E2E recipe",
-        steps: [
-          { type: "navigate", url: "https://example.com" },
-          { type: "type", selector: "#pass", text: "{{secrets.password}}" },
-        ],
-      });
-      assert.equal(changed.steps.length, 2);
-      assert.equal((await app.invoke("get_agent_recipes")).length, 1);
-      const converted = await app.invoke("convert_agent_recipe_to_script", {
-        recipeId: recipe.id,
-      });
-      assert.ok(converted.validation.valid);
-      await app.invoke("delete_script", { scriptId: converted.script.id });
-      const run = {
-        recipeId: recipe.id,
-        profileId: "00000000-0000-0000-0000-000000000001",
-        name: "E2E run",
-      };
-      const started = await app.invoke("run_agent_recipe_now", {
-        ...run,
-        target: "desktop",
-      });
-      assert.equal(started.items.length, 1, "a run is a batch of one profile");
-      await app.invoke("abort_script_batch", { batchId: started.batch_id });
-      // Only this computer runs a recipe.
-      for (const target of ["moon", "fleet"]) {
-        assert.match(
-          await app.invokeError("run_agent_recipe_now", { ...run, target }),
-          /"code":"AGENT_TARGET_INVALID"/,
+    assert.equal(await app.invoke("check_for_app_updates"), null);
+    assert.equal(await app.invoke("check_for_app_updates_manual"), null);
+    await assertContract(
+      app,
+      "cloud_exchange_device_code",
+      {
+        // Any of these proves the command's BODY ran and reached its network
+        // layer, which is what the evidence is for. Pinning only the server's
+        // "invalid or expired login code" sentence made a test named
+        // "offline ... deterministic" depend on a live round-trip to
+        // api.deiden.example: red offline, behind a proxy, when the
+        // unauthenticated challenge is rate-limited, or the day the backend
+        // rewords it, with no signal that the desktop is fine.
+        refusedWith:
+          /invalid or expired login code|failed to fetch challenge|challenge request failed/i,
+      },
+      { code: "DONUT-E2E-INVALID-CODE" },
+    );
+    await assertContract(app, "cloud_refresh_profile", {
+      refusedWith: /not logged in/i,
+    });
+    await assertContract(app, "cloud_get_countries", {
+      refusedWith: /not logged in/i,
+    });
+    await assertContract(
+      app,
+      "create_cloud_location_proxy",
+      { refusedWith: /no cloud proxy available/i },
+      {
+        name: "E2E unavailable cloud proxy",
+        country: "ZZ",
+        region: null,
+        city: null,
+        isp: null,
+      },
+    );
+    await assertContract(app, "trigger_manual_version_update", {
+      answers: (report) => {
+        assert.ok(
+          Array.isArray(report),
+          "the update run must report per browser",
         );
-      }
-      assert.equal(
-        await app.invoke("delete_agent_recipe", { id: recipe.id }),
-        true,
+        // Non-empty, or the per-entry loop below asserts nothing at all: an
+        // `[]` satisfied every check while the command did no work.
+        assert.ok(
+          report.length > 0,
+          `the update run must report at least one browser, got ${JSON.stringify(report)}`,
+        );
+        for (const entry of report) {
+          assert.ok(
+            typeof entry.browser === "string" && entry.browser.length > 0,
+            `every entry names its browser: ${JSON.stringify(entry)}`,
+          );
+          assert.equal(typeof entry.updated_successfully, "boolean");
+        }
+      },
+    });
+    await assertContract(app, "clear_all_version_cache_and_refetch", {
+      answers: (value) => assert.equal(value, null),
+    });
+    await assertContract(app, "check_for_browser_updates", {
+      answers: (updates) =>
+        assert.ok(
+          Array.isArray(updates),
+          `the update check must answer with a list, got ${JSON.stringify(updates)}`,
+        ),
+    });
+    await app.invoke("dismiss_update_notification", {
+      notificationId: "missing-e2e-notification",
+    });
+    assert.deepEqual(
+      await app.invoke("complete_browser_update_with_auto_update", {
+        browser: "fury",
+        newVersion: TEST_BROWSER_VERSION,
+      }),
+      [],
+    );
+    const prepareError = await app.invokeError(
+      "download_and_prepare_app_update",
+      {
+        updateInfo: {
+          current_version: "0.0.0",
+          new_version: "0.0.1-e2e",
+          release_notes: "E2E invalid update contract",
+          download_url: `${process.env.DONUT_E2E_FIXTURE_URL}/invalid-update.zip`,
+          is_nightly: false,
+          published_at: "2026-01-01T00:00:00Z",
+          manual_update_required: false,
+          release_page_url: null,
+          repo_update: false,
+          checksums_url: null,
+          asset_digest: null,
+        },
+      },
+    );
+    assert.match(prepareError, /checksum|verif|Failed to download/i);
+    const versionStatus = await app.invoke("get_version_update_status");
+    assert.ok(versionStatus && typeof versionStatus === "object");
+    assert.equal(typeof (await app.invoke("is_default_browser")), "boolean");
+
+    // Remote sessions and the cookie bot are brokered by the cloud backend.
+    // Signed out, every one of them must fail as a code the UI can
+    // translate — a raw English string from the transport would reach the
+    // user untranslated, which is what the {"code":…} convention prevents.
+    const notSignedIn = /"code":"CLOUD_NOT_SIGNED_IN"/;
+    const missingProfileId = "00000000-0000-0000-0000-0000000000ff";
+    assert.match(await app.invokeError("list_remote_sessions"), notSignedIn);
+    assert.match(
+      await app.invokeError("get_remote_session", {
+        sessionId: "missing-e2e-session",
+      }),
+      notSignedIn,
+    );
+    assert.match(
+      await app.invokeError("stop_remote_session", {
+        sessionId: "missing-e2e-session",
+      }),
+      notSignedIn,
+    );
+    assert.match(
+      await app.invokeError("start_profile_remote_session", {
+        profileId: missingProfileId,
+      }),
+      notSignedIn,
+    );
+    // The local-launch gate. Nothing has run remotely in this session, so it
+    // is empty — but it must answer, because a UI that cannot read it shows
+    // an enabled Run button over a profile the backend will refuse.
+    const handoff = await app.invoke("get_remote_handoff_states");
+    assert.ok(
+      handoff && typeof handoff === "object" && !Array.isArray(handoff),
+      "the handoff gate must answer with a profile-keyed object",
+    );
+    assert.equal(Object.keys(handoff).length, 0);
+
+    // The transition stream is what the desktop uses instead of polling, so
+    // its subscriber has to start, report itself, and stop on demand. Both
+    // calls are repeated: a second start must not open a second socket, and
+    // a second stop must not fail.
+    assert.equal(await app.invoke("get_remote_session_events_status"), false);
+    await app.invoke("start_remote_session_events");
+    assert.equal(await app.invoke("get_remote_session_events_status"), true);
+    await app.invoke("start_remote_session_events");
+    assert.equal(await app.invoke("get_remote_session_events_status"), true);
+    await app.invoke("stop_remote_session_events");
+    assert.equal(await app.invoke("get_remote_session_events_status"), false);
+    await app.invoke("stop_remote_session_events");
+    assert.equal(await app.invoke("get_remote_session_events_status"), false);
+
+    assert.match(
+      await app.invokeError("get_cookie_bot_schedules", { scope: "mine" }),
+      notSignedIn,
+    );
+    assert.match(
+      await app.invokeError("get_cookie_bot_schedule", {
+        profileId: missingProfileId,
+      }),
+      notSignedIn,
+    );
+    assert.match(
+      await app.invokeError("delete_cookie_bot_schedule", {
+        profileId: missingProfileId,
+      }),
+      notSignedIn,
+    );
+    // Saved site lists are cloud-backed like the schedules above, so they
+    // must refuse the same way rather than appearing to work offline.
+    assert.match(
+      await app.invokeError("get_cookie_bot_user_templates", {}),
+      notSignedIn,
+    );
+    assert.match(
+      await app.invokeError("create_cookie_bot_user_template", {
+        name: "e2e list",
+        sites: ["example.com"],
+      }),
+      notSignedIn,
+    );
+    assert.match(
+      await app.invokeError("update_cookie_bot_user_template", {
+        id: "00000000-0000-0000-0000-000000000000",
+        name: "renamed",
+        sites: null,
+      }),
+      notSignedIn,
+    );
+    assert.match(
+      await app.invokeError("delete_cookie_bot_user_template", {
+        id: "00000000-0000-0000-0000-000000000000",
+      }),
+      notSignedIn,
+    );
+    assert.match(
+      await app.invokeError("check_cookie_bot_conflicts", {
+        profileId: missingProfileId,
+        runAtMinute: 120,
+        daysMask: 127,
+      }),
+      notSignedIn,
+    );
+    assert.match(
+      await app.invokeError("get_cookie_bot_runs", { limit: 10 }),
+      notSignedIn,
+    );
+    assert.match(
+      await app.invokeError("cancel_cookie_bot_run", {
+        runId: "missing-e2e-run",
+      }),
+      notSignedIn,
+    );
+    assert.match(await app.invokeError("get_cookie_bot_presets"), notSignedIn);
+    assert.match(await app.invokeError("get_remote_hours_quota"), notSignedIn);
+    assert.match(
+      await app.invokeError("get_cookie_bot_usage", { period: "2026-01" }),
+      notSignedIn,
+    );
+
+    // Enrolling and running act on a profile this machine holds: both are
+    // refused before any network call when it does not exist, so a bad id
+    // can never reach a leased host or an hour of the pooled budget.
+    assert.match(
+      await app.invokeError("save_cookie_bot_schedule", {
+        profileId: missingProfileId,
+        schedule: {
+          profile_name: "E2E missing profile",
+          platform: "windows",
+          enabled: true,
+          run_at_minute: 120,
+          days_mask: 127,
+          timezone: "UTC",
+          preset: "balanced",
+          max_minutes: 60,
+          sites: ["https://example.com"],
+        },
+        acknowledgeConflict: false,
+      }),
+      /"code":"PROFILE_NOT_FOUND"/,
+    );
+    assert.match(
+      await app.invokeError("run_cookie_bot_now", {
+        profileId: missingProfileId,
+        maxMinutes: 30,
+      }),
+      /"code":"PROFILE_NOT_FOUND"/,
+    );
+
+    // Schedules live in the cloud too, which checks the plan on every save
+    // and every fire; signed out, every call refuses with a code, and what
+    // the app can check itself is checked before anything is sent.
+    const scheduleId = "00000000-0000-0000-0000-000000000000";
+    assert.match(await app.invokeError("list_agent_schedules"), notSignedIn);
+
+    // The team's log is read in the cloud, by owners and admins only.
+    // Without a team seat there is no log to ask for.
+    assert.match(
+      await app.invokeError("list_team_activity", {
+        cursor: null,
+        limit: 50,
+      }),
+      /"code":"TEAM_ACTIVITY_FORBIDDEN"/,
+    );
+    assert.match(
+      await app.invokeError("export_team_activity_csv", {
+        path: "/nonexistent/activity.csv",
+        filter: { targetType: "profile" },
+      }),
+      /"code":"TEAM_ACTIVITY_FORBIDDEN"/,
+    );
+    assert.match(
+      await app.invokeError("list_team_members"),
+      /"code":"TEAM_ACCESS_FORBIDDEN"/,
+    );
+    assert.match(
+      await app.invokeError("set_team_member_access", {
+        userId: "u-1",
+        groups: ["g1"],
+      }),
+      /"code":"TEAM_ACCESS_FORBIDDEN"/,
+    );
+    assert.match(
+      await app.invokeError("create_agent_schedule", {
+        schedule: {
+          name: "Nightly",
+          recipeId: "r",
+          target: "fleet",
+          profileIds: ["p"],
+        },
+      }),
+      notSignedIn,
+    );
+    assert.match(
+      await app.invokeError("create_agent_schedule", {
+        schedule: ["not", "an", "object"],
+      }),
+      /"code":"AGENT_SCHEDULE_INVALID"/,
+    );
+    assert.match(
+      await app.invokeError("update_agent_schedule", {
+        id: scheduleId,
+        patch: { enabled: false },
+      }),
+      notSignedIn,
+    );
+    assert.match(
+      await app.invokeError("update_agent_schedule", { id: "  ", patch: {} }),
+      /"code":"AGENT_SCHEDULE_NOT_FOUND"/,
+    );
+    assert.match(
+      await app.invokeError("delete_agent_schedule", { id: scheduleId }),
+      notSignedIn,
+    );
+    assert.match(
+      await app.invokeError("run_agent_schedule_now", { id: scheduleId }),
+      notSignedIn,
+    );
+    assert.match(
+      await app.invokeError("list_agent_schedule_runs", { id: scheduleId }),
+      notSignedIn,
+    );
+    assert.match(
+      await app.invokeError("test_agent_schedule_notice", { id: scheduleId }),
+      notSignedIn,
+    );
+
+    // Recipes are kept on this computer: they work signed out.
+    assert.deepEqual(await app.invoke("get_agent_recipes"), []);
+    const recipe = await app.invoke("create_agent_recipe", {
+      name: "E2E recipe",
+      steps: [{ type: "navigate", url: "https://example.com" }],
+    });
+    const changed = await app.invoke("update_agent_recipe", {
+      id: recipe.id,
+      name: "E2E recipe",
+      steps: [
+        { type: "navigate", url: "https://example.com" },
+        { type: "type", selector: "#pass", text: "{{secrets.password}}" },
+      ],
+    });
+    assert.equal(changed.steps.length, 2);
+    assert.equal((await app.invoke("get_agent_recipes")).length, 1);
+    const converted = await app.invoke("convert_agent_recipe_to_script", {
+      recipeId: recipe.id,
+    });
+    assert.ok(converted.validation.valid);
+    await app.invoke("delete_script", { scriptId: converted.script.id });
+    const run = {
+      recipeId: recipe.id,
+      profileId: "00000000-0000-0000-0000-000000000001",
+      name: "E2E run",
+    };
+    const started = await app.invoke("run_agent_recipe_now", {
+      ...run,
+      target: "desktop",
+    });
+    assert.equal(started.items.length, 1, "a run is a batch of one profile");
+    await app.invoke("abort_script_batch", { batchId: started.batch_id });
+    // Only this computer runs a recipe.
+    for (const target of ["moon", "fleet"]) {
+      assert.match(
+        await app.invokeError("run_agent_recipe_now", { ...run, target }),
+        /"code":"AGENT_TARGET_INVALID"/,
       );
+    }
+    assert.equal(
+      await app.invoke("delete_agent_recipe", { id: recipe.id }),
+      true,
+    );
+    assert.match(
+      await app.invokeError("create_agent_recipe", {
+        name: "  ",
+        steps: [{ type: "navigate", url: "https://example.com" }],
+      }),
+      /"code":"NAME_CANNOT_BE_EMPTY"/,
+    );
+    for (const steps of [
+      [],
+      ["open the dashboard"],
+      [{ url: "https://example.com" }],
+      [{ type: "teleport" }],
+      [{ type: "click" }],
+      [{ type: "click", selector: "#buy", locator: { role: "button" } }],
+    ]) {
       assert.match(
         await app.invokeError("create_agent_recipe", {
-          name: "  ",
-          steps: [{ type: "navigate", url: "https://example.com" }],
+          name: "E2E recipe",
+          steps,
         }),
-        /"code":"NAME_CANNOT_BE_EMPTY"/,
+        /"code":"AGENT_RECIPE_INVALID"/,
+        `${JSON.stringify(steps)} must be refused before any network call`,
       );
-      for (const steps of [
-        [],
-        ["open the dashboard"],
-        [{ url: "https://example.com" }],
-        [{ type: "teleport" }],
-        [{ type: "click" }],
-        [{ type: "click", selector: "#buy", locator: { role: "button" } }],
-      ]) {
-        assert.match(
-          await app.invokeError("create_agent_recipe", {
-            name: "E2E recipe",
-            steps,
-          }),
-          /"code":"AGENT_RECIPE_INVALID"/,
-          `${JSON.stringify(steps)} must be refused before any network call`,
-        );
-      }
+    }
 
-      const trial = await app.invoke("get_commercial_trial_status");
-      assert.ok(trial && typeof trial === "object");
-      await app.invoke("acknowledge_trial_expiration");
-      assert.equal(await app.invoke("has_acknowledged_trial_expiration"), true);
-      await app.invoke("cloud_logout");
-      assert.equal(await app.invoke("cloud_get_user"), null);
-    },
-    { wayfernTermsAccepted: false },
-  );
+    const trial = await app.invoke("get_commercial_trial_status");
+    assert.ok(trial && typeof trial === "object");
+    await app.invoke("acknowledge_trial_expiration");
+    assert.equal(await app.invoke("has_acknowledged_trial_expiration"), true);
+    await app.invoke("cloud_logout");
+    assert.equal(await app.invoke("cloud_get_user"), null);
+  });
 });
 
 test("local scripts save, validate, list and delete, a debug run needs a profile, and batches start and abort", async () => {
@@ -3042,5 +2970,46 @@ test("local scripts save, validate, list and delete, a debug run needs a profile
       await app.invokeError("get_script", { scriptId: id }),
       /SCRIPT_NOT_FOUND/,
     );
+  });
+});
+
+test("the agent model settings keep the key on the device and check the model", async () => {
+  await withApp("integrations-agent-model", async (app) => {
+    const empty = await app.invoke("get_agent_model_settings");
+    assert.equal(empty.configured, false);
+    assert.equal(empty.has_key, false);
+    assert.match(
+      await app.invokeError("test_agent_model"),
+      /AGENT_MODEL_NOT_CONFIGURED/,
+    );
+    assert.match(
+      await app.invokeError("save_agent_model_settings", {
+        baseUrl: "not a url",
+        model: "local-model",
+        apiKey: null,
+      }),
+      /AGENT_MODEL_URL_INVALID/,
+    );
+    const saved = await app.invoke("save_agent_model_settings", {
+      baseUrl: "http://127.0.0.1:9/v1",
+      model: "local-model",
+      apiKey: "sk-e2e",
+    });
+    assert.equal(saved.configured, true);
+    assert.equal(saved.has_key, true);
+    assert.equal(saved.model, "local-model");
+    assert.ok(
+      !JSON.stringify(saved).includes("sk-e2e"),
+      "the key never comes back to the frontend",
+    );
+    assert.deepEqual(await app.invoke("get_agent_model_settings"), saved);
+    // Nothing listens on port 9, so the check must fail and say so.
+    assert.ok(await app.invokeError("test_agent_model"));
+    const cleared = await app.invoke("save_agent_model_settings", {
+      baseUrl: "http://127.0.0.1:9/v1",
+      model: "local-model",
+      apiKey: "",
+    });
+    assert.equal(cleared.has_key, false);
   });
 });

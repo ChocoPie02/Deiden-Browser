@@ -107,7 +107,7 @@ export class Unauthorized extends DonutApiError {}
 /** 402: this action needs an active paid plan, or the proxy behind it lapsed. */
 export class PaymentRequired extends DonutApiError {}
 
-/** 403: the Wayfern terms are not accepted, or this desktop is not signed in. */
+/** 403: this desktop is not signed in, or the action is not allowed. */
 export class Forbidden extends DonutApiError {}
 
 /** 404: no entity with that id. */

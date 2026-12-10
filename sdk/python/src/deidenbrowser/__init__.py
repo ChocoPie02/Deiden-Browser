@@ -6,7 +6,7 @@ authentication token from that screen.
 
 ::
 
-    from donutbrowser import DonutClient
+    from deidenbrowser import DonutClient
 
     with DonutClient(token="...") as client:
         with client.run(profile_id, url="https://example.com") as session:

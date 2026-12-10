@@ -37,20 +37,20 @@ apps:
     extensions: [gnome]
     environment:
       # $SNAP_USER_DATA is copied on every refresh so that a revert can restore
-      # it. Downloaded Wayfern builds and profiles run to gigabytes, so they go
+      # it. Downloaded browser cores and profiles run to gigabytes, so they go
       # to the unversioned $SNAP_USER_COMMON instead, as the Chromium snap does.
       DONUTBROWSER_DATA_DIR: $SNAP_USER_COMMON/.local/share/DeidenBrowser
       DONUTBROWSER_CACHE_DIR: $SNAP_USER_COMMON/.cache/DeidenBrowser
     plugs:
-      # Proxies, VPNs, sync and Wayfern downloads. The local API and the
+      # Proxies, VPNs, sync and browser downloads. The local API and the
       # per-profile proxy workers listen on loopback ports.
       - network
       - network-bind
-      # Wayfern is Chromium based. Deiden starts it with --no-sandbox, so the
+      # Fury is Chromium based. Deiden starts it with --no-sandbox, so the
       # plug does not need allow-sandbox.
       - browser-support
       - audio-playback
-      # Microphone and camera for the websites Wayfern opens. Not connected
+      # Microphone and camera for the websites the browser opens. Not connected
       # automatically: `snap connect donutbrowser:audio-record` / `:camera`.
       - audio-record
       - camera

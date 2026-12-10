@@ -1,337 +1,99 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import {
-  chmod,
-  copyFile,
-  cp,
-  mkdir,
-  rename,
-  rm,
-  writeFile,
-} from "node:fs/promises";
+import { chmod, cp, mkdir, rename, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { crc32 } from "node:zlib";
 import {
-  WAYFERN_DOWNLOAD_CLIENT_TIMEOUT_MS,
-  WAYFERN_DOWNLOAD_TIMEOUT_MS,
+  BROWSER_DOWNLOAD_CLIENT_TIMEOUT_MS,
+  BROWSER_DOWNLOAD_TIMEOUT_MS,
 } from "./limits.mjs";
 
-/** A Wayfern version new enough for the app, for profiles that never launch. */
-export const TEST_BROWSER_VERSION = "158.0.7871.100";
-
 /**
- * An identity for profiles that never launch. Creating a Wayfern profile
- * without one starts the browser to make one, which needs a downloaded
- * Wayfern and the network; browser.test.mjs covers that.
+ * The Fury core version the app pins (src-tauri/src/fury/release.rs). The app
+ * downloads only this version, so it is the one every profile records.
  */
-export const TEST_IDENTITY_ID = "e2e-identity";
-
-export function defaultWayfernPath(projectRoot) {
-  if (process.env.DONUT_E2E_WAYFERN_PATH) {
-    return path.resolve(process.env.DONUT_E2E_WAYFERN_PATH);
-  }
-  const fixtureRoot = path.join(projectRoot, ".cache", "e2e-wayfern-fixture");
-  // Linux and Windows builds are a directory, as the portable archives unpack.
-  return path.join(
-    fixtureRoot,
-    process.platform === "darwin" ? "Wayfern.app" : "wayfern",
+export const TEST_BROWSER_VERSION = (() => {
+  const release = readFileSync(
+    new URL("../../src-tauri/src/fury/release.rs", import.meta.url),
+    "utf8",
   );
+  const match = release.match(/pub const FURY_VERSION: &str = "([^"]+)";/);
+  assert.ok(match, "FURY_VERSION not found in fury/release.rs");
+  return match[1];
+})();
+
+/** Where a Fury core is kept between runs, or the one a person pins. */
+export function defaultFuryPath(projectRoot) {
+  if (process.env.DONUT_E2E_FURY_PATH) {
+    return path.resolve(process.env.DONUT_E2E_FURY_PATH);
+  }
+  return path.join(projectRoot, ".cache", "e2e-fury-fixture", "fury");
 }
 
-/** Executable names the app looks for in a Linux or Windows build. */
-const WAYFERN_EXECUTABLES = ["wayfern", "chromium", "chrome"].map((name) =>
-  process.platform === "win32" ? `${name}.exe` : name,
-);
+/** The executable the app looks for in a Fury core (fury/install.rs). */
+const FURY_EXECUTABLE = process.platform === "win32" ? "chrome.exe" : "chrome";
 
 function isDirectory(file) {
   return existsSync(file) && statSync(file).isDirectory();
 }
 
-/**
- * Where the cache fixture records which PUBLISHED version it was installed for.
- *
- * The bundle's own `CFBundleShortVersionString` cannot answer that question: a
- * published version and the version stamped inside the bundle it serves do not
- * always agree, and the app keys everything (download registry, profile
- * `version`, release types) off the PUBLISHED string. Comparing the bundle's
- * own version against the published one would therefore call an up-to-date
- * fixture stale and re-download 1 GB on every single run.
- */
 function fixtureStampPath(projectRoot) {
   return path.join(
-    path.dirname(defaultWayfernPath(projectRoot)),
-    "published-version.txt",
+    path.dirname(defaultFuryPath(projectRoot)),
+    "pinned-version.txt",
   );
 }
 
-/**
- * The published version the cache fixture stands for, or `null` when there is
- * no fixture.
- *
- * Falls back to the bundle's own version when no stamp is present, which is
- * what a hand-installed fixture looks like: it is only right when the two
- * agree, and when they do not the fixture is replaced, which is the safe way
- * to be wrong.
- */
+/** The version the cached core was downloaded for, or `null` when none is. */
 export function cachedFixtureVersion(projectRoot) {
-  const bundle = defaultWayfernPath(projectRoot);
-  if (!existsSync(bundle)) return null;
+  if (!existsSync(defaultFuryPath(projectRoot))) return null;
   const stamp = fixtureStampPath(projectRoot);
-  if (existsSync(stamp)) {
-    const recorded = readFileSync(stamp, "utf8").trim();
-    if (recorded) return recorded;
-  }
-  return inspectWayfern(bundle).version;
+  if (!existsSync(stamp)) return null;
+  return readFileSync(stamp, "utf8").trim() || null;
 }
 
-export function wayfernExecutable(bundlePath) {
-  if (process.platform === "darwin") {
-    return path.join(bundlePath, "Contents", "MacOS", "Wayfern");
-  }
-  if (!isDirectory(bundlePath)) return bundlePath;
-  // The executable sits at the top of the build or in its one subdirectory.
-  const subdirectories = readdirSync(bundlePath)
-    .map((name) => path.join(bundlePath, name))
-    .filter(isDirectory);
-  for (const dir of [bundlePath, ...subdirectories]) {
-    for (const name of WAYFERN_EXECUTABLES) {
-      const candidate = path.join(dir, name);
-      if (existsSync(candidate) && !isDirectory(candidate)) return candidate;
+/** The core's executable: at the top, one folder down, or in an app bundle. */
+export function furyExecutable(installDir) {
+  const dirs = [
+    installDir,
+    ...(isDirectory(installDir)
+      ? readdirSync(installDir)
+          .map((name) => path.join(installDir, name))
+          .filter(isDirectory)
+      : []),
+  ];
+  for (const dir of dirs) {
+    const direct = path.join(dir, FURY_EXECUTABLE);
+    if (existsSync(direct) && !isDirectory(direct)) return direct;
+    if (process.platform === "darwin") {
+      const bundle = readdirSync(dir).find((name) => name.endsWith(".app"));
+      if (bundle) {
+        const macos = path.join(dir, bundle, "Contents", "MacOS");
+        const file = isDirectory(macos) ? readdirSync(macos)[0] : null;
+        if (file) return path.join(macos, file);
+      }
     }
   }
-  return path.join(bundlePath, WAYFERN_EXECUTABLES[0]);
+  return path.join(installDir, FURY_EXECUTABLE);
 }
 
-export function inspectWayfern(bundlePath) {
-  const executable = wayfernExecutable(bundlePath);
+export function inspectFury(installDir, version = TEST_BROWSER_VERSION) {
+  const executable = furyExecutable(installDir);
   assert.ok(
     existsSync(executable),
-    `Wayfern executable is missing: ${executable}`,
+    `Fury executable is missing: ${executable}`,
   );
-  const output =
-    process.platform === "darwin"
-      ? execFileSync(
-          "/usr/bin/plutil",
-          [
-            "-extract",
-            "CFBundleShortVersionString",
-            "raw",
-            "-o",
-            "-",
-            path.join(bundlePath, "Contents", "Info.plist"),
-          ],
-          { encoding: "utf8" },
-        ).trim()
-      : execFileSync(executable, ["--version"], {
-          encoding: "utf8",
-          timeout: 15_000,
-        }).trim();
-  const match = output.match(/(\d+\.\d+\.\d+\.\d+)/);
-  assert.ok(match, `Could not parse Wayfern version from: ${output}`);
-  return { bundlePath, executable, version: match[1], output };
+  return { installDir, executable, version };
 }
 
-async function cloneAppBundle(source, destination) {
-  await mkdir(path.dirname(destination), { recursive: true });
-  try {
-    execFileSync("/bin/cp", ["-cR", source, destination]);
-  } catch (_error) {
-    await cp(source, destination, {
-      recursive: true,
-      preserveTimestamps: true,
-      errorOnExist: true,
-    });
-  }
+function installDirOf(dataRoot, version) {
+  return path.join(dataRoot, "data", "binaries", "fury", version);
 }
 
-/** Where the app itself resolves the current Wayfern build (api_client.rs). */
-const WAYFERN_RELEASE_URL = "https://deiden.example/wayfern.json";
-
-/**
- * The newest published Wayfern version, read from the same manifest the app
- * reads.
- *
- * Deliberately NOT asked of a running app session. Seeding a browser into a
- * session's data root only works before that session starts: a running app
- * runs `cleanup_unused_binaries`, which deletes any binary directory no
- * profile references, and a just-seeded fixture is exactly that. Resolving the
- * version over plain HTTP keeps the seed ahead of app startup.
- */
-async function publishedWayfernVersion() {
-  const response = await fetch(WAYFERN_RELEASE_URL, {
-    signal: AbortSignal.timeout(30_000),
-  });
-  assert.ok(
-    response.ok,
-    `Could not read ${WAYFERN_RELEASE_URL}: HTTP ${response.status}`,
-  );
-  const manifest = await response.json();
-  assert.ok(
-    typeof manifest.version === "string" && manifest.version,
-    `No Wayfern version published at ${WAYFERN_RELEASE_URL}`,
-  );
-  return manifest.version;
-}
-
-async function downloadWayfern(app, version) {
-  await app.session.setTimeouts({ script: WAYFERN_DOWNLOAD_TIMEOUT_MS });
-  try {
-    await app.invoke(
-      "download_browser",
-      { browserStr: "wayfern", version },
-      WAYFERN_DOWNLOAD_CLIENT_TIMEOUT_MS,
-    );
-  } finally {
-    await app.session.setTimeouts();
-  }
-}
-
-/**
- * Put the build this session just downloaded into the cache fixture, in place
- * of whatever build the cache held before. The swap goes through a staging
- * copy and renames, so a suite that dies mid-copy leaves the old fixture or
- * the new one on disk, never a half-written bundle.
- */
-async function cacheDownloadedWayfern(app, projectRoot, version) {
-  if (process.env.DONUT_E2E_WAYFERN_PATH) return;
-  const destination = defaultWayfernPath(projectRoot);
-
-  const installDir = path.join(
-    app.dataRoot,
-    "data",
-    "binaries",
-    "wayfern",
-    version,
-  );
-  const source =
-    process.platform === "darwin"
-      ? path.join(installDir, "Wayfern.app")
-      : installDir;
-  const staging = `${destination}.tmp-${process.pid}`;
-  const retired = `${destination}.stale-${process.pid}`;
-  await rm(staging, { recursive: true, force: true });
-  await rm(retired, { recursive: true, force: true });
-  try {
-    if (process.platform === "darwin") {
-      await cloneAppBundle(source, staging);
-    } else {
-      await mkdir(path.dirname(staging), { recursive: true });
-      await cp(source, staging, { recursive: true, preserveTimestamps: true });
-    }
-    if (existsSync(destination)) await rename(destination, retired);
-    await rename(staging, destination);
-    // Stamped only after the bundle is in place, so an interrupted swap can
-    // never leave a stamp claiming a version the fixture does not hold.
-    await writeFile(fixtureStampPath(projectRoot), `${version}\n`);
-  } catch (error) {
-    await rm(staging, { recursive: true, force: true });
-    if (!existsSync(destination) && existsSync(retired)) {
-      await rename(retired, destination);
-    }
-    if (!existsSync(destination)) throw error;
-    // The session itself runs the build it downloaded; only the cache is
-    // behind, and the next run resolves the published version again and
-    // replaces it then.
-    console.warn(
-      `[donut-e2e] Could not refresh the Wayfern fixture cache: ${error}`,
-    );
-  } finally {
-    await rm(retired, { recursive: true, force: true });
-  }
-}
-
-/**
- * The script of a stand-in Wayfern that answers Donut's terms questions and
- * nothing else: the terms are accepted when Wayfern's terms file is in the
- * session's home, and accepting them writes it. A status query passes its
- * document as the identity file, and the answer goes to the document's
- * `resultFile`.
- */
-const WAYFERN_STATUS_STUB = `#!/bin/sh
-if [ "$(uname)" = Darwin ]; then
-  terms_file="$HOME/Library/Application Support/Wayfern/license-accepted"
-else
-  terms_file="\${XDG_CONFIG_HOME:-$HOME/.config}/Wayfern/license-accepted"
-fi
-doc=
-for arg in "$@"; do
-  case "$arg" in
-    --accept-terms-and-conditions)
-      mkdir -p "$(dirname "$terms_file")" && date +%s > "$terms_file"
-      exit $? ;;
-    --wayfern-identity-file=*) doc="\${arg#--wayfern-identity-file=}" ;;
-  esac
-done
-[ -n "$doc" ] || exit 1
-result=$(sed -n 's/.*"resultFile":"\\([^"]*\\)".*/\\1/p' "$doc")
-terms=required
-[ -f "$terms_file" ] && terms=accepted
-printf '{"terms":"%s"}' "$terms" > "$result"
-`;
-
-/**
- * Puts the stand-in Wayfern into `installDir`, for suites that never launch a
- * browser but meet the terms gate, which asks the browser. Windows runs a real
- * executable only, so there the cached Wayfern fixture stands in when present.
- */
-export async function installWayfernStatusStub(installDir, projectRoot) {
-  if (process.platform === "win32") {
-    const fixture = defaultWayfernPath(projectRoot);
-    if (existsSync(fixture)) {
-      await cp(fixture, installDir, { recursive: true });
-    }
-    return;
-  }
-  const executable =
-    process.platform === "darwin"
-      ? path.join(installDir, "Wayfern.app", "Contents", "MacOS", "Wayfern")
-      : path.join(installDir, "wayfern");
-  await mkdir(path.dirname(executable), { recursive: true });
-  await writeFile(executable, WAYFERN_STATUS_STUB, { mode: 0o755 });
-}
-
-export async function seedWayfern(dataRoot, wayfern) {
-  const installDir = path.join(
-    dataRoot,
-    "data",
-    "binaries",
-    "wayfern",
-    wayfern.version,
-  );
-  await mkdir(installDir, { recursive: true });
-  if (process.platform === "darwin") {
-    await cloneAppBundle(
-      wayfern.bundlePath,
-      path.join(installDir, "Wayfern.app"),
-    );
-  } else if (isDirectory(wayfern.bundlePath)) {
-    await cp(wayfern.bundlePath, installDir, {
-      recursive: true,
-      preserveTimestamps: true,
-    });
-  } else {
-    const name = process.platform === "win32" ? "wayfern.exe" : "wayfern";
-    const destination = path.join(installDir, name);
-    await copyFile(wayfern.executable, destination);
-    if (process.platform !== "win32") {
-      await chmod(destination, 0o755);
-    }
-  }
-  const registry = {
-    browsers: {
-      wayfern: {
-        [wayfern.version]: {
-          browser: "wayfern",
-          version: wayfern.version,
-          file_path: installDir,
-        },
-      },
-    },
-  };
+async function writeRegistry(dataRoot, version, installDir) {
   const registryPath = path.join(
     dataRoot,
     "data",
@@ -339,55 +101,124 @@ export async function seedWayfern(dataRoot, wayfern) {
     "downloaded_browsers.json",
   );
   await mkdir(path.dirname(registryPath), { recursive: true });
-  await writeFile(registryPath, `${JSON.stringify(registry, null, 2)}\n`);
-  return installDir;
+  await writeFile(
+    registryPath,
+    `${JSON.stringify(
+      {
+        browsers: {
+          fury: {
+            [version]: { browser: "fury", version, file_path: installDir },
+          },
+        },
+      },
+      null,
+      2,
+    )}\n`,
+    { flag: "wx" },
+  ).catch((error) => {
+    if (error.code !== "EEXIST") throw error;
+  });
 }
 
 /**
- * Make the newest published Wayfern available to `app` and report the version
- * it will run.
- *
- * `DONUT_E2E_WAYFERN_PATH` pins an explicit bundle and is used as given: that
- * is how a locally built browser gets under test. Without it the suite runs
- * the build the product would offer today, always. The ignored cache fixture
- * only ever saves the download: it is used when it holds exactly that build
- * and replaced when it holds any other, so a cache filled months ago can never
- * quietly keep an old browser under test.
+ * Registers a Fury core as downloaded with a stand-in executable, for suites
+ * that never launch a browser: import and the download state read the
+ * registry and the file, and nothing runs it.
  */
-export async function prepareWayfern(app, projectRoot) {
-  const localBundle = defaultWayfernPath(projectRoot);
-  if (process.env.DONUT_E2E_WAYFERN_PATH) {
-    const wayfern = inspectWayfern(localBundle);
-    await seedWayfern(app.dataRoot, wayfern);
-    return { version: wayfern.version, source: "pinned fixture" };
-  }
+export async function seedFuryStub(dataRoot, version = TEST_BROWSER_VERSION) {
+  const installDir = installDirOf(dataRoot, version);
+  const executable = path.join(installDir, FURY_EXECUTABLE);
+  await mkdir(installDir, { recursive: true });
+  await writeFile(executable, "#!/bin/sh\nexit 1\n", { mode: 0o755 });
+  await writeRegistry(dataRoot, version, installDir);
+  return installDir;
+}
 
-  const version = await publishedWayfernVersion();
-  const cachedVersion = cachedFixtureVersion(projectRoot);
-  if (cachedVersion === version) {
-    // Seeded under the PUBLISHED version, not the bundle's own, because that
-    // is the string the app itself would have registered had it downloaded
-    // this build, and what every later `version` assertion compares against.
-    // Seeded BEFORE the app starts, or its unused-binary cleanup deletes it.
-    await seedWayfern(app.dataRoot, {
-      ...inspectWayfern(localBundle),
-      version,
-    });
+/** Copies a real Fury core into a session's data root before it starts. */
+export async function seedFury(dataRoot, fury) {
+  const installDir = installDirOf(dataRoot, fury.version);
+  await mkdir(path.dirname(installDir), { recursive: true });
+  await cp(fury.installDir, installDir, {
+    recursive: true,
+    preserveTimestamps: true,
+  });
+  if (process.platform !== "win32") {
+    await chmod(furyExecutable(installDir), 0o755).catch(() => {});
+  }
+  await writeRegistry(dataRoot, fury.version, installDir);
+  return installDir;
+}
+
+async function downloadFury(app, version) {
+  await app.session.setTimeouts({ script: BROWSER_DOWNLOAD_TIMEOUT_MS });
+  try {
+    await app.invoke(
+      "download_browser",
+      { browserStr: "fury", version },
+      BROWSER_DOWNLOAD_CLIENT_TIMEOUT_MS,
+    );
+  } finally {
+    await app.session.setTimeouts();
+  }
+}
+
+/**
+ * Put the core this session just downloaded into the cache fixture. The swap
+ * goes through a staging copy and renames, so a suite that dies mid-copy
+ * leaves the old fixture or the new one, never a half-written core.
+ */
+async function cacheDownloadedFury(app, projectRoot, version) {
+  if (process.env.DONUT_E2E_FURY_PATH) return;
+  const destination = defaultFuryPath(projectRoot);
+  const source = installDirOf(app.dataRoot, version);
+  const staging = `${destination}.tmp-${process.pid}`;
+  const retired = `${destination}.stale-${process.pid}`;
+  await rm(staging, { recursive: true, force: true });
+  await rm(retired, { recursive: true, force: true });
+  try {
+    await mkdir(path.dirname(staging), { recursive: true });
+    await cp(source, staging, { recursive: true, preserveTimestamps: true });
+    if (existsSync(destination)) await rename(destination, retired);
+    await rename(staging, destination);
+    await writeFile(fixtureStampPath(projectRoot), `${version}\n`);
+  } catch (error) {
+    await rm(staging, { recursive: true, force: true });
+    if (!existsSync(destination) && existsSync(retired)) {
+      await rename(retired, destination);
+    }
+    if (!existsSync(destination)) throw error;
+    console.warn(
+      `[donut-e2e] Could not refresh the Fury fixture cache: ${error}`,
+    );
+  } finally {
+    await rm(retired, { recursive: true, force: true });
+  }
+}
+
+/**
+ * Make the pinned Fury core available to `app` and report the version it
+ * will run.
+ *
+ * `DONUT_E2E_FURY_PATH` pins an unpacked core and is used as given. Without
+ * it the cache fixture is used when it holds the pinned version, and the app
+ * downloads the core (checksum-checked) otherwise. Seeding happens before the
+ * app starts, or its unused-binary cleanup deletes the copy.
+ */
+export async function prepareFury(app, projectRoot) {
+  const version = TEST_BROWSER_VERSION;
+  const local = defaultFuryPath(projectRoot);
+  if (process.env.DONUT_E2E_FURY_PATH) {
+    await seedFury(app.dataRoot, inspectFury(local, version));
+    return { version, source: "pinned fixture" };
+  }
+  if (cachedFixtureVersion(projectRoot) === version) {
+    await seedFury(app.dataRoot, inspectFury(local, version));
     return { version, source: "cached fixture" };
   }
-  if (cachedVersion) {
-    console.log(
-      `[donut-e2e] Cached Wayfern fixture ${cachedVersion} is not the published ${version}; replacing it`,
-    );
-    // The session's version list was to name the stale fixture; it names the
-    // version the app downloads now. Seeded when the app starts.
-    if (!app.session && app.seedVersionCache) app.seedVersionCache = version;
-  }
-
   if (!app.session) await app.start();
-  await downloadWayfern(app, version);
-  await cacheDownloadedWayfern(app, projectRoot, version);
-  return { version, source: "published download" };
+  await downloadFury(app, version);
+  await cacheDownloadedFury(app, projectRoot, version);
+  return { version, source: "pinned download" };
 }
 
 export function wireGuardFixture() {

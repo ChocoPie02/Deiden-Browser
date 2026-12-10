@@ -67,7 +67,6 @@ import type {
   StorageState,
   StorageStateImport,
   TemplateSettings,
-  WayfernConfig,
 } from "./types.mts";
 
 /** The port the app offers by default in Settings, Integrations, Local API. */
@@ -294,13 +293,14 @@ export class DonutClient {
   /**
    * POST /v1/profiles
    *
-   * `browser` must be `"wayfern"`; anything else is refused with 400.
+   * `browser` is `"fury"`, the only engine and the default; anything else is
+   * refused with 400.
    * `version` must already be downloaded, so omit it (or pass `"latest"`) to
    * take the newest local build.
    */
   createProfile(request: {
     name: string;
-    browser: string;
+    browser?: string;
     version?: string;
     /** Omit, or pass `""`, for a profile with no proxy. Excludes `vpnId`. */
     proxy_id?: string;
@@ -308,7 +308,7 @@ export class DonutClient {
     vpn_id?: string;
     launch_hook?: string;
     release_type?: string;
-    wayfern_config?: WayfernConfig;
+    launch_args?: string[];
     group_id?: string;
     tags?: string[];
     ephemeral?: boolean;
@@ -358,7 +358,7 @@ export class DonutClient {
       status_id?: string;
       /** Replaces the start pages; `[]` removes them. */
       start_urls?: string[];
-      /** Replaces the Wayfern launch arguments; `[]` removes them. */
+      /** Replaces the launch arguments; `[]` removes them. */
       launch_args?: string[];
     },
   ): Promise<ApiProfileResponse> {
@@ -470,7 +470,8 @@ export class DonutClient {
     options: {
       group_id?: string;
       duplicate_strategy?: "skip" | "rename";
-      wayfern_config?: WayfernConfig;
+      /** The persona every imported profile wears. */
+      fury_persona?: string;
     } = {},
   ): Promise<ProfileImportBatchResult> {
     return this.#request("POST", "/v1/profiles/import", body({ items, ...options }));
@@ -964,9 +965,8 @@ export class DonutClient {
   /**
    * POST /v1/templates
    *
-   * `name` is 1 to 60 characters, unique regardless of case. Device fields in
-   * `settings.wayfern_config` are dropped: every profile made from the
-   * template gets its own device.
+   * `name` is 1 to 60 characters, unique regardless of case. Every profile
+   * made from the template gets its own device (a new seed).
    */
   createTemplate(request: {
     name: string;
@@ -996,7 +996,7 @@ export class DonutClient {
   /**
    * POST /v1/templates/{id}/profiles
    *
-   * Makes `count` (1 to 100) profiles with the newest downloaded Wayfern, each
+   * Makes `count` (1 to 100) profiles with the newest downloaded Fury core, each
    * with its own device. One profile takes `name`; several take it followed
    * by numbers. When `error` is set, creation stopped early and `profiles`
    * lists what was made.

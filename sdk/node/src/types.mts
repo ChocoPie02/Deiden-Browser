@@ -17,11 +17,8 @@
 /** The app's own JSON for a proxy's settings, declared `Object` in the spec. */
 export type ProxySettings = Record<string, unknown>;
 
-/** A Wayfern fingerprint/config blob, also declared `Object` in the spec. */
-export type WayfernConfig = Record<string, unknown>;
-
-/** Which implementation answered: the browser's native domains, or the fallback. */
-export type Engine = "wayfern" | "fallback";
+/** How a tool call was answered: real input events, or a script in the page. */
+export type Engine = "input" | "page";
 
 export interface ApiProfile {
   id: string;
@@ -60,7 +57,7 @@ export interface ApiProfile {
   host_os?: string | null;
   /**
    * True when a browser bound to its OS created the profile on another OS, so
-   * it can only run on a remote host of that OS. Always false for Wayfern
+   * it can only run on a remote host of that OS. Always false for Fury
    * profiles, which run on every OS.
    */
   is_cross_os: boolean;
@@ -78,9 +75,8 @@ export interface ApiProfileResponse {
 
 export interface ApiProfileFingerprintResponse {
   /**
-   * The device the profile presents, as a JSON-encoded object: the shape
-   * `wayfern_config.fingerprint` takes on create. `null` when there is none
-   * to show.
+   * The device the profile presents, as a JSON-encoded object. `null` when
+   * there is none to show.
    */
   fingerprint?: string | null;
 }
@@ -156,8 +152,10 @@ export interface TemplateSettings {
   launch_hook?: string | null;
   ephemeral?: boolean;
   clear_on_close?: boolean;
-  /** Fingerprint settings. The device fields are always dropped. */
-  wayfern_config?: WayfernConfig | null;
+  launch_args?: string[];
+  launch_options?: Record<string, unknown>;
+  /** The persona each profile wears; each gets its own seed. */
+  fury_persona?: string | null;
 }
 
 export interface ProfileTemplate {
