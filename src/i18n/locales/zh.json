@@ -606,18 +606,13 @@
     "version": {
       "fetching": "正在获取可用版本...",
       "fetchError": "获取浏览器版本失败。检查您的网络连接并重试。",
-      "needsDownload": "{{browser}} 版本 ({{version}}) 需要下载",
-      "available": "{{browser}} 版本 ({{version}}) 可用",
       "downloading": "正在下载 {{browser}} 版本 ({{version}})...",
       "latestNeedsDownload": "最新版本 ({{version}}) 需要下载",
       "latestAvailable": "最新版本 ({{version}}) 可用",
-      "latestDownloading": "正在下载版本 ({{version}})...",
-      "upgradeAvailable": "{{browser}} 有新版本（{{version}}）可用。",
-      "createWhenReady": "{{browser}} 下载完成后将创建配置文件。"
+      "latestDownloading": "正在下载版本 ({{version}})..."
     },
     "chromiumLabel": "Chromium",
     "chromiumSubtitle": "由 Wayfern 驱动",
-    "platformUnavailable": "{{browser}} 在您的平台上尚不可用。",
     "passwordProtect": {
       "label": "为此配置文件设置密码保护",
       "description": "加密磁盘上的配置文件数据。启动时需要密码。"
@@ -641,12 +636,9 @@
       "notFound": "未找到屏幕尺寸。"
     },
     "fury": {
-      "engine": "引擎",
-      "furyBeta": "Fury（测试版）",
       "persona": "人设",
       "personaLabel": "{{os}} · {{width}}×{{height}}",
-      "description": "Fury {{version}} 从人设获取指纹，并使用该配置文件自己的种子。创建配置文件后，核心会在后台下载。",
-      "oneAtATime": "目前 Fury 每次只能创建一个配置文件，且不支持模板。"
+      "description": "Fury {{version}} 从人设获取指纹，并使用该配置文件自己的种子。创建配置文件后，核心会在后台下载。"
     }
   },
   "deleteDialog": {
@@ -1084,7 +1076,6 @@
     "apiToggleFailed": "切换 API 服务器失败",
     "apiStartFailed": "启动 API 服务器失败",
     "tokenCopied": "令牌已复制",
-    "mcpAcceptTermsFirst": "(先在设置中接受 Wayfern 条款)",
     "apiRunningOn": "运行于",
     "apiExampleRequest": "示例请求",
     "examples": {

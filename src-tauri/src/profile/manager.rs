@@ -318,7 +318,7 @@ impl ProfileManager {
   #[allow(clippy::too_many_arguments)]
   pub async fn create_profile_with_group(
     &self,
-    app_handle: &tauri::AppHandle,
+    _app_handle: &tauri::AppHandle,
     name: &str,
     _browser: &str,
     _version: &str,
@@ -368,14 +368,13 @@ impl ProfileManager {
     // Fury is the one engine: a request for Wayfern or Camoufox (older
     // clients, templates, imports) makes a Fury profile, with the built-in
     // persona of the OS its fingerprint asked for.
-    let fury_config = crate::fury::persona::FuryConfig::new(
-      crate::profile::fury_migration::persona_for_os(
+    let fury_config =
+      crate::fury::persona::FuryConfig::new(crate::profile::fury_migration::persona_for_os(
         wayfern_config.as_ref().and_then(|c| c.os.as_deref()),
-      ),
-    );
+      ));
+    let persona_id = fury_config.persona.id.clone();
     let fury_version = crate::fury::release::FURY_VERSION;
     let (browser, version) = ("fury", fury_version);
-    let wayfern_config: Option<WayfernConfig> = None;
 
     // Check if a profile with this name already exists (case insensitive)
     let existing_profiles = self.list_profiles()?;
@@ -393,11 +392,6 @@ impl ProfileManager {
     // Generate a new UUID for this profile
     let profile_id = uuid::Uuid::new_v4();
     let started = std::time::Instant::now();
-    let mut fingerprint_source = if browser == "wayfern" {
-      "provided"
-    } else {
-      "none"
-    };
     let profiles_dir = self.get_profiles_dir();
     let profile_uuid_dir = profiles_dir.join(profile_id.to_string());
     let profile_data_dir = profile_uuid_dir.join("profile");
@@ -408,158 +402,6 @@ impl ProfileManager {
     if !ephemeral {
       create_dir_all(&profile_data_dir)?;
     }
-
-    // For Wayfern profiles, generate fingerprint during creation
-    let final_wayfern_config = if browser == "wayfern" {
-      let mut config = wayfern_config.unwrap_or_default();
-
-      // Always ensure executable_path is set to the user's binary location
-      // Pass upstream proxy information to config for fingerprint generation
-      if let Some(proxy_id_ref) = &proxy_id {
-        if let Some(proxy_settings) = PROXY_MANAGER.get_proxy_settings_by_id(proxy_id_ref) {
-          config.proxy = Some(crate::proxy_manager::ProxyManager::build_proxy_url(
-            &proxy_settings,
-          ));
-        }
-      }
-
-      // Whether the fingerprint's location fields are known to match the
-      // profile's routing. Provided fingerprints keep the old stamping
-      // behavior; for generated ones this comes from the geolocation lookup.
-      let mut geolocation_applied = true;
-
-      // A caller-supplied device is a set of explicit field choices, not a
-      let supplied_device = config
-        .fingerprint
-        .take()
-        .and_then(|json| crate::wayfern_manager::WayfernManager::fingerprint_object(&json));
-
-      // Generate a fingerprint if the profile has none.
-      if config.fingerprint.is_none() && config.identity_id.is_none() {
-        // A stand-in for fingerprint generation. It carries the new profile's
-        // id so the generation's log lines name the profile being created.
-        let temp_profile = BrowserProfile {
-          fury_config: None,
-          id: profile_id,
-          name: name.to_string(),
-          browser: browser.to_string(),
-          version: version.to_string(),
-          proxy_id: proxy_id.clone(),
-          // Carried, not None. Fingerprint generation reads this to decide
-          // whether the profile routes its traffic at all; hardcoding None made
-          // a VPN profile look direct, so its geolocation probe went out from
-          // the user's real address and that location was baked into the
-          // fingerprint, which the launch-time gate then rejects as a mismatch
-          // the profile should never have had.
-          vpn_id: vpn_id.clone(),
-          launch_hook: launch_hook.clone(),
-          process_id: None,
-          last_launch: None,
-          release_type: release_type.to_string(),
-          wayfern_config: None,
-          group_id: group_id.clone(),
-          tags: Vec::new(),
-          note: None,
-          window_color: None,
-          sync_mode: SyncMode::Disabled,
-          encryption_salt: None,
-          last_sync: None,
-          host_os: None,
-          ephemeral: false,
-          temporary: false,
-          extension_group_id: None,
-          proxy_bypass_rules: Vec::new(),
-          created_by_id: None,
-          created_by_email: None,
-          dns_blocklist: None,
-          dns_server: None,
-          status_id: None,
-          start_urls: Vec::new(),
-          password_protected: false,
-          clear_on_close: false,
-          created_at: None,
-          updated_at: None,
-        };
-
-        match self
-          .wayfern_manager
-          .generate_fingerprint_config(app_handle, &temp_profile, &config)
-          .await
-        {
-          Ok(generated) => {
-            // The profile stores the identity id and the location, never the
-            // device.
-            config.identity_id = Some(generated.identity_id);
-            config.location = generated.location;
-            config.identity_baseline = None;
-            config.fingerprint = None;
-            geolocation_applied = generated.geolocation_applied;
-            fingerprint_source = "generated";
-          }
-          Err(e) => {
-            // Coded, not wrapped: re-`format!`ing the error here left a string
-            // no layer above could classify, so a refusal answered 400 with no
-            // trace of which rule refused.
-            let coded = crate::wayfern_manager::wayfern_failure(
-              &e.to_string(),
-              "WAYFERN_FINGERPRINT_GENERATION_FAILED",
-              config.os.as_deref(),
-            );
-            let _ = std::fs::remove_dir_all(&profile_uuid_dir);
-            log::error!(
-              "Profile creation failed step=fingerprint profile={profile_id} elapsed_ms={} err=\"{coded}\"",
-              started.elapsed().as_millis()
-            );
-            return Err(coded.into());
-          }
-        }
-      }
-
-      if let Some(object) = supplied_device {
-        let overrides =
-          crate::wayfern_manager::WayfernManager::overrides_from_explicit_fingerprint(&object);
-        if !overrides.is_empty() {
-          config.identity_overrides = serde_json::to_string(&overrides).ok();
-        }
-        // A location the caller named wins over the one resolved for the exit;
-        // whatever it leaves out keeps the resolved value.
-        if let Some(location) = crate::wayfern_manager::WayfernManager::location_of(&object) {
-          config.location = Some(location);
-        }
-      }
-
-      // Record which proxy/geoip the fingerprint's location data was computed
-      // for. On launch this is compared against the profile's current routing
-      // so a proxy that was changed after creation triggers a location refresh
-      // instead of showing a stale timezone. Only stamped when geolocation
-      // actually succeeded: on failure the fingerprint carries the HOST
-      // timezone/locale, and a stamped signature would match at launch and
-      // suppress the refresh that repairs it — latching the leak permanently.
-      config.geo_proxy_signature = if geolocation_applied {
-        Some(crate::wayfern_manager::WayfernManager::geo_signature(
-          proxy_id
-            .as_ref()
-            .and_then(|id| PROXY_MANAGER.get_proxy_settings_by_id(id))
-            .as_ref(),
-          None,
-          config.geoip.as_ref(),
-        ))
-      } else {
-        if !matches!(config.geoip.as_ref(), Some(serde_json::Value::Bool(false))) {
-          log::warn!(
-            "Geolocation not applied to new fingerprint; next launch refreshes it profile={profile_id}"
-          );
-        }
-        None
-      };
-
-      // Clear the proxy from config after fingerprint generation
-      config.proxy = None;
-
-      Some(config)
-    } else {
-      wayfern_config.clone()
-    };
 
     let profile = BrowserProfile {
       fury_config: Some(fury_config),
@@ -573,7 +415,7 @@ impl ProfileManager {
       process_id: None,
       last_launch: None,
       release_type: release_type.to_string(),
-      wayfern_config: final_wayfern_config,
+      wayfern_config: None,
       group_id: group_id.clone(),
       tags: Vec::new(),
       note: None,
@@ -615,12 +457,13 @@ impl ProfileManager {
     }
 
     log::info!(
-      "Profile created profile={profile_id} browser={} version={} proxy={} vpn={} group={} ephemeral={ephemeral} fingerprint={fingerprint_source} elapsed_ms={}",
+      "Profile created profile={profile_id} browser={} version={} proxy={} vpn={} group={} ephemeral={ephemeral} persona={} elapsed_ms={}",
       crate::log_redaction::Plain(browser),
       crate::log_redaction::Plain(version),
       proxy_id.as_deref().unwrap_or("-"),
       vpn_id.as_deref().unwrap_or("-"),
       group_id.as_deref().unwrap_or("-"),
+      crate::log_redaction::Plain(&persona_id),
       started.elapsed().as_millis()
     );
 

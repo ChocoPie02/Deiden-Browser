@@ -606,18 +606,13 @@
     "version": {
       "fetching": "Verfügbare Versionen werden abgerufen...",
       "fetchError": "Die Browserversionen konnten nicht abgerufen werden. Prüfen Sie Ihre Internetverbindung und versuchen Sie es erneut.",
-      "needsDownload": "{{browser}}-Version ({{version}}) muss heruntergeladen werden",
-      "available": "{{browser}}-Version ({{version}}) ist verfügbar",
       "downloading": "{{browser}}-Version ({{version}}) wird heruntergeladen...",
       "latestNeedsDownload": "Die neueste Version ({{version}}) muss heruntergeladen werden",
       "latestAvailable": "Die neueste Version ({{version}}) ist verfügbar",
-      "latestDownloading": "Version ({{version}}) wird heruntergeladen...",
-      "upgradeAvailable": "Eine neuere Version ({{version}}) von {{browser}} ist verfügbar.",
-      "createWhenReady": "Das Profil wird erstellt, wenn der Download von {{browser}} fertig ist."
+      "latestDownloading": "Version ({{version}}) wird heruntergeladen..."
     },
     "chromiumLabel": "Chromium",
     "chromiumSubtitle": "Basiert auf Wayfern",
-    "platformUnavailable": "{{browser}} ist auf Ihrer Plattform noch nicht verfügbar.",
     "passwordProtect": {
       "label": "Dieses Profil mit einem Passwort schützen",
       "description": "Verschlüsselt die Profildaten auf dem Datenträger. Zum Starten erforderlich."
@@ -641,12 +636,9 @@
       "notFound": "Keine Bildschirmgröße gefunden."
     },
     "fury": {
-      "engine": "Engine",
-      "furyBeta": "Fury (Beta)",
       "persona": "Persona",
       "personaLabel": "{{os}} · {{width}}×{{height}}",
-      "description": "Fury {{version}} übernimmt den Fingerabdruck aus der Persona, mit einem eigenen Seed für dieses Profil. Der Kern wird nach dem Erstellen im Hintergrund heruntergeladen.",
-      "oneAtATime": "Fury erstellt vorerst ein Profil nach dem anderen, ohne Vorlage."
+      "description": "Fury {{version}} übernimmt den Fingerabdruck aus der Persona, mit einem eigenen Seed für dieses Profil. Der Kern wird nach dem Erstellen im Hintergrund heruntergeladen."
     }
   },
   "deleteDialog": {
@@ -1084,7 +1076,6 @@
     "apiToggleFailed": "Der API-Server konnte nicht umgeschaltet werden",
     "apiStartFailed": "Der API-Server konnte nicht gestartet werden",
     "tokenCopied": "Token kopiert",
-    "mcpAcceptTermsFirst": "(Akzeptieren Sie zuerst die Wayfern-Bedingungen in den Einstellungen)",
     "apiRunningOn": "Läuft auf",
     "apiExampleRequest": "Beispielanfrage",
     "examples": {

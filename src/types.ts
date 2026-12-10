@@ -418,6 +418,8 @@ export interface TemplateSettings {
   ephemeral?: boolean;
   clear_on_close?: boolean;
   wayfern_config?: WayfernConfig | null;
+  /** The Fury persona new profiles take; empty: one for the OS. */
+  fury_persona?: string | null;
 }
 
 export interface ProfileTemplate {

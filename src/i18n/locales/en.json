@@ -606,18 +606,13 @@
     "version": {
       "fetching": "Fetching available versions...",
       "fetchError": "Could not fetch browser versions. Check your internet connection and try again.",
-      "needsDownload": "{{browser}} version ({{version}}) needs to be downloaded",
-      "available": "{{browser}} version ({{version}}) is available",
       "downloading": "Downloading {{browser}} version ({{version}})...",
       "latestNeedsDownload": "Latest version ({{version}}) needs to be downloaded",
       "latestAvailable": "Latest version ({{version}}) is available",
-      "latestDownloading": "Downloading version ({{version}})...",
-      "upgradeAvailable": "A newer version ({{version}}) of {{browser}} is available.",
-      "createWhenReady": "The profile is created when {{browser}} finishes downloading."
+      "latestDownloading": "Downloading version ({{version}})..."
     },
     "chromiumLabel": "Chromium",
     "chromiumSubtitle": "Powered by Wayfern",
-    "platformUnavailable": "{{browser}} is not available on your platform yet.",
     "passwordProtect": {
       "label": "Password protect this profile",
       "description": "Encrypts the on-disk profile data. Required to launch."
@@ -641,12 +636,9 @@
       "notFound": "No screen size found."
     },
     "fury": {
-      "engine": "Engine",
-      "furyBeta": "Fury (beta)",
       "persona": "Persona",
       "personaLabel": "{{os}} · {{width}}×{{height}}",
-      "description": "Fury {{version}} takes its fingerprint from the persona, with a seed of this profile's own. The core downloads in the background after the profile is created.",
-      "oneAtATime": "Fury creates one profile at a time for now, without a template."
+      "description": "Fury {{version}} takes its fingerprint from the persona, with a seed of this profile's own. The core downloads in the background after the profile is created."
     }
   },
   "deleteDialog": {
@@ -1084,7 +1076,6 @@
     "apiToggleFailed": "Could not toggle API server",
     "apiStartFailed": "Could not start API server",
     "tokenCopied": "Token copied",
-    "mcpAcceptTermsFirst": "(Accept Wayfern terms in Settings first)",
     "apiRunningOn": "Running on",
     "apiExampleRequest": "Example request",
     "examples": {

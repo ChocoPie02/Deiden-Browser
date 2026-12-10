@@ -4264,6 +4264,14 @@ mod tests {
       "abort_script_batch",
       // A recipe as a script; the script editor (Fase 7) offers it.
       "convert_agent_recipe_to_script",
+      // Wayfern-only, called by the e2e suites; they go with
+      // wayfern_manager in step 6.8c.
+      "get_browser_release_types",
+      "get_wayfern_screen_options",
+      "release_wayfern_screen_helper",
+      "check_wayfern_terms_accepted",
+      "check_wayfern_downloaded",
+      "accept_wayfern_terms",
     ];
 
     // Extract command names from the generate_handler! macro in this file

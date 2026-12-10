@@ -607,18 +607,13 @@
     "version": {
       "fetching": "Buscando versões disponíveis...",
       "fetchError": "Falha ao buscar versões do navegador. Verifique sua conexão com a internet e tente novamente.",
-      "needsDownload": "A versão do {{browser}} ({{version}}) precisa ser baixada",
-      "available": "A versão do {{browser}} ({{version}}) está disponível",
       "downloading": "Baixando versão do {{browser}} ({{version}})...",
       "latestNeedsDownload": "A versão mais recente ({{version}}) precisa ser baixada",
       "latestAvailable": "A versão mais recente ({{version}}) está disponível",
-      "latestDownloading": "Baixando versão ({{version}})...",
-      "upgradeAvailable": "Uma versão mais recente ({{version}}) do {{browser}} está disponível.",
-      "createWhenReady": "O perfil será criado quando o download do {{browser}} terminar."
+      "latestDownloading": "Baixando versão ({{version}})..."
     },
     "chromiumLabel": "Chromium",
     "chromiumSubtitle": "Desenvolvido com Wayfern",
-    "platformUnavailable": "{{browser}} ainda não está disponível para sua plataforma.",
     "passwordProtect": {
       "label": "Proteger este perfil com senha",
       "description": "Criptografa os dados do perfil em disco. Necessário para iniciar."
@@ -642,12 +637,9 @@
       "notFound": "Nenhum tamanho de tela encontrado."
     },
     "fury": {
-      "engine": "Motor",
-      "furyBeta": "Fury (beta)",
       "persona": "Persona",
       "personaLabel": "{{os}} · {{width}}×{{height}}",
-      "description": "O Fury {{version}} usa a impressão digital da persona, com uma semente própria deste perfil. O núcleo é baixado em segundo plano após criar o perfil.",
-      "oneAtATime": "Por enquanto o Fury cria um perfil de cada vez, sem modelo."
+      "description": "O Fury {{version}} usa a impressão digital da persona, com uma semente própria deste perfil. O núcleo é baixado em segundo plano após criar o perfil."
     }
   },
   "deleteDialog": {
@@ -1093,7 +1085,6 @@
     "apiToggleFailed": "Falha ao alternar o servidor API",
     "apiStartFailed": "Falha ao iniciar o servidor API",
     "tokenCopied": "Token copiado",
-    "mcpAcceptTermsFirst": "(Aceite primeiro os termos da Wayfern nas Configurações)",
     "apiRunningOn": "Em execução em",
     "apiExampleRequest": "Exemplo de solicitação",
     "examples": {

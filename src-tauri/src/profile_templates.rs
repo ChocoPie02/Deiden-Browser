@@ -511,7 +511,11 @@ pub async fn create_profiles(
         ),
         None => Ok(profile),
       })
-      .and_then(|profile| manager.finish_new_profile(profile, &after).map_err(|e| e.to_string()));
+      .and_then(|profile| {
+        manager
+          .finish_new_profile(profile, &after)
+          .map_err(|e| e.to_string())
+      });
     match made {
       Ok(profile) => created.push(profile),
       Err(e) => {

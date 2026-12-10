@@ -2172,32 +2172,6 @@ test("About shows diagnostics and hides a donut lab that takes bites inside the 
   });
 });
 
-test("the Wayfern terms gate lifts when the backend announces acceptance", async () => {
-  // The stand-in Wayfern takes the acceptance the backend sends, as REST and
-  // automation sessions do. The dialog must close on the backend's
-  // announcement alone: those acceptances never press the dialog's own button.
-  await withApp(
-    "motion-terms-gate",
-    async (app) => {
-      const termsDialogVisible = () =>
-        app.execute(
-          `return [...document.querySelectorAll('[role="dialog"]')].some(node => node.textContent.includes(arguments[0]));`,
-          [en.wayfernTerms.title],
-        );
-      await app.waitFor(termsDialogVisible, {
-        description: "the Wayfern terms dialog before acceptance",
-      });
-      await app.capture("terms-gate-closed");
-      await app.invoke("accept_wayfern_terms");
-      assert.equal(await app.invoke("check_wayfern_terms_accepted"), true);
-      await app.waitFor(async () => !(await termsDialogVisible()), {
-        description: "the Wayfern terms dialog to close on the event",
-      });
-    },
-    { wayfernTermsAccepted: false, seedDownloadedBrowser: true },
-  );
-});
-
 test("the cheat code pays out sprinkles and never touches a profile", async () => {
   await withApp("motion-cheat-code", async (app) => {
     await resize(app, 1000, 700);

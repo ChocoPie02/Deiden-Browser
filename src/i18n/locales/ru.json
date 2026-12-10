@@ -608,18 +608,13 @@
     "version": {
       "fetching": "Получение доступных версий...",
       "fetchError": "Не удалось получить версии браузера. Проверьте интернет-соединение и попробуйте снова.",
-      "needsDownload": "Версию {{browser}} ({{version}}) необходимо скачать",
-      "available": "Версия {{browser}} ({{version}}) доступна",
       "downloading": "Загрузка версии {{browser}} ({{version}})...",
       "latestNeedsDownload": "Последнюю версию ({{version}}) необходимо скачать",
       "latestAvailable": "Последняя версия ({{version}}) доступна",
-      "latestDownloading": "Загрузка версии ({{version}})...",
-      "upgradeAvailable": "Доступна новая версия ({{version}}) {{browser}}.",
-      "createWhenReady": "Профиль будет создан, когда загрузка {{browser}} завершится."
+      "latestDownloading": "Загрузка версии ({{version}})..."
     },
     "chromiumLabel": "Chromium",
     "chromiumSubtitle": "На базе Wayfern",
-    "platformUnavailable": "{{browser}} пока недоступен на вашей платформе.",
     "passwordProtect": {
       "label": "Защитить этот профиль паролем",
       "description": "Шифрует данные профиля на диске. Требуется для запуска."
@@ -643,12 +638,9 @@
       "notFound": "Размер экрана не найден."
     },
     "fury": {
-      "engine": "Движок",
-      "furyBeta": "Fury (бета)",
       "persona": "Персона",
       "personaLabel": "{{os}} · {{width}}×{{height}}",
-      "description": "Fury {{version}} берёт отпечаток из персоны и использует собственный seed этого профиля. Ядро загрузится в фоне после создания профиля.",
-      "oneAtATime": "Пока Fury создаёт по одному профилю, без шаблона."
+      "description": "Fury {{version}} берёт отпечаток из персоны и использует собственный seed этого профиля. Ядро загрузится в фоне после создания профиля."
     }
   },
   "deleteDialog": {
@@ -1102,7 +1094,6 @@
     "apiToggleFailed": "Не удалось переключить API сервер",
     "apiStartFailed": "Не удалось запустить API сервер",
     "tokenCopied": "Токен скопирован",
-    "mcpAcceptTermsFirst": "(Сначала примите условия Wayfern в Настройках)",
     "apiRunningOn": "Запущен на",
     "apiExampleRequest": "Пример запроса",
     "examples": {

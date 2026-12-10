@@ -25,7 +25,12 @@ pub fn persona_for_os(os: Option<&str>) -> FuryPersona {
   };
   personas
     .iter()
-    .find(|p| p.os.ch_platform.to_ascii_lowercase().starts_with(&wanted[..3]))
+    .find(|p| {
+      p.os
+        .ch_platform
+        .to_ascii_lowercase()
+        .starts_with(&wanted[..3])
+    })
     .or_else(|| personas.first())
     .cloned()
     .expect("at least one built-in persona")
@@ -36,7 +41,10 @@ pub fn migrated(profile: &BrowserProfile) -> Option<BrowserProfile> {
   if !LEGACY_ENGINES.contains(&profile.browser.as_str()) {
     return None;
   }
-  let os = profile.wayfern_config.as_ref().and_then(|c| c.os.as_deref());
+  let os = profile
+    .wayfern_config
+    .as_ref()
+    .and_then(|c| c.os.as_deref());
   let mut moved = profile.clone();
   moved.browser = "fury".to_string();
   moved.version = crate::fury::release::FURY_VERSION.to_string();
