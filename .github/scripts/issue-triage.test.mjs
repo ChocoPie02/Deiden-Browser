@@ -28,7 +28,7 @@ Windows: installer
 
 0.35.2
 
-### Wayfern version
+### Fury version
 
 unknown
 
@@ -54,7 +54,7 @@ const plan = (result, extra = {}) =>
   });
 
 test("the issue form is read without a model", () => {
-  assert.equal(parseFields(BUG)["Wayfern version"], "unknown");
+  assert.equal(parseFields(BUG)["Fury version"], "unknown");
   assert.deepEqual(facts(), {
     template: "bug",
     os: "windows",

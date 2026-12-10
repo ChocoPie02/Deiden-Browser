@@ -25,7 +25,7 @@ import { issueLine, unique } from "./bot-text.mjs";
 export const AREAS = [
   "profiles",
   "launch",
-  "wayfern",
+  "fury",
   "fingerprint",
   "proxy",
   "vpn",

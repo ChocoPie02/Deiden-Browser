@@ -55,11 +55,11 @@ body:
       required: true
 
   - type: input
-    id: wayfern_version
+    id: fury_version
     attributes:
-      label: Wayfern version
-      description: Settings → About, or the version shown when creating a profile. Use "unknown" if not browser-specific.
-      placeholder: e.g. 138.0.7204.50 or unknown
+      label: Fury version
+      description: Settings → About. Use "unknown" if not browser-specific.
+      placeholder: e.g. 0.8.6 or unknown
     validations:
       required: true
 

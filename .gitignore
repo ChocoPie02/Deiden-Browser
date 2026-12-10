@@ -44,9 +44,8 @@ yarn-error.log*
 # ============================================================================
 # Tauri runtime artifacts
 # ============================================================================
-# Wayfern Chromium binary + Camoufox Firefox binary. Downloaded at runtime
-# from upstream manifests on first launch; see deploy/sync/README.md and
-# src-tauri/src/camoufox.rs for the download pipeline.
+# Engine binaries of older versions (Wayfern, Camoufox); Fury downloads at
+# runtime into the app data folder.
 /src-tauri/binaries/wayfern/
 /src-tauri/binaries/camoufox/
 # xray-core proxy sidecar is downloaded at build time by

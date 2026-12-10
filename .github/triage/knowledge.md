@@ -5,8 +5,8 @@ Public facts only. The triage model reads this file and nothing else from the re
 ## Product
 
 - Donut Browser is a desktop app for macOS, Windows and Linux. It makes browser profiles and starts each one in its own browser window.
-- The browser engine is Wayfern, a Chromium fork from the same maintainer. A Wayfern problem is in scope here.
-- Other forks of Chromium or of Wayfern are not supported.
+- The browser engine is Fury, a Chromium-based anti-detect core. A Fury problem is in scope here.
+- Other forks of Chromium are not supported.
 - Each profile has its own fingerprint, cookies, extensions, and proxy or VPN.
 - Proxies: HTTP, HTTPS, HTTP over TLS, SOCKS4, SOCKS5, Shadowsocks, and Xray share links (VLESS, VMess, Trojan, Hysteria2). VLESS links with REALITY and the `xtls-rprx-vision` flow work. TUIC and AnyTLS are not supported. VPN: WireGuard. The full list is https://donutbrowser.com/docs/proxies.
 - Sync is optional. It uses Donut cloud or a `deiden-sync` server that the user hosts. Self-hosted sync is free.
@@ -20,7 +20,7 @@ Use these names in `areas`.
 
 - `profiles`: create, edit, import, groups, templates, statuses, trash, profile lock.
 - `launch`: a profile does not start, stops, or the browser download fails.
-- `wayfern`: page rendering, site compatibility, browser crashes, browser performance.
+- `fury`: page rendering, site compatibility, browser crashes, browser performance.
 - `fingerprint`: detection by a site or a test page, fingerprint values, cross-OS profiles.
 - `proxy`: proxies, Xray links, proxy check, DNS blocklists, traffic.
 - `vpn`: WireGuard.
@@ -37,7 +37,7 @@ Use these names in `areas`.
 Ask only for a fact that is absent from the issue and that changes what the maintainer does next.
 
 - `launch`: the exact error text. Whether a new profile with no proxy starts. Which antivirus, firewall, VPN client or device-management software runs on the computer.
-- `wayfern`: a public page or a small file that shows the problem. Whether the same page works in Chrome on the same computer. Whether it occurs in a new profile.
+- `fury`: a public page or a small file that shows the problem. Whether the same page works in Chrome on the same computer. Whether it occurs in a new profile.
 - `fingerprint`: the test page and the exact value or verdict it shows. Whether the profile uses a proxy, and of which kind (residential, datacenter, mobile). Whether the profile OS is the same as the computer OS.
 - `proxy`: the proxy protocol. Whether the proxy check in the app passes. Whether the same proxy works outside Donut (for example with curl). Whether the problem occurs with no proxy. Never ask for the proxy address or credentials.
 - `vpn`: whether the same WireGuard config connects in the WireGuard app. Whether the problem occurs with no VPN.
