@@ -144,9 +144,13 @@ pub struct ApiProfileFingerprintResponse {
 #[derive(Debug, Serialize, Deserialize, ToSchema)]
 pub struct CreateProfileRequest {
   pub name: String,
-  /// Browser engine. Must be `"wayfern"` (anti-detect Chromium). Any other
-  /// value (e.g. `"chromium"`) is rejected with 400.
+  /// Browser engine: `"wayfern"` or `"fury"` (anti-detect Chromium). Any
+  /// other value (e.g. `"chromium"`) is rejected with 400.
   pub browser: String,
+  /// Fury persona id (see the personas the app lists). Only with `"fury"`;
+  /// omit it for the first built-in persona. Each profile gets its own seed.
+  #[serde(default)]
+  pub fury_persona: Option<String>,
   /// Optional. Omit (or pass `"latest"`) to use the newest already-downloaded
   /// version of the chosen browser. A concrete version must already be
   /// downloaded; the create path does not fetch new versions.
@@ -1131,8 +1135,7 @@ impl ApiServer {
       .layer(middleware::from_fn_with_state(
         state.clone(),
         auth_middleware,
-      ))
-      .layer(middleware::from_fn(terms_check_middleware));
+      ));
 
     let api_for_v1 = api.clone();
     let app = Router::new()
@@ -1223,7 +1226,7 @@ fn local_mcp_session(headers: &HeaderMap) -> Option<&str> {
 
 /// The MCP Streamable HTTP transport, answered with plain JSON (no SSE):
 /// one JSON-RPC message per POST, the session id in `Mcp-Session-Id`.
-/// Behind the same bearer token and terms check as the REST API.
+/// Behind the same bearer token as the REST API.
 async fn local_mcp_post(
   headers: HeaderMap,
   Query(query): Query<LocalMcpQuery>,
@@ -1417,18 +1420,6 @@ fn build_v1_router() -> Router<ApiServerState> {
 }
 
 // Terms and Conditions check middleware
-async fn terms_check_middleware(
-  request: axum::extract::Request,
-  next: Next,
-) -> Result<Response, StatusCode> {
-  // Check if Wayfern terms have been accepted
-  if !crate::wayfern_terms::WayfernTermsManager::instance().is_terms_accepted() {
-    return Err(StatusCode::FORBIDDEN);
-  }
-
-  Ok(next.run(request).await)
-}
-
 // Authentication middleware
 async fn auth_middleware(
   State(state): State<ApiServerState>,
@@ -1893,8 +1884,10 @@ async fn get_profile_fingerprint_api(
 
 /// Create a profile.
 ///
-/// - `browser` must be `"wayfern"`; any other value is rejected
-///   with 400.
+/// - `browser` must be `"wayfern"` or `"fury"`; any other value is rejected
+///   with 400. A Fury profile runs the pinned Fury core, downloaded first when
+///   missing, takes its fingerprint from `fury_persona`, ignores `version`
+///   and refuses `wayfern_config`.
 /// - `version` is optional: omit it or pass `"latest"` to use the newest
 ///   already-downloaded version of that browser. The version must be present
 ///   locally (this endpoint does not download new versions); 400 if none is.
@@ -1917,7 +1910,7 @@ async fn get_profile_fingerprint_api(
   request_body = CreateProfileRequest,
   responses(
     (status = 200, description = "Profile created successfully", body = ApiProfileResponse),
-    (status = 400, description = "Invalid browser, invalid wayfern_config, invalid dns_server, or no downloaded version available"),
+    (status = 400, description = "Invalid browser, invalid wayfern_config or fury_persona, invalid dns_server, or no downloaded version available"),
     (status = 401, description = "Unauthorized"),
     (status = 402, description = "Selected proxy requires payment, or the plan does not include the fingerprint OS or custom launch arguments"),
     (status = 429, description = "Profile generation limit reached; the body carries retryAfterSeconds"),
@@ -1939,21 +1932,45 @@ async fn create_profile(
   // else up front — otherwise the profile is created with no fingerprint and an
   // unrecognized browser, then crashes with a 500 on /run. Mirrors the MCP
   // create_profile validation.
-  if request.browser != "wayfern" {
+  let is_fury = request.browser == "fury";
+  if request.browser != "wayfern" && !is_fury {
     return Err((
       StatusCode::BAD_REQUEST,
       format!(
-        "Invalid browser \"{}\". Must be \"wayfern\" (anti-detect Chromium).",
+        "Invalid browser \"{}\". Must be \"wayfern\" or \"fury\" (anti-detect Chromium).",
         request.browser
       ),
     ));
   }
+  if is_fury && request.wayfern_config.is_some() {
+    return Err((
+      StatusCode::BAD_REQUEST,
+      "wayfern_config does not apply to a Fury profile; pick a fury_persona".to_string(),
+    ));
+  }
+  if !is_fury && request.fury_persona.is_some() {
+    return Err((
+      StatusCode::BAD_REQUEST,
+      "fury_persona applies to a Fury profile only".to_string(),
+    ));
+  }
+  let fury_config = if is_fury {
+    Some(
+      crate::profile::manager::fury_config_for(request.fury_persona.as_deref())
+        .map_err(|e| (StatusCode::BAD_REQUEST, e))?,
+    )
+  } else {
+    None
+  };
 
   // Resolve the version. Omitted, empty, or "latest" means "newest version
   // already downloaded for this browser". The create path generates the
   // fingerprint by launching that binary, so the version must be present
   // locally — we don't fetch new versions here. 400 if none is downloaded.
   let version = match request.version.as_deref() {
+    _ if is_fury => crate::profile::manager::ready_fury_core(&state.app_handle)
+      .await
+      .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?,
     Some(v) if !v.is_empty() && v != "latest" => v.to_string(),
     _ => {
       let registry = crate::downloaded_browsers_registry::DownloadedBrowsersRegistry::instance();
@@ -2053,6 +2070,12 @@ async fn create_profile(
     .await
   {
     Ok(mut profile) => {
+      if let Some(config) = fury_config {
+        match crate::profile::manager::attach_fury_config(&profile, config) {
+          Ok(updated) => profile = updated,
+          Err(e) => return Err(manager_error_response(e)),
+        }
+      }
       if let Some(status_id) = request.status_id.clone().filter(|id| !id.is_empty()) {
         if let Err(e) =
           profile_manager.set_profiles_status(&[profile.id.to_string()], Some(status_id.clone()))
@@ -5658,10 +5681,10 @@ async fn agent_target_for(
     .into_iter()
     .find(|p| p.id.to_string() == id)
     .ok_or((StatusCode::NOT_FOUND, "profile not found".to_string()))?;
-  if profile.browser != "wayfern" {
+  if profile.browser != "wayfern" && profile.browser != "fury" {
     return Err((
       StatusCode::BAD_REQUEST,
-      "the agent endpoints drive Wayfern profiles only".to_string(),
+      "the agent endpoints drive Wayfern and Fury profiles only".to_string(),
     ));
   }
 

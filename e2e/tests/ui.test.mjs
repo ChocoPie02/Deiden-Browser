@@ -7765,7 +7765,7 @@ test("feedback goes from the More menu to the team, with the logs the person pre
         await app.waitFor(
           async () =>
             (await app.invoke("preview_feedback_logs")).includes(
-              "Donut started",
+              "Deiden started",
             ),
           { description: "this session's log in the excerpt" },
         );
@@ -7842,7 +7842,7 @@ test("feedback goes from the More menu to the team, with the logs the person pre
         await app.waitFor(
           () =>
             app.execute(
-              `return document.querySelector('[data-slot="feedback-logs-preview"]')?.value.includes("Donut started") ?? false;`,
+              `return document.querySelector('[data-slot="feedback-logs-preview"]')?.value.includes("Deiden started") ?? false;`,
             ),
           { description: "the log preview" },
         );
@@ -7905,7 +7905,7 @@ test("feedback goes from the More menu to the team, with the logs the person pre
         assert.equal(sent.body.email, "me@example.com");
         assert.equal(sent.body.locale, "en");
         assert.equal(typeof sent.body.appVersion, "string");
-        assert.ok(sent.body.logs.includes("Donut started"));
+        assert.ok(sent.body.logs.includes("Deiden started"));
         assert.equal(sent.body.profileId, profile.id);
         assert.ok(!JSON.stringify(sent.body).includes("Secret Shop Account"));
 

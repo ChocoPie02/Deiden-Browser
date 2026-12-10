@@ -70,12 +70,12 @@ function Read-Folder {
   }
 }
 
-# The newest "Donut started version=..." line of the app's own log.
+# The newest "Deiden started version=..." line of the app's own log.
 function Get-LoggedVersion([string]$Folder) {
   $logs = Get-ChildItem -LiteralPath (Join-Path $Folder 'logs') -Filter 'DeidenBrowser*.log' -ErrorAction SilentlyContinue |
     Sort-Object LastWriteTime -Descending
   foreach ($log in $logs) {
-    $found = Select-String -LiteralPath $log.FullName -Pattern 'Donut started version=(\S+)' | Select-Object -Last 1
+    $found = Select-String -LiteralPath $log.FullName -Pattern '(?:Deiden|Donut) started version=(\S+)' | Select-Object -Last 1
     if ($found) { return $found.Matches[0].Groups[1].Value }
   }
   return $null

@@ -5462,8 +5462,12 @@ impl McpServer {
             },
             "browser": {
               "type": "string",
-              "enum": ["wayfern"],
+              "enum": ["wayfern", "fury"],
               "description": "Browser engine to use"
+            },
+            "fury_persona": {
+              "type": "string",
+              "description": "Fury only: the built-in persona id to present (default: the first one)"
             },
             "proxy_id": {
               "type": "string",
@@ -9053,13 +9057,28 @@ impl McpServer {
         data: None,
       })?;
 
-    if browser != "wayfern" {
+    let is_fury = browser == "fury";
+    if browser != "wayfern" && !is_fury {
       return Err(McpError {
         code: -32602,
-        message: "browser must be 'wayfern'".to_string(),
+        message: "browser must be 'wayfern' or 'fury'".to_string(),
         data: None,
       });
     }
+    let fury_config = if is_fury {
+      Some(
+        crate::profile::manager::fury_config_for(
+          arguments.get("fury_persona").and_then(|v| v.as_str()),
+        )
+        .map_err(|e| McpError {
+          code: -32602,
+          message: e,
+          data: None,
+        })?,
+      )
+    } else {
+      None
+    };
 
     let proxy_id = arguments
       .get("proxy_id")
@@ -9082,15 +9101,19 @@ impl McpServer {
       })
     });
 
-    // Pick the latest downloaded version for this browser
+    // Pick the latest downloaded version for this browser; Fury runs its
+    // pinned core, downloaded below when missing.
     let registry = crate::downloaded_browsers_registry::DownloadedBrowsersRegistry::instance();
     let mut versions = registry.get_downloaded_versions(browser);
     versions.sort_by(|a, b| crate::api_client::compare_versions(b, a));
-    let version = versions.first().ok_or_else(|| McpError {
-      code: -32000,
-      message: format!("No downloaded version found for {browser}. Download it first."),
-      data: None,
-    })?;
+    let latest = versions.into_iter().next();
+    if !is_fury && latest.is_none() {
+      return Err(McpError {
+        code: -32000,
+        message: format!("No downloaded version found for {browser}. Download it first."),
+        data: None,
+      });
+    }
 
     // The guard is dropped before the await below. Binding `app_handle` as a
     // REFERENCE out of `inner` keeps the engine's single global mutex locked
@@ -9125,6 +9148,16 @@ impl McpServer {
         data: None,
       });
     }
+    let version = match (is_fury, latest) {
+      (true, _) => crate::profile::manager::ready_fury_core(&app_handle)
+        .await
+        .map_err(|e| McpError {
+          code: -32000,
+          message: format!("Fury core download failed: {e}"),
+          data: None,
+        })?,
+      (false, latest) => latest.unwrap_or_default(),
+    };
     let start_urls = arguments
       .get("start_urls")
       .and_then(|v| v.as_array())
@@ -9158,7 +9191,7 @@ impl McpServer {
         &app_handle,
         name,
         browser,
-        version,
+        &version,
         "stable",
         proxy_id,
         None,
@@ -9185,6 +9218,15 @@ impl McpServer {
           data: None,
         }
       })?;
+
+    if let Some(config) = fury_config {
+      profile =
+        crate::profile::manager::attach_fury_config(&profile, config).map_err(|e| McpError {
+          code: -32000,
+          message: format!("Profile created but its persona was not saved: {e}"),
+          data: None,
+        })?;
+    }
 
     if temporary {
       profile = ProfileManager::instance()
