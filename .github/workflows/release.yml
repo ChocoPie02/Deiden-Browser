@@ -148,18 +148,18 @@ jobs:
         run: |
           VERSION="${TAG#v}"
           REL="src-tauri/target/${{ matrix.target }}/release"
-          DIR="Deiden-Portable"
-          mkdir -p "$DIR/licenses"
-          cp "$REL/donutbrowser.exe" "$DIR/Deiden.exe"
-          cp "$REL/donut-proxy.exe" "$DIR/"
-          cp "$REL/deiden-mcp.exe" "$DIR/" 2>/dev/null || true
-          cp "src-tauri/binaries/xray-${{ matrix.target }}.exe" "$DIR/xray.exe"
-          cp "src-tauri/binaries/xray-LICENSE.txt" "$DIR/licenses/Xray-core-LICENSE.txt"
-          cp LICENSE "$DIR/licenses/Deiden-LICENSE.txt"
-          if [ -f "$REL/WebView2Loader.dll" ]; then cp "$REL/WebView2Loader.dll" "$DIR/"; fi
-          touch "$DIR/.portable"
+          PORTABLE_DIR="Deiden-Portable"
+          mkdir -p "$PORTABLE_DIR/licenses"
+          cp "$REL/donutbrowser.exe" "$PORTABLE_DIR/Deiden.exe"
+          cp "$REL/donut-proxy.exe" "$PORTABLE_DIR/"
+          cp "$REL/deiden-mcp.exe" "$PORTABLE_DIR/" 2>/dev/null || true
+          cp "src-tauri/binaries/xray-${{ matrix.target }}.exe" "$PORTABLE_DIR/xray.exe"
+          cp "src-tauri/binaries/xray-LICENSE.txt" "$PORTABLE_DIR/licenses/Xray-core-LICENSE.txt"
+          cp LICENSE "$PORTABLE_DIR/licenses/Deiden-LICENSE.txt"
+          if [ -f "$REL/WebView2Loader.dll" ]; then cp "$REL/WebView2Loader.dll" "$PORTABLE_DIR/"; fi
+          touch "$PORTABLE_DIR/.portable"
           ZIP="Deiden_${VERSION}_x64-portable.zip"
-          7z a "$ZIP" "$DIR"
+          7z a "$ZIP" "$PORTABLE_DIR"
           gh release upload "$TAG" "$ZIP" --clobber --repo "$GITHUB_REPOSITORY"
 
       - name: Set up Python for the DMG layout
