@@ -5206,16 +5206,12 @@ export function ProfilesDataTable({
                 {t("profiles.actionBar.enableSync")}
               </DropdownMenuItem>
             )}
-            <DropdownMenuItem
-              disabled={!cookieBotUnlocked}
-              onSelect={() => {
-                if (cookieBotUnlocked) handleBulkCookieBotEnrol();
-              }}
-            >
-              <LuMoon />
-              {t("cookieBot.actionBar.enrol")}
-              {!cookieBotUnlocked && <ProBadge />}
-            </DropdownMenuItem>
+            {cookieBotUnlocked && (
+              <DropdownMenuItem onSelect={handleBulkCookieBotEnrol}>
+                <LuMoon />
+                {t("cookieBot.actionBar.enrol")}
+              </DropdownMenuItem>
+            )}
             {onBulkDelete && (
               <>
                 <DropdownMenuSeparator />

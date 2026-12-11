@@ -247,6 +247,8 @@ export function FurySettingsForm({
     });
   const options = draft.launchOptions;
   const deviceLocked = readOnly || !editDevice;
+  // A device new on every launch has no session to continue (fury/manager.rs).
+  const randomized = options.randomize_fingerprint_on_launch === true;
 
   return (
     <div className="flex flex-col gap-4">
@@ -289,9 +291,9 @@ export function FurySettingsForm({
       />
       <OptionCheckbox
         id="profile-restore-session"
-        checked={options.restore_session !== false}
+        checked={options.restore_session !== false && !randomized}
         onChange={(value) => setOption("restore_session", value)}
-        disabled={readOnly}
+        disabled={readOnly || randomized}
         label={t("fingerprint.restoreSession")}
         description={t("fingerprint.restoreSessionDescription")}
       />

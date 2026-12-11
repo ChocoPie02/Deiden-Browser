@@ -194,7 +194,9 @@
       "trialExpired": "Đã hết hạn dùng thử",
       "trialExpiredDescription": "Sử dụng cá nhân vẫn miễn phí. Sử dụng thương mại cần giấy phép.",
       "subscriptionActive": "Gói {{plan}} đang hoạt động",
-      "subscriptionActiveDescription": "Đăng ký Deiden Browser của bạn đang hoạt động. Sử dụng thương mại được cấp phép trong thời hạn gói."
+      "subscriptionActiveDescription": "Đăng ký Deiden Browser của bạn đang hoạt động. Sử dụng thương mại được cấp phép trong thời hạn gói.",
+      "forkLicense": "Miễn phí cho mục đích cá nhân và thương mại",
+      "forkLicenseDescription": "Deiden Browser là mã nguồn mở theo AGPL-3.0. Nếu bạn chia sẻ phiên bản đã sửa đổi, hãy chia sẻ cả mã nguồn của nó."
     },
     "advanced": {
       "title": "Nâng cao",
@@ -2907,7 +2909,7 @@
     "vpns": "Mạng",
     "settings": "Cài đặt",
     "integrations": "Tích hợp",
-    "account": "Tài khoản",
+    "account": "Máy chủ",
     "import": "Nhập profile",
     "shortcuts": "Phím tắt",
     "cookieBot": "Cookie Bot",
@@ -3184,7 +3186,7 @@
       "personalTitle": "Sử dụng cá nhân",
       "personalDesc": "Miễn phí vĩnh viễn.",
       "commercialTitle": "Sử dụng thương mại",
-      "commercialDesc": "Miễn phí dùng thử 2 tuần. Sau đó, gói trả phí giúp dự án được duy trì và phát triển."
+      "commercialDesc": "Cũng miễn phí. Deiden là mã nguồn mở theo AGPL-3.0: nếu bạn chia sẻ phiên bản đã sửa đổi, hãy chia sẻ cả mã nguồn của nó."
     },
     "progress": "Tiến độ thiết lập"
   },

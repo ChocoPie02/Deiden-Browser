@@ -194,7 +194,9 @@
       "trialExpired": "トライアル期限切れ",
       "trialExpiredDescription": "個人利用は引き続き無料です。商用利用にはライセンスが必要です。",
       "subscriptionActive": "{{plan}} プランが有効です",
-      "subscriptionActiveDescription": "Deiden Browser のサブスクリプションが有効です。プランの期間中、商用利用がライセンスされます。"
+      "subscriptionActiveDescription": "Deiden Browser のサブスクリプションが有効です。プランの期間中、商用利用がライセンスされます。",
+      "forkLicense": "個人利用も商用利用も無料",
+      "forkLicenseDescription": "Deiden Browser は AGPL-3.0 のオープンソースです。改変版を配布する場合は、そのソースコードも公開してください。"
     },
     "advanced": {
       "title": "詳細設定",
@@ -2907,7 +2909,7 @@
     "vpns": "ネットワーク",
     "settings": "設定",
     "integrations": "連携",
-    "account": "アカウント",
+    "account": "サーバー",
     "import": "プロファイルをインポート",
     "shortcuts": "キーボードショートカット",
     "cookieBot": "Cookie Bot",
@@ -3184,7 +3186,7 @@
       "personalTitle": "個人利用",
       "personalDesc": "永久に無料です。",
       "commercialTitle": "商用利用",
-      "commercialDesc": "2週間の評価期間は無料です。その後は有料プランが必要で、これによりプロジェクトの維持と発展が支えられます。"
+      "commercialDesc": "こちらも無料です。Deiden は AGPL-3.0 のオープンソースです。改変版を配布する場合は、そのソースコードも公開してください。"
     },
     "progress": "セットアップの進行状況"
   },
