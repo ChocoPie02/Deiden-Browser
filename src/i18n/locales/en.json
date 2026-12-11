@@ -1466,7 +1466,9 @@
     "launchArgsSkipped": "Custom launch arguments were not used for {{profile}}. {{reason}}",
     "furyPersonaDescription": "The device sites see: a built-in persona, with a seed of this profile's own. A new persona comes with a new seed.",
     "newSeed": "New device",
-    "newSeedDescription": "Give this profile a new seed for its persona: new canvas, WebGL and audio noise. Sites see a different device; cookies and logins stay."
+    "newSeedDescription": "Give this profile a new seed for its persona: new canvas, WebGL and audio noise. Sites see a different device; cookies and logins stay.",
+    "personaScreen": "Use the persona's screen size",
+    "personaScreenDescription": "Pages read the persona's screen size and pixel ratio instead of this monitor's. Off by default: some fingerprint checks flag a screen that is not the real one."
   },
   "warnings": {
     "windowResizeTitle": "Custom Window Dimensions",

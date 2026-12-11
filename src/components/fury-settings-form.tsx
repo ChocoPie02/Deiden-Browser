@@ -55,6 +55,7 @@ export async function saveFurySettings(
     "block_images",
     "block_webgl",
     "restore_session",
+    "persona_screen",
   ] as const) {
     if (
       options[key] !== undefined &&
@@ -288,6 +289,14 @@ export function FurySettingsForm({
         disabled={deviceLocked}
         label={t("fingerprint.generateRandomOnLaunch")}
         description={t("fingerprint.generateRandomDescription")}
+      />
+      <OptionCheckbox
+        id="profile-persona-screen"
+        checked={options.persona_screen === true}
+        onChange={(value) => setOption("persona_screen", value)}
+        disabled={deviceLocked}
+        label={t("fingerprint.personaScreen")}
+        description={t("fingerprint.personaScreenDescription")}
       />
       <OptionCheckbox
         id="profile-restore-session"

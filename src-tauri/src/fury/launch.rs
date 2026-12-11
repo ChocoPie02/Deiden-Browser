@@ -71,6 +71,7 @@ pub fn core_config(
   config: &FuryConfig,
   ctx: &ProfileContext,
   exit_ip: Option<&str>,
+  persona_screen: bool,
 ) -> Result<Value, String> {
   let problems = super::persona::validate(&config.persona);
   if !problems.is_empty() {
@@ -84,11 +85,29 @@ pub fn core_config(
     error("FURY_PERSONA_INVALID", &problems)
   })?;
   let mut core = persona.derive_core_config(config.seed.max(1), ctx);
-  fury_shared::overrides::MachineOverrides::default().apply_config(&mut core);
+  machine_overrides(&persona, persona_screen).apply_config(&mut core);
   add_webrtc_exit(&mut core, exit_ip);
   fury_shared::fingerprint::check_core_config(&core)
     .map_err(|problems| error("FURY_CORE_CONFIG_INVALID", &problems))?;
   Ok(core)
+}
+
+/// Fury's pins for this launch. With no screen pinned a desktop profile
+/// reports the monitor it runs on (Fury's default: fingerprint checks flag a
+/// screen that is not the real one); `persona_screen` pins the persona's.
+fn machine_overrides(
+  persona: &Persona,
+  persona_screen: bool,
+) -> fury_shared::overrides::MachineOverrides {
+  let screen = persona_screen.then_some(fury_shared::overrides::ScreenOverride {
+    width: persona.screen.width,
+    height: persona.screen.height,
+    device_pixel_ratio: persona.screen.device_pixel_ratio,
+  });
+  fury_shared::overrides::MachineOverrides {
+    screen,
+    ..Default::default()
+  }
 }
 
 /// Patch 0071: the exit address a page's srflx candidate carries, and a fresh
@@ -377,10 +396,10 @@ mod tests {
     for persona in builtin_personas() {
       let id = persona.id.clone();
       let config = FuryConfig::new(persona);
-      let core = core_config(&config, &ctx, None).unwrap_or_else(|e| panic!("{id}: {e}"));
+      let core = core_config(&config, &ctx, None, false).unwrap_or_else(|e| panic!("{id}: {e}"));
       assert_eq!(
         core,
-        core_config(&config, &ctx, None).unwrap(),
+        core_config(&config, &ctx, None, false).unwrap(),
         "{id} is stable"
       );
     }
@@ -397,6 +416,7 @@ mod tests {
       },
       &ctx,
       None,
+      false,
     )
     .unwrap();
     let b = core_config(
@@ -406,6 +426,7 @@ mod tests {
       },
       &ctx,
       None,
+      false,
     )
     .unwrap();
     assert_ne!(a, b);
@@ -419,16 +440,37 @@ mod tests {
       },
       &ctx,
       None,
+      false,
     )
     .unwrap_err();
     assert!(err.contains("FURY_PERSONA_INVALID"), "{err}");
   }
 
   #[test]
+  fn the_screen_is_the_monitor_unless_the_persona_screen_is_pinned() {
+    let ctx = profile_context(&ExitFacts::default());
+    let config = FuryConfig::new(builtin_personas().remove(0));
+    let real = core_config(&config, &ctx, None, false).unwrap();
+    assert_eq!(real["screen"]["size"], "real");
+    assert!(real["screen"].get("width").is_none());
+
+    let pinned = core_config(&config, &ctx, None, true).unwrap();
+    assert!(pinned["screen"].get("size").is_none());
+    assert_eq!(
+      pinned["screen"]["width"].as_u64(),
+      Some(u64::from(config.persona.screen.width))
+    );
+    assert_eq!(
+      pinned["screen"]["height"].as_u64(),
+      Some(u64::from(config.persona.screen.height))
+    );
+  }
+
+  #[test]
   fn webrtc_gets_an_ipv4_exit_only() {
     let ctx = profile_context(&ExitFacts::default());
     let config = FuryConfig::new(builtin_personas().remove(0));
-    let with = core_config(&config, &ctx, Some("203.0.113.7")).unwrap();
+    let with = core_config(&config, &ctx, Some("203.0.113.7"), false).unwrap();
     if with.get("webrtc").is_some() {
       assert_eq!(with["webrtc"]["publicIp"], "203.0.113.7");
       assert!(with["webrtc"]["hostName"]
@@ -436,7 +478,7 @@ mod tests {
         .unwrap()
         .ends_with(".local"));
     }
-    let v6 = core_config(&config, &ctx, Some("2001:db8::1")).unwrap();
+    let v6 = core_config(&config, &ctx, Some("2001:db8::1"), false).unwrap();
     assert!(v6["webrtc"].get("publicIp").is_none());
   }
 

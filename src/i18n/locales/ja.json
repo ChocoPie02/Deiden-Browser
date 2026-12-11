@@ -1466,7 +1466,9 @@
     "launchArgsSkipped": "{{profile}} ではカスタム起動引数が使われませんでした。{{reason}}",
     "furyPersonaDescription": "サイトに見えるデバイス：組み込みのペルソナと、このプロフィール専用のシード。ペルソナを変えるとシードも新しくなります。",
     "newSeed": "新しいデバイス",
-    "newSeedDescription": "このプロフィールのペルソナに新しいシードを与えます：canvas、WebGL、オーディオのノイズが変わります。サイトには別のデバイスに見え、Cookie とログインは残ります。"
+    "newSeedDescription": "このプロフィールのペルソナに新しいシードを与えます：canvas、WebGL、オーディオのノイズが変わります。サイトには別のデバイスに見え、Cookie とログインは残ります。",
+    "personaScreen": "ペルソナの画面サイズを使う",
+    "personaScreenDescription": "ページはこのモニターではなく、ペルソナの画面サイズとピクセル比を読み取ります。既定ではオフです。実際と異なる画面を検出するフィンガープリント検査があるためです。"
   },
   "warnings": {
     "windowResizeTitle": "カスタムウィンドウサイズ",

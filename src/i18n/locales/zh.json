@@ -1466,7 +1466,9 @@
     "launchArgsSkipped": "{{profile}} 未使用自定义启动参数。{{reason}}",
     "furyPersonaDescription": "网站看到的设备：一个内置人设，配有此配置文件自己的种子。换新人设时种子也会更换。",
     "newSeed": "新设备",
-    "newSeedDescription": "为此配置文件的人设换一个新种子：新的 canvas、WebGL 和音频噪声。网站会看到另一台设备；Cookie 和登录状态保留。"
+    "newSeedDescription": "为此配置文件的人设换一个新种子：新的 canvas、WebGL 和音频噪声。网站会看到另一台设备；Cookie 和登录状态保留。",
+    "personaScreen": "使用角色的屏幕尺寸",
+    "personaScreenDescription": "页面读取角色的屏幕尺寸和像素比，而不是这台显示器的。默认关闭：一些指纹检测会识别出不是真实的屏幕。"
   },
   "warnings": {
     "windowResizeTitle": "自定义窗口尺寸",

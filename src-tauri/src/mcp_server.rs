@@ -5297,7 +5297,7 @@ impl McpServer {
             },
             "patch": {
               "type": "object",
-              "description": "The change. Keys: status_id, tags_add, tags_remove, note, group_id, extension_group_id, dns_blocklist, dns_server, proxy_bypass_rules, start_urls, launch_hook, clear_on_close, randomize_fingerprint_on_launch, webrtc_mode (auto|tcp_only|block), block_images, block_webgl, restore_session, new_device (true makes the next launch generate a new device)."
+              "description": "The change. Keys: status_id, tags_add, tags_remove, note, group_id, extension_group_id, dns_blocklist, dns_server, proxy_bypass_rules, start_urls, launch_hook, clear_on_close, randomize_fingerprint_on_launch, webrtc_mode (auto|tcp_only|block), block_images, block_webgl, restore_session, persona_screen, new_device (true makes the next launch generate a new device)."
             }
           },
           "required": ["profile_ids", "patch"]
@@ -5746,6 +5746,10 @@ impl McpServer {
             "restore_session": {
               "type": "boolean",
               "description": "Reopen the windows and tabs of the last session (default: true)"
+            },
+            "persona_screen": {
+              "type": "boolean",
+              "description": "Report the persona's screen size and pixel ratio instead of the real monitor's (default: false, the real monitor)"
             },
             "block_images": {
               "type": "boolean",
@@ -10575,6 +10579,7 @@ impl McpServer {
       new_device: flag("new_seed").unwrap_or(false),
       randomize_fingerprint_on_launch: flag("randomize_fingerprint_on_launch"),
       restore_session: flag("restore_session"),
+      persona_screen: flag("persona_screen"),
       block_images: flag("block_images"),
       block_webgl: flag("block_webgl"),
       ..Default::default()
@@ -15820,6 +15825,7 @@ mod tests {
       "fury_persona",
       "new_seed",
       "restore_session",
+      "persona_screen",
       "block_images",
       "block_webgl",
     ] {

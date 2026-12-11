@@ -1466,7 +1466,9 @@
     "launchArgsSkipped": "Die eigenen Startargumente wurden für {{profile}} nicht verwendet. {{reason}}",
     "furyPersonaDescription": "Das Gerät, das Websites sehen: eine eingebaute Persona mit einem eigenen Seed dieses Profils. Eine neue Persona bringt einen neuen Seed mit.",
     "newSeed": "Neues Gerät",
-    "newSeedDescription": "Gibt diesem Profil einen neuen Seed für seine Persona: neues Canvas-, WebGL- und Audio-Rauschen. Websites sehen ein anderes Gerät; Cookies und Anmeldungen bleiben."
+    "newSeedDescription": "Gibt diesem Profil einen neuen Seed für seine Persona: neues Canvas-, WebGL- und Audio-Rauschen. Websites sehen ein anderes Gerät; Cookies und Anmeldungen bleiben.",
+    "personaScreen": "Bildschirmgröße der Persona verwenden",
+    "personaScreenDescription": "Seiten lesen Bildschirmgröße und Pixelverhältnis der Persona statt die dieses Monitors. Standardmäßig aus: Manche Fingerprint-Prüfungen erkennen einen Bildschirm, der nicht der echte ist."
   },
   "warnings": {
     "windowResizeTitle": "Benutzerdefinierte Fenstergröße",

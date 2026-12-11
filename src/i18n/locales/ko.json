@@ -1466,7 +1466,9 @@
     "launchArgsSkipped": "{{profile}}에 사용자 지정 실행 인수가 적용되지 않았습니다. {{reason}}",
     "furyPersonaDescription": "사이트가 보는 기기: 이 프로필 고유의 시드를 가진 내장 페르소나입니다. 새 페르소나를 고르면 시드도 새로 바뀝니다.",
     "newSeed": "새 기기",
-    "newSeedDescription": "이 프로필의 페르소나에 새 시드를 줍니다: 캔버스, WebGL, 오디오 노이즈가 바뀝니다. 사이트에는 다른 기기로 보이며 쿠키와 로그인은 유지됩니다."
+    "newSeedDescription": "이 프로필의 페르소나에 새 시드를 줍니다: 캔버스, WebGL, 오디오 노이즈가 바뀝니다. 사이트에는 다른 기기로 보이며 쿠키와 로그인은 유지됩니다.",
+    "personaScreen": "페르소나의 화면 크기 사용",
+    "personaScreenDescription": "페이지가 이 모니터 대신 페르소나의 화면 크기와 픽셀 비율을 읽습니다. 기본값은 꺼짐입니다. 일부 지문 검사는 실제가 아닌 화면을 잡아냅니다."
   },
   "warnings": {
     "windowResizeTitle": "사용자 지정 창 크기",

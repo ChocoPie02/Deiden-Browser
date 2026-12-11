@@ -217,6 +217,7 @@ impl TemplateSettings {
       block_images: self.launch_options.block_images,
       block_webgl: self.launch_options.block_webgl,
       restore_session: self.launch_options.restore_session,
+      persona_screen: self.launch_options.persona_screen,
       ..Default::default()
     }
   }

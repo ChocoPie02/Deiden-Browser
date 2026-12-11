@@ -54,6 +54,8 @@ pub struct ProfilePatch {
   pub block_webgl: Option<bool>,
   #[serde(default)]
   pub restore_session: Option<bool>,
+  #[serde(default)]
+  pub persona_screen: Option<bool>,
   /// A built-in Fury persona id. A profile that changes persona gets a new
   /// seed with it.
   #[serde(default)]
@@ -214,6 +216,9 @@ impl ProfilePatch {
     }
     if let Some(restore) = self.restore_session {
       options.restore_session = Some(restore);
+    }
+    if let Some(screen) = self.persona_screen {
+      options.persona_screen = Some(screen);
     }
     if let Some(id) = &self.fury_persona {
       let current = profile.fury_config.as_ref().map(|c| c.persona.id.as_str());

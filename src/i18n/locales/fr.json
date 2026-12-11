@@ -1477,7 +1477,9 @@
     "launchArgsSkipped": "Les arguments de lancement personnalisés n'ont pas été utilisés pour {{profile}}. {{reason}}",
     "furyPersonaDescription": "L'appareil que voient les sites : une persona intégrée, avec une graine propre à ce profil. Une nouvelle persona apporte une nouvelle graine.",
     "newSeed": "Nouvel appareil",
-    "newSeedDescription": "Donne à ce profil une nouvelle graine pour sa persona : nouveau bruit canvas, WebGL et audio. Les sites voient un autre appareil ; les cookies et connexions restent."
+    "newSeedDescription": "Donne à ce profil une nouvelle graine pour sa persona : nouveau bruit canvas, WebGL et audio. Les sites voient un autre appareil ; les cookies et connexions restent.",
+    "personaScreen": "Utiliser la taille d'écran de la persona",
+    "personaScreenDescription": "Les pages lisent la taille d'écran et le ratio de pixels de la persona au lieu de ceux de cet écran. Désactivé par défaut : certains contrôles d'empreinte repèrent un écran qui n'est pas le vrai."
   },
   "warnings": {
     "windowResizeTitle": "Dimensions de fenêtre personnalisées",
