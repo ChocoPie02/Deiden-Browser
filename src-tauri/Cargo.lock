@@ -1695,7 +1695,7 @@ dependencies = [
 
 [[package]]
 name = "donutbrowser"
-version = "1.0.1"
+version = "1.0.1-beta.1"
 dependencies = [
  "aes",
  "aes-gcm",

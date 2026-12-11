@@ -34,8 +34,8 @@ Websites link accounts that come from the same device, and then one ban can take
 <!-- install-links-start -->
 | OS | Package | Download |
 |---|---|---|
-| Windows x64 | Installer or portable ZIP | [Latest release](https://github.com/ChocoPie02/Deiden-Browser/releases/latest) |
-| macOS Apple silicon | DMG | [Latest release](https://github.com/ChocoPie02/Deiden-Browser/releases/latest) |
+| Windows x64 | Installer or portable ZIP | [Releases](https://github.com/ChocoPie02/Deiden-Browser/releases) |
+| macOS Apple silicon | DMG | [Releases](https://github.com/ChocoPie02/Deiden-Browser/releases) |
 
 The builds are not code-signed yet: Windows SmartScreen and macOS Gatekeeper warn the first time. There is no Linux build, because Fury ships for Windows and macOS only; build from source (below) to run the app on Linux without an engine.
 <!-- install-links-end -->

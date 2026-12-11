@@ -1,6 +1,8 @@
 name: Release
 
-# A stable Deiden release from a `v*` tag: the Windows installer and portable
+# A Deiden release from a `v*` tag. A tag with a pre-release part
+# (v1.0.1-beta.1) becomes a GitHub pre-release, which the app's stable update
+# check (releases/latest) never offers: the Windows installer and portable
 # ZIP, the macOS (Apple silicon) DMG, and SHA256SUMS.txt, which the app updater
 # checks every download against. Fury, the only engine, ships for Windows and
 # macOS, so there is no Linux build yet. The builds are not code-signed:
@@ -58,9 +60,12 @@ jobs:
             echo "Release notes $NOTES are missing"
             exit 1
           fi
+          PRERELEASE=()
+          if [[ "$TAG" == *-* ]]; then PRERELEASE=(--prerelease); fi
           gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 ||
             gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft \
-              --verify-tag --title "Deiden Browser $TAG" --notes-file "$NOTES"
+              "${PRERELEASE[@]}" --verify-tag --title "Deiden Browser $TAG" \
+              --notes-file "$NOTES"
 
   build:
     name: Build ${{ matrix.name }}
@@ -224,4 +229,9 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ github.ref_name }}
-        run: gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --latest
+        run: |
+          if [[ "$TAG" == *-* ]]; then
+            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --prerelease --latest=false
+          else
+            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --latest
+          fi
