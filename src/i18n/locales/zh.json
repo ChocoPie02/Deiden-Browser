@@ -194,7 +194,9 @@
       "trialExpired": "试用期已过期",
       "trialExpiredDescription": "个人使用仍然免费。商业使用需要许可证。",
       "subscriptionActive": "{{plan}} 套餐已生效",
-      "subscriptionActiveDescription": "您的 Deiden Browser 订阅已激活。在订阅有效期内允许商业使用。"
+      "subscriptionActiveDescription": "您的 Deiden Browser 订阅已激活。在订阅有效期内允许商业使用。",
+      "forkLicense": "个人和商业使用均免费",
+      "forkLicenseDescription": "Deiden Browser 以 AGPL-3.0 开源。如果你分发修改后的版本，也请公开其源代码。"
     },
     "advanced": {
       "title": "高级",
@@ -2907,7 +2909,7 @@
     "vpns": "网络",
     "settings": "设置",
     "integrations": "集成",
-    "account": "账户",
+    "account": "服务器",
     "import": "导入配置文件",
     "shortcuts": "键盘快捷键",
     "cookieBot": "Cookie Bot",
@@ -3184,7 +3186,7 @@
       "personalTitle": "个人使用",
       "personalDesc": "永久免费。",
       "commercialTitle": "商业使用",
-      "commercialDesc": "在 2 周评估期内免费。之后需要付费方案，这有助于本项目的持续维护与发展。"
+      "commercialDesc": "同样免费。Deiden 以 AGPL-3.0 开源：如果你分发修改后的版本，也请公开其源代码。"
     },
     "progress": "设置进度"
   },

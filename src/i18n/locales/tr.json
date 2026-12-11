@@ -194,7 +194,9 @@
       "trialExpired": "Deneme süresi doldu",
       "trialExpiredDescription": "Kişisel kullanım ücretsiz kalır. Ticari kullanım lisans gerektirir.",
       "subscriptionActive": "{{plan}} planı etkin",
-      "subscriptionActiveDescription": "Deiden Browser aboneliğiniz etkin. Ticari kullanım, planınızın süresi boyunca lisanslıdır."
+      "subscriptionActiveDescription": "Deiden Browser aboneliğiniz etkin. Ticari kullanım, planınızın süresi boyunca lisanslıdır.",
+      "forkLicense": "Kişisel ve ticari kullanım için ücretsiz",
+      "forkLicenseDescription": "Deiden Browser, AGPL-3.0 lisanslı açık kaynaktır. Değiştirilmiş bir sürümü paylaşırsanız kaynak kodunu da paylaşın."
     },
     "advanced": {
       "title": "Gelişmiş",
@@ -2907,7 +2909,7 @@
     "vpns": "Ağ",
     "settings": "Ayarlar",
     "integrations": "Entegrasyonlar",
-    "account": "Hesap",
+    "account": "Sunucu",
     "import": "Profil içe aktar",
     "shortcuts": "Klavye kısayolları",
     "cookieBot": "Cookie Bot",
@@ -3184,7 +3186,7 @@
       "personalTitle": "Kişisel kullanım",
       "personalDesc": "Sonsuza dek ücretsiz.",
       "commercialTitle": "Ticari kullanım",
-      "commercialDesc": "2 haftalık değerlendirme için ücretsiz. Sonrasında ücretli bir plan, projenin bakımını ve gelişimini sürdürmesini sağlar."
+      "commercialDesc": "Bu da ücretsiz. Deiden, AGPL-3.0 lisanslı açık kaynaktır: değiştirilmiş bir sürümü paylaşırsanız kaynak kodunu da paylaşın."
     },
     "progress": "Kurulum ilerlemesi"
   },

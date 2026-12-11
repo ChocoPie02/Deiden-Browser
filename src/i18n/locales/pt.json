@@ -194,7 +194,9 @@
       "trialExpired": "Teste expirado",
       "trialExpiredDescription": "O uso pessoal continua gratuito. O uso comercial requer uma licença.",
       "subscriptionActive": "O plano {{plan}} está ativo",
-      "subscriptionActiveDescription": "Sua assinatura do Deiden Browser está ativa. O uso comercial está licenciado enquanto seu plano estiver vigente."
+      "subscriptionActiveDescription": "Sua assinatura do Deiden Browser está ativa. O uso comercial está licenciado enquanto seu plano estiver vigente.",
+      "forkLicense": "Gratuito para uso pessoal e comercial",
+      "forkLicenseDescription": "O Deiden Browser é código aberto sob AGPL-3.0. Se compartilhar uma versão modificada, compartilhe também o código-fonte."
     },
     "advanced": {
       "title": "Avançado",
@@ -2926,7 +2928,7 @@
     "vpns": "Rede",
     "settings": "Configurações",
     "integrations": "Integrações",
-    "account": "Conta",
+    "account": "Servidor",
     "import": "Importar perfil",
     "shortcuts": "Atalhos de teclado",
     "cookieBot": "Cookie Bot",
@@ -3203,7 +3205,7 @@
       "personalTitle": "Uso pessoal",
       "personalDesc": "Gratuito para sempre.",
       "commercialTitle": "Uso comercial",
-      "commercialDesc": "Gratuito durante uma avaliação de 2 semanas. Depois, um plano pago mantém o projeto ativo e próspero."
+      "commercialDesc": "Também gratuito. O Deiden é código aberto sob AGPL-3.0: se compartilhar uma versão modificada, compartilhe também o código-fonte."
     },
     "progress": "Progresso da configuração"
   },
