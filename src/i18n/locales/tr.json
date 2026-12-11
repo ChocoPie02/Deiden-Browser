@@ -1466,7 +1466,9 @@
     "launchArgsSkipped": "{{profile}} için özel başlatma argümanları kullanılmadı. {{reason}}",
     "furyPersonaDescription": "Sitelerin gördüğü cihaz: bu profile özgü bir tohumla yerleşik bir persona. Yeni bir persona yeni bir tohumla gelir.",
     "newSeed": "Yeni cihaz",
-    "newSeedDescription": "Bu profilin personasına yeni bir tohum verir: yeni canvas, WebGL ve ses gürültüsü. Siteler farklı bir cihaz görür; çerezler ve oturumlar kalır."
+    "newSeedDescription": "Bu profilin personasına yeni bir tohum verir: yeni canvas, WebGL ve ses gürültüsü. Siteler farklı bir cihaz görür; çerezler ve oturumlar kalır.",
+    "personaScreen": "Personanın ekran boyutunu kullan",
+    "personaScreenDescription": "Sayfalar bu monitörünkü yerine personanın ekran boyutunu ve piksel oranını okur. Varsayılan olarak kapalı: bazı parmak izi kontrolleri gerçek olmayan bir ekranı yakalar."
   },
   "warnings": {
     "windowResizeTitle": "Özel Pencere Boyutları",

@@ -147,7 +147,12 @@ pub async fn launch(request: FuryLaunch<'_>) -> Result<BrowserLaunchResult, Stri
   let stored = profile.fury_config.as_ref().ok_or_else(persona_missing)?;
   let config = launch::launch_config(stored, &profile.launch_options);
   let ctx = launch::profile_context(request.exit);
-  let core = launch::core_config(&config, &ctx, request.exit.ip.as_deref())?;
+  let core = launch::core_config(
+    &config,
+    &ctx,
+    request.exit.ip.as_deref(),
+    profile.launch_options.persona_screen == Some(true),
+  )?;
 
   let port = match request.remote_debugging_port {
     Some(port) => port,

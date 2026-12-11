@@ -1466,7 +1466,9 @@
     "launchArgsSkipped": "Các tham số khởi chạy tùy chỉnh không được dùng cho {{profile}}. {{reason}}",
     "furyPersonaDescription": "Thiết bị mà trang web nhìn thấy: một persona tích hợp, với seed riêng của hồ sơ này. Persona mới đi kèm seed mới.",
     "newSeed": "Thiết bị mới",
-    "newSeedDescription": "Cấp cho hồ sơ này một seed mới cho persona của nó: nhiễu canvas, WebGL và âm thanh mới. Trang web thấy một thiết bị khác; cookie và phiên đăng nhập vẫn giữ."
+    "newSeedDescription": "Cấp cho hồ sơ này một seed mới cho persona của nó: nhiễu canvas, WebGL và âm thanh mới. Trang web thấy một thiết bị khác; cookie và phiên đăng nhập vẫn giữ.",
+    "personaScreen": "Dùng kích thước màn hình của persona",
+    "personaScreenDescription": "Trang web đọc kích thước màn hình và tỉ lệ điểm ảnh của persona thay vì của màn hình này. Mặc định tắt: một số kiểm tra dấu vân tay phát hiện màn hình không phải màn hình thật."
   },
   "warnings": {
     "windowResizeTitle": "Kích thước cửa sổ tùy chỉnh",

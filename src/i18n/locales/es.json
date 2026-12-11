@@ -1477,7 +1477,9 @@
     "launchArgsSkipped": "No se usaron los argumentos de inicio personalizados de {{profile}}. {{reason}}",
     "furyPersonaDescription": "El dispositivo que ven los sitios: una persona integrada, con una semilla propia de este perfil. Una persona nueva trae una semilla nueva.",
     "newSeed": "Dispositivo nuevo",
-    "newSeedDescription": "Da a este perfil una semilla nueva para su persona: nuevo ruido de canvas, WebGL y audio. Los sitios ven otro dispositivo; las cookies y sesiones se conservan."
+    "newSeedDescription": "Da a este perfil una semilla nueva para su persona: nuevo ruido de canvas, WebGL y audio. Los sitios ven otro dispositivo; las cookies y sesiones se conservan.",
+    "personaScreen": "Usar el tamaño de pantalla de la persona",
+    "personaScreenDescription": "Las páginas leen el tamaño de pantalla y la proporción de píxeles de la persona en lugar de los de este monitor. Desactivado por defecto: algunas comprobaciones de huella detectan una pantalla que no es la real."
   },
   "warnings": {
     "windowResizeTitle": "Dimensiones de ventana personalizadas",

@@ -193,6 +193,7 @@ class ProfilePatch(TypedDict, total=False):
     block_images: bool
     block_webgl: bool
     restore_session: bool
+    persona_screen: bool
     new_device: bool
 
 

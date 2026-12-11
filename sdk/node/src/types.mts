@@ -123,6 +123,8 @@ export interface ProfilePatch {
   block_images?: boolean;
   block_webgl?: boolean;
   restore_session?: boolean;
+  /** Report the persona's screen instead of the real monitor (default false). */
+  persona_screen?: boolean;
   /** Drop the stored device, so the next launch generates a new one. */
   new_device?: boolean;
 }

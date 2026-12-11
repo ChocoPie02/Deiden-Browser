@@ -44,6 +44,10 @@ pub struct LaunchOptions {
   /// tabs. `None` is on.
   #[serde(default, skip_serializing_if = "Option::is_none")]
   pub restore_session: Option<bool>,
+  /// Report the persona's screen (size, usable area, pixel ratio) instead of
+  /// the monitor the browser runs on. `None` is the monitor, Fury's default.
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub persona_screen: Option<bool>,
 }
 
 impl LaunchOptions {

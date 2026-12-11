@@ -605,6 +605,8 @@ export interface LaunchOptions {
   block_webgl?: boolean;
   /** Reopen the last session's windows and tabs (default true). */
   restore_session?: boolean;
+  /** Report the persona's screen instead of the real monitor (default false). */
+  persona_screen?: boolean;
 }
 
 // Synchronizer types
