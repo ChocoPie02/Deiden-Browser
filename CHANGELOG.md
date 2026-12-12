@@ -1,6 +1,21 @@
 # Changelog
 
 
+## v1.0.1-beta.2 (2026-12-13)
+
+Second beta of v1.0.1, published as a pre-release. See [docs/releases/v1.0.1-beta.2.md](docs/releases/v1.0.1-beta.2.md).
+
+### Features
+
+- optional persona screen size per Fury profile (`persona_screen`)
+
+### Bug Fixes
+
+- licensing copy describes AGPL-3.0; the commercial trial text is gone
+- Server page window title
+- locked Cookie Bot enrol item hidden
+- session restore off while the fingerprint is randomized on launch
+
 ## v1.0.1-beta.1 (2026-12-11)
 
 First Deiden release, a beta published as a pre-release, forked from Donut Browser v0.37.0. See [docs/releases/v1.0.1-beta.1.md](docs/releases/v1.0.1-beta.1.md).
