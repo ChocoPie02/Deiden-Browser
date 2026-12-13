@@ -97,6 +97,8 @@ export function serveS3Args({ dataDir, address, accessKey, secretKey }) {
     `${accessKey},${secretKey}`,
     "--force-path-style",
     "--vfs-cache-mode",
-    "writes",
+    // On Windows the write cache can leave an overwritten object empty
+    // (a 0-byte manifest.json) or lose a fresh one, so it writes through.
+    process.platform === "win32" ? "off" : "writes",
   ];
 }

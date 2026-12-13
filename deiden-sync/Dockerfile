@@ -29,6 +29,6 @@ RUN apk add --no-cache ca-certificates \
 COPY --from=builder /deiden-sync /usr/local/bin/deiden-sync
 # A .env here is read at startup, as before.
 WORKDIR /app
-EXPOSE 12342
+EXPOSE 3929
 USER donut
 CMD ["deiden-sync"]

@@ -236,6 +236,18 @@ impl Drop for Server {
   }
 }
 
+/// Windows cannot open a socket (os error 10106) without `SystemRoot`, so a
+/// cleared environment keeps the few variables the OS itself needs.
+fn windows_base_env() -> Vec<(String, String)> {
+  if !cfg!(windows) {
+    return Vec::new();
+  }
+  ["SystemRoot", "SYSTEMROOT", "WINDIR", "TEMP", "TMP"]
+    .iter()
+    .filter_map(|k| std::env::var(k).ok().map(|v| (k.to_string(), v)))
+    .collect()
+}
+
 fn spawn(args: &[&str], env: &[(String, String)]) -> Child {
   // A directory without a `.env`, so a developer's file cannot leak in.
   let dir = std::env::temp_dir().join("deiden-sync-test-cwd");
@@ -243,6 +255,7 @@ fn spawn(args: &[&str], env: &[(String, String)]) -> Child {
   Command::new(env!("CARGO_BIN_EXE_deiden-sync"))
     .args(args)
     .env_clear()
+    .envs(windows_base_env())
     .envs(env.iter().map(|(k, v)| (k.as_str(), v.as_str())))
     .current_dir(dir)
     .stdout(Stdio::piped())
