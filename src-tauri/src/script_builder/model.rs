@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
 /// The stored-format version this build writes.
-pub const SCHEMA_VERSION: u32 = 1;
+pub const SCHEMA_VERSION: u32 = 2;
 
 /// Handle names an edge may leave a node by.
 pub mod handle {
@@ -120,6 +120,7 @@ pub enum InputKind {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(from = "StoredNode")]
 pub struct ScriptNode {
   pub id: String,
   #[serde(flatten)]
@@ -139,6 +140,49 @@ pub struct ScriptNode {
   /// Overrides `ExecutionDefaults::node_timeout_ms` for this node.
   #[serde(default, skip_serializing_if = "Option::is_none")]
   pub timeout_ms: Option<u64>,
+}
+
+/// A node as read. Schema 1 named a `totp_code` node's 2FA key `label`, the
+/// same key as the node's own label, so the node took it: such a node's
+/// label is its key.
+#[derive(Deserialize)]
+struct StoredNode {
+  id: String,
+  #[serde(flatten)]
+  kind: NodeKind,
+  #[serde(default)]
+  label: Option<String>,
+  #[serde(default)]
+  position: NodePosition,
+  #[serde(default)]
+  disabled: bool,
+  #[serde(default)]
+  continue_on_error: bool,
+  #[serde(default)]
+  timeout_ms: Option<u64>,
+}
+
+impl From<StoredNode> for ScriptNode {
+  fn from(stored: StoredNode) -> Self {
+    let mut kind = stored.kind;
+    let mut label = stored.label;
+    if let NodeKind::TotpCode { key, .. } = &mut kind {
+      if key.is_empty() {
+        if let Some(old) = label.take() {
+          *key = old;
+        }
+      }
+    }
+    Self {
+      id: stored.id,
+      kind,
+      label,
+      position: stored.position,
+      disabled: stored.disabled,
+      continue_on_error: stored.continue_on_error,
+      timeout_ms: stored.timeout_ms,
+    }
+  }
 }
 
 impl ScriptNode {
@@ -257,10 +301,11 @@ pub enum NodeKind {
     #[serde(default = "default_hold_ms")]
     duration_ms: u64,
   },
-  /// Store the current code of the profile's 2FA key `label` in
-  /// `{{vars.<into>}}`, masked like a secret.
+  /// Store the current code of the profile's 2FA key whose label is `key`
+  /// in `{{vars.<into>}}`, masked like a secret.
   TotpCode {
-    label: String,
+    #[serde(default)]
+    key: String,
     into: String,
   },
   /// Run another stored script on the same page, then go on by `next`; its
@@ -842,5 +887,35 @@ mod tests {
       serde_json::from_value(serde_json::to_value(&nodes).unwrap()).unwrap();
     assert_eq!(nodes, back);
     assert!(is_var_name("_a1") && !is_var_name("a-b") && !is_var_name(""));
+  }
+
+  #[test]
+  fn a_totp_code_node_keeps_its_key_and_its_label() {
+    let mut node = ScriptNode::new(
+      "otp",
+      NodeKind::TotpCode {
+        key: "GitHub".into(),
+        into: "code".into(),
+      },
+    );
+    node.label = Some("Read the code".into());
+    let back: ScriptNode = serde_json::from_value(serde_json::to_value(&node).unwrap()).unwrap();
+    assert_eq!(back, node);
+  }
+
+  #[test]
+  fn a_schema_1_totp_code_node_reads_its_key_from_label() {
+    let node: ScriptNode = serde_json::from_str(
+      r#"{ "id": "otp", "type": "totp_code", "label": "GitHub", "into": "code" }"#,
+    )
+    .unwrap();
+    assert_eq!(
+      node.kind,
+      NodeKind::TotpCode {
+        key: "GitHub".into(),
+        into: "code".into(),
+      }
+    );
+    assert_eq!(node.label, None);
   }
 }

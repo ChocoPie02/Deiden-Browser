@@ -296,7 +296,7 @@ export function defaultKind(type: NodeType): ScriptNodeKind {
     case "hold":
       return { type, target: blankTarget, duration_ms: 3000 };
     case "totp_code":
-      return { type, label: "", into: "code" };
+      return { type, key: "", into: "code" };
     case "sub_flow":
       return { type, script_id: "" };
     default:
@@ -350,7 +350,7 @@ export function toStored(graph: ScriptGraph): Record<string, unknown> {
 export function blankScript(name: string): ScriptGraph {
   return {
     id: "",
-    schema_version: 1,
+    schema_version: 2,
     name,
     tags: [],
     inputs: [],

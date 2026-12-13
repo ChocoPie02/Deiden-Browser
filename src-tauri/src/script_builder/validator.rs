@@ -331,14 +331,14 @@ fn check_fields(report: &mut Report, id: &str, kind: &NodeKind) {
         check_var_name(report, id, name);
       }
     }
-    NodeKind::TotpCode { label, into } => {
+    NodeKind::TotpCode { key, into } => {
       check_var_name(report, id, into);
-      if label.trim().is_empty() || label.contains("{{") || label.contains("}}") {
+      if key.trim().is_empty() || key.contains("{{") || key.contains("}}") {
         report.error(
           "INVALID_TOTP_LABEL",
           Some(id),
           None,
-          "totp_code needs the label of one of the profile's 2FA keys".to_string(),
+          "totp_code needs `key`: the label of one of the profile's 2FA keys".to_string(),
         );
       }
     }
@@ -1129,7 +1129,7 @@ mod tests {
       ),
       (
         NodeKind::TotpCode {
-          label: "x}}".into(),
+          key: "x}}".into(),
           into: "otp".into(),
         },
         "INVALID_TOTP_LABEL",
@@ -1164,7 +1164,7 @@ mod tests {
       (
         "otp",
         NodeKind::TotpCode {
-          label: "Shop A".into(),
+          key: "Shop A".into(),
           into: "otp".into(),
         },
       ),
