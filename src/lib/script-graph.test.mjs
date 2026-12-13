@@ -5,6 +5,7 @@ import {
   blankScript,
   connect,
   defaultKind,
+  fromStored,
   issueTargets,
   layoutPositions,
   nodeDetail,
@@ -12,6 +13,7 @@ import {
   PALETTE,
   removeElements,
   tokenSuggestions,
+  toStored,
   traceMarks,
 } from "./script-graph.ts";
 
@@ -197,4 +199,39 @@ test("a run marks the nodes it ran and the edges it followed", () => {
   assert.equal(marks.nodes.get("c"), "failed");
   assert.ok(marks.followed.has("start|next"));
   assert.equal(traceMarks(null).nodes.size, 0);
+});
+
+test("a stored script opens with each node's kind under kind", () => {
+  const stored = {
+    ...blankScript("s"),
+    nodes: [
+      { id: "start", type: "start", position: { x: 0, y: 0 } },
+      {
+        id: "go",
+        type: "navigate",
+        url: "https://example.com",
+        wait_until: "load",
+        disabled: true,
+        position: { x: 0, y: 120 },
+      },
+      { id: "loop", type: "loop", over: { mode: "count", count: 2 } },
+    ],
+  };
+  const graph = fromStored(stored);
+  assert.deepEqual(graph.nodes[1], {
+    id: "go",
+    disabled: true,
+    position: { x: 0, y: 120 },
+    kind: { type: "navigate", url: "https://example.com", wait_until: "load" },
+  });
+  assert.ok(tokenSuggestions(graph).includes("{{loop.index}}"));
+  assert.deepEqual(toStored(graph).nodes, stored.nodes);
+});
+
+test("a node already in the editor's shape is kept", () => {
+  const graph = blankScript("s");
+  assert.deepEqual(fromStored(graph).nodes, graph.nodes);
+  assert.deepEqual(toStored(graph).nodes, [
+    { id: "start", type: "start", position: { x: 0, y: 0 } },
+  ]);
 });
