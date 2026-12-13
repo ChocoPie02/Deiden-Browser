@@ -199,7 +199,7 @@ pub(super) fn script_schema() -> Value {
       "scroll": { "fields": { "direction": "down|up|left|right (default down)", "pages": "viewports, 0.1 to 10 (default 1)" }, "handles": ["next", "error"] },
       "screenshot": { "fields": { "full_page": "boolean" }, "handles": ["next", "error"] },
       "hold": { "fields": { "target": "target", "duration_ms": "100 to 30000 (default 3000)" }, "handles": ["next", "error"] },
-      "totp_code": { "fields": { "label": "the label of one of the profile's 2FA keys", "into": "variable name; the code is masked like a secret" }, "handles": ["next", "error"] },
+      "totp_code": { "fields": { "key": "the label of one of the profile's 2FA keys", "into": "variable name; the code is masked like a secret" }, "handles": ["next", "error"] },
       "sub_flow": { "fields": { "script_id": "the id of another stored script (list_scripts)", "vars": "object of variable name -> value (may hold tokens), the sub-flow's {{vars.*}}" }, "handles": ["next", "error"] }
     },
     "sub_flows": "A sub_flow runs another stored script on the same page and goes on by next; its failure is the node's, with the inner code. Sub-flows nest at most 8 deep and spend the caller's max_steps; values a sub-flow stores stay in it. The trace step carries the sub-flow's own trace as sub_run.",

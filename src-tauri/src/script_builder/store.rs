@@ -177,9 +177,10 @@ mod tests {
     let mut graph = ScriptGraph::new("future");
     save(dir.path(), &mut graph).unwrap();
     let file = dir.path().join(format!("{}.json", graph.id));
-    let text = std::fs::read_to_string(&file)
-      .unwrap()
-      .replace("\"schema_version\": 1", "\"schema_version\": 99");
+    let text = std::fs::read_to_string(&file).unwrap().replace(
+      &format!("\"schema_version\": {SCHEMA_VERSION}"),
+      "\"schema_version\": 99",
+    );
     std::fs::write(&file, text).unwrap();
     assert_eq!(
       load(dir.path(), &graph.id),

@@ -743,9 +743,9 @@ async fn act(
       return Ok(Act::Picture(driver.screenshot(*full_page).await?));
     }
     NodeKind::SubFlow { .. } => unreachable!("sub-flows run in run_at"),
-    NodeKind::TotpCode { label, into } => {
+    NodeKind::TotpCode { key, into } => {
       // The resolver masks every code it hands out.
-      let code = texts.resolve(&format!("{{{{totp.{label}}}}}"))?;
+      let code = texts.resolve(&format!("{{{{totp.{key}}}}}"))?;
       return Ok(Act::Store(into.clone(), code));
     }
   }
@@ -1791,7 +1791,7 @@ mod tests {
       (
         "code",
         NodeKind::TotpCode {
-          label: "shop".into(),
+          key: "shop".into(),
           into: "otp".into(),
         },
       ),
