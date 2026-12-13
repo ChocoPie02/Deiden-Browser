@@ -33,6 +33,7 @@ import {
   addNode,
   blankScript,
   connect,
+  fromStored,
   layoutPositions,
   type NodeType,
   PALETTE,
@@ -42,6 +43,7 @@ import {
   type ScriptReport,
   type ScriptSummary,
   tokenSuggestions,
+  toStored,
   updateNode,
   withPositions,
 } from "@/lib/script-graph";
@@ -114,7 +116,9 @@ export function ScriptsPage({
   const save = useCallback(
     async (script: ScriptGraph) => {
       try {
-        const saved = await invoke<Saved>("save_script", { script });
+        const saved = await invoke<Saved>("save_script", {
+          script: toStored(script),
+        });
         setReport(saved.validation);
         setScripts((list) =>
           (list ?? []).map((item) =>
@@ -180,12 +184,13 @@ export function ScriptsPage({
     let cancelled = false;
     void (async () => {
       try {
-        const script = await invoke<ScriptGraph>("get_script", {
+        const stored = await invoke<ScriptGraph>("get_script", {
           scriptId: selectedId,
         });
         const checked = await invoke<ScriptReport>("validate_script", {
-          script,
+          script: stored,
         });
+        const script = fromStored(stored);
         if (cancelled) return;
         setGraph(placed(script));
         setReport(checked);

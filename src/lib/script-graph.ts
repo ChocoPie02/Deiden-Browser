@@ -304,6 +304,48 @@ export function defaultKind(type: NodeType): ScriptNodeKind {
   }
 }
 
+const NODE_FIELDS = new Set([
+  "id",
+  "label",
+  "position",
+  "disabled",
+  "continue_on_error",
+  "timeout_ms",
+]);
+
+/**
+ * The backend stores a node's kind flat on the node (`{ id, type, url, ... }`);
+ * the editor keeps it under `kind`. A node already in the editor's shape is
+ * kept as it is.
+ */
+export function fromStored(graph: ScriptGraph): ScriptGraph {
+  const nodes = (graph.nodes ?? []).map((raw) => {
+    const stored = raw as unknown as Record<string, unknown>;
+    if (stored.kind && typeof stored.kind === "object") return raw;
+    const node: Record<string, unknown> = {};
+    const kind: Record<string, unknown> = {};
+    for (const [key, value] of Object.entries(stored)) {
+      (NODE_FIELDS.has(key) ? node : kind)[key] = value;
+    }
+    return { ...node, kind } as unknown as ScriptNode;
+  });
+  return {
+    ...graph,
+    tags: graph.tags ?? [],
+    inputs: graph.inputs ?? [],
+    nodes,
+    edges: graph.edges ?? [],
+  };
+}
+
+/** The editor's script in the shape the backend reads. */
+export function toStored(graph: ScriptGraph): Record<string, unknown> {
+  return {
+    ...graph,
+    nodes: graph.nodes.map(({ kind, ...node }) => ({ ...kind, ...node })),
+  };
+}
+
 /** A script with only its start node, not yet saved (empty id). */
 export function blankScript(name: string): ScriptGraph {
   return {
