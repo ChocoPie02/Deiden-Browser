@@ -506,21 +506,13 @@ impl AppAutoUpdater {
 
   /// Compare semantic versions (returns true if version1 > version2)
   fn is_version_newer(&self, version1: &str, version2: &str) -> bool {
-    let v1 = self.parse_semver(version1);
-    let v2 = self.parse_semver(version2);
-    v1 > v2
+    compare_versions(version1, version2) == std::cmp::Ordering::Greater
   }
 
-  /// Parse semantic version string into comparable tuple
+  /// The numeric core of a version (`1.0.1-beta.2` is `(1, 0, 1)`).
+  #[cfg(test)]
   fn parse_semver(&self, version: &str) -> (u32, u32, u32) {
-    let clean_version = version.trim_start_matches('v');
-    let parts: Vec<&str> = clean_version.split('.').collect();
-
-    let major = parts.first().and_then(|s| s.parse().ok()).unwrap_or(0);
-    let minor = parts.get(1).and_then(|s| s.parse().ok()).unwrap_or(0);
-    let patch = parts.get(2).and_then(|s| s.parse().ok()).unwrap_or(0);
-
-    (major, minor, patch)
+    parse_version(version).0
   }
 
   /// Detect if we're running from an AppImage
@@ -2416,6 +2408,48 @@ enum PendingUpdate {
 #[cfg(target_os = "windows")]
 static PENDING_UPDATE: std::sync::Mutex<Option<PendingUpdate>> = std::sync::Mutex::new(None);
 
+fn parse_version(version: &str) -> ((u32, u32, u32), Vec<String>) {
+  let clean = version.trim_start_matches('v');
+  let clean = clean.split('+').next().unwrap_or(clean);
+  let (core, pre) = match clean.split_once('-') {
+    Some((core, pre)) => (core, pre.split('.').map(str::to_string).collect()),
+    None => (clean, Vec::new()),
+  };
+  let parts: Vec<&str> = core.split('.').collect();
+  let num = |i: usize| parts.get(i).and_then(|s| s.parse().ok()).unwrap_or(0);
+  ((num(0), num(1), num(2)), pre)
+}
+
+/// SemVer precedence: a release outranks its own pre-releases, and
+/// pre-release identifiers compare numerically when both are numbers.
+fn compare_versions(a: &str, b: &str) -> std::cmp::Ordering {
+  use std::cmp::Ordering;
+  let (core_a, pre_a) = parse_version(a);
+  let (core_b, pre_b) = parse_version(b);
+  match core_a.cmp(&core_b) {
+    Ordering::Equal => {}
+    other => return other,
+  }
+  match (pre_a.is_empty(), pre_b.is_empty()) {
+    (true, true) => return Ordering::Equal,
+    (true, false) => return Ordering::Greater,
+    (false, true) => return Ordering::Less,
+    (false, false) => {}
+  }
+  for (x, y) in pre_a.iter().zip(pre_b.iter()) {
+    let ord = match (x.parse::<u64>(), y.parse::<u64>()) {
+      (Ok(x), Ok(y)) => x.cmp(&y),
+      (Ok(_), Err(_)) => Ordering::Less,
+      (Err(_), Ok(_)) => Ordering::Greater,
+      (Err(_), Err(_)) => x.cmp(y),
+    };
+    if ord != Ordering::Equal {
+      return ord;
+    }
+  }
+  pre_a.len().cmp(&pre_b.len())
+}
+
 #[cfg(test)]
 mod tests {
   use super::*;
@@ -2441,6 +2475,12 @@ mod tests {
     assert!(updater.is_version_newer("v1.0.1", "v1.0.0"));
     assert!(!updater.is_version_newer("v1.0.0", "v1.0.0"));
     assert!(!updater.is_version_newer("v1.0.0", "v1.0.1"));
+    assert!(updater.is_version_newer("1.0.1-beta.2", "1.0.1-beta.1"));
+    assert!(updater.is_version_newer("1.0.1-beta.10", "1.0.1-beta.2"));
+    assert!(updater.is_version_newer("1.0.1", "1.0.1-beta.2"));
+    assert!(updater.is_version_newer("1.0.1-beta.1", "1.0.0"));
+    assert!(!updater.is_version_newer("1.0.1-beta.1", "1.0.1"));
+    assert!(!updater.is_version_newer("v1.0.1-beta.2", "1.0.1-beta.2"));
   }
 
   #[test]
@@ -2451,6 +2491,7 @@ mod tests {
     assert_eq!(updater.parse_semver("1.2.3"), (1, 2, 3));
     assert_eq!(updater.parse_semver("v2.0.0"), (2, 0, 0));
     assert_eq!(updater.parse_semver("0.1.0"), (0, 1, 0));
+    assert_eq!(updater.parse_semver("1.0.1-beta.2"), (1, 0, 1));
   }
 
   #[test]
