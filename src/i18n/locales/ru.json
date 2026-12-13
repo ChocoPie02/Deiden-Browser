@@ -924,7 +924,8 @@
       "settingsSaved": "Настройки синхронизации сохранены",
       "saveFailed": "Не удалось сохранить настройки",
       "disconnected": "Синхронизация отключена",
-      "disconnectFailed": "Не удалось отключиться"
+      "disconnectFailed": "Не удалось отключиться",
+      "tokenRejected": "Сервер отклонил токен синхронизации. Проверьте токен и повторите попытку."
     },
     "serverUrl": "URL сервера",
     "serverUrlPlaceholder": "https://sync.example.com",

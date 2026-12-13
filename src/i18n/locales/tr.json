@@ -914,7 +914,8 @@
       "settingsSaved": "Eşitleme ayarları kaydedildi",
       "saveFailed": "Ayarlar kaydedilemedi",
       "disconnected": "Eşitleme bağlantısı kesildi",
-      "disconnectFailed": "Bağlantı kesilemedi"
+      "disconnectFailed": "Bağlantı kesilemedi",
+      "tokenRejected": "Sunucu senkronizasyon belirtecini reddetti. Belirteci kontrol edip tekrar deneyin."
     },
     "serverUrl": "Sunucu URL'si",
     "serverUrlPlaceholder": "https://sync.example.com",

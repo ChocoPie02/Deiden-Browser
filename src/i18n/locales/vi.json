@@ -914,7 +914,8 @@
       "settingsSaved": "Đã lưu cài đặt đồng bộ",
       "saveFailed": "Lưu cài đặt thất bại",
       "disconnected": "Đã ngắt kết nối đồng bộ",
-      "disconnectFailed": "Ngắt kết nối thất bại"
+      "disconnectFailed": "Ngắt kết nối thất bại",
+      "tokenRejected": "Máy chủ đã từ chối mã đồng bộ. Hãy kiểm tra mã và thử lại."
     },
     "serverUrl": "URL máy chủ",
     "serverUrlPlaceholder": "https://sync.example.com",

@@ -919,7 +919,8 @@
       "settingsSaved": "Ajustes de sincronización guardados",
       "saveFailed": "Error al guardar los ajustes",
       "disconnected": "Sincronización desconectada",
-      "disconnectFailed": "Error al desconectar"
+      "disconnectFailed": "Error al desconectar",
+      "tokenRejected": "El servidor rechazó el token de sincronización. Revisa el token e inténtalo de nuevo."
     },
     "serverUrl": "URL del Servidor",
     "serverUrlPlaceholder": "https://sync.ejemplo.com",

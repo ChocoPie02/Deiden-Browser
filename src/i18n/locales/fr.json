@@ -919,7 +919,8 @@
       "settingsSaved": "Paramètres de synchronisation enregistrés",
       "saveFailed": "Échec de l’enregistrement des paramètres",
       "disconnected": "Synchronisation déconnectée",
-      "disconnectFailed": "Échec de la déconnexion"
+      "disconnectFailed": "Échec de la déconnexion",
+      "tokenRejected": "Le serveur a refusé le jeton de synchronisation. Vérifiez le jeton et réessayez."
     },
     "serverUrl": "URL du serveur",
     "serverUrlPlaceholder": "https://sync.exemple.com",

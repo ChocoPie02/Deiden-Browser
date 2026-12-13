@@ -1769,6 +1769,23 @@ test("the connection check fails a server whose storage host this device cannot 
       false,
       "the suite's own storage must be reachable from the test device",
     );
+    assert.equal(
+      healthy.token_accepted ?? null,
+      null,
+      "no token given, so none was asked about",
+    );
+
+    // A wrong token must not read as connected.
+    const accepted = await app.invoke("check_sync_server_connection", {
+      serverUrl: syncUrl,
+      token: syncToken,
+    });
+    assert.equal(accepted.token_accepted, true, "the suite's token works");
+    const rejected = await app.invoke("check_sync_server_connection", {
+      serverUrl: syncUrl,
+      token: "not-the-sync-token-at-all",
+    });
+    assert.equal(rejected.token_accepted, false, "a wrong token is refused");
 
     // The regression itself: green server, storage nobody here can open.
     const broken = await app.invoke("check_sync_server_connection", {

@@ -914,7 +914,8 @@
       "settingsSaved": "Sync-Einstellungen gespeichert",
       "saveFailed": "Die Einstellungen konnten nicht gespeichert werden",
       "disconnected": "Synchronisierung getrennt",
-      "disconnectFailed": "Trennen fehlgeschlagen"
+      "disconnectFailed": "Trennen fehlgeschlagen",
+      "tokenRejected": "Der Server hat das Sync-Token abgelehnt. Prüfe das Token und versuche es erneut."
     },
     "serverUrl": "Server-URL",
     "serverUrlPlaceholder": "https://sync.example.com",

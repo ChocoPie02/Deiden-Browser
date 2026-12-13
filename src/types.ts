@@ -122,6 +122,8 @@ export interface SyncServerCheck {
   storage_error: string | null;
   /** The address Donut accounts sign in to the server with, when allowed. */
   account_url?: string | null;
+  /** Whether the server accepted the sync token; null when not asked. */
+  token_accepted?: boolean | null;
 }
 
 /**

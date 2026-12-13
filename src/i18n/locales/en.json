@@ -914,7 +914,8 @@
       "settingsSaved": "Sync settings saved",
       "saveFailed": "Could not save settings",
       "disconnected": "Sync disconnected",
-      "disconnectFailed": "Could not disconnect"
+      "disconnectFailed": "Could not disconnect",
+      "tokenRejected": "The server rejected the sync token. Check the token and try again."
     },
     "serverUrl": "Server URL",
     "serverUrlPlaceholder": "https://sync.example.com",

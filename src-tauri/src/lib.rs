@@ -1886,7 +1886,7 @@ pub async fn check_vpn_validity_core(
 
   let vpn_worker = vpn_worker_runner::start_vpn_worker(vpn_id)
     .await
-    .map_err(|e| format!("Failed to start VPN worker: {e}"))?;
+    .map_err(|e| backend_error_with_detail("VPN_WORKER_START_FAILED", e))?;
 
   let socks_url = format!(
     "socks5://127.0.0.1:{}",
@@ -1902,7 +1902,10 @@ pub async fn check_vpn_validity_core(
       if !had_existing_worker {
         let _ = vpn_worker_runner::stop_vpn_worker(&vpn_worker.id).await;
       }
-      return Err(format!("Failed to start validation proxy: {error_message}"));
+      return Err(backend_error_with_detail(
+        "VPN_WORKER_START_FAILED",
+        error_message,
+      ));
     }
   };
 
