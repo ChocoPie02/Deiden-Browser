@@ -1742,10 +1742,11 @@ mod tests {
     // Flag first and handle second, with no lock across them, let a `stop`
     // between the two see the flag, find no handle, and return, after which
     // the start stored a handle for a loop nobody could stop any more.
-    let source = include_str!("mcp_remote.rs");
+    // A Windows checkout may hold the file with CRLF line ends.
+    let source = include_str!("mcp_remote.rs").replace("\r\n", "\n");
     let production = source
       .split_once("\n#[cfg(test)]")
-      .map_or(source, |(code, _)| code);
+      .map_or(source.as_str(), |(code, _)| code);
     for (name, header) in [
       ("start", "pub fn start(app: AppHandle) {"),
       ("stop", "pub fn stop(app: Option<&AppHandle>) {"),
