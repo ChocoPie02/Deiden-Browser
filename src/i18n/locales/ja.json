@@ -2872,7 +2872,9 @@
     "agentModelUrlInvalid": "パスワードやクエリを含まない http または https のAPIアドレスを入力してください",
     "agentModelNameInvalid": "モデル名を入力してください",
     "agentModelKeyInvalid": "APIキーが無効です",
-    "agentStepLimit": "エージェントが完了せずに手順を使い切りました。もっと絞ったタスクを試してください"
+    "agentStepLimit": "エージェントが完了せずに手順を使い切りました。もっと絞ったタスクを試してください",
+    "scriptScheduleInvalid": "このスケジュールは実行されません。cron とタイムゾーンを確認してください。",
+    "scriptScheduleNotFound": "スケジュールが見つかりません"
   },
   "rail": {
     "profiles": "プロファイル",
@@ -5461,5 +5463,31 @@
     "serverDone": "{{host}} に接続済み。",
     "serverAction": "サーバーを開く",
     "stepDone": "完了"
+  },
+  "runScript": {
+    "action": "スクリプトを実行",
+    "title": "スクリプトを実行",
+    "description": "プロファイル: {{count}}。閉じているプロファイルは自動で開きます。",
+    "noScripts": "スクリプトがまだありません。スクリプトページで作成してください。",
+    "script": "スクリプト",
+    "modeNow": "今すぐ",
+    "modeSchedule": "スケジュール",
+    "time": "時刻",
+    "days": "曜日",
+    "useCron": "cron で指定する",
+    "cron": "cron（分 時 日 月 曜日）",
+    "timezone": "時刻は {{zone}} です。スケジュールは Deiden が開いている間に実行されます。",
+    "concurrency": "同時実行数",
+    "stopAfter": "終了時に開いたプロファイルを閉じる",
+    "schedules": "このスクリプトのスケジュール",
+    "enabled": "有効",
+    "scheduleProfiles": "プロファイル: {{count}}",
+    "next": "次回 {{when}}",
+    "deleteSchedule": "スケジュールを削除",
+    "runNow": "今すぐ実行",
+    "save": "スケジュールを保存",
+    "started": "スクリプトを開始しました。プロファイル: {{count}}",
+    "scheduled": "スケジュールを保存しました。次回: {{when}}",
+    "finished": "実行完了: 成功 {{succeeded}}、失敗 {{failed}}"
   }
 }

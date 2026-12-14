@@ -63,6 +63,7 @@ import { ProxyAssignmentDialog } from "@/components/proxy-assignment-dialog";
 import { ProxyDistributionDialog } from "@/components/proxy-distribution-dialog";
 import { ProxyManagementDialog } from "@/components/proxy-management-dialog";
 import { type AppPage, pageDirection, RailNav } from "@/components/rail-nav";
+import { RunScriptDialog } from "@/components/script-builder/run-script-dialog";
 import { ScriptsPage } from "@/components/script-builder/scripts-page";
 import { SettingsDialog } from "@/components/settings-dialog";
 import { ShortcutsPage } from "@/components/shortcuts-page";
@@ -2499,6 +2500,14 @@ export default function Home() {
     handleRailNavigate("agent");
   }, [selectedProfiles, handleRailNavigate]);
 
+  const [runScriptProfileIds, setRunScriptProfileIds] = useState<
+    string[] | null
+  >(null);
+  const handleBulkRunScript = useCallback(() => {
+    if (selectedProfiles.length === 0) return;
+    setRunScriptProfileIds([...selectedProfiles]);
+  }, [selectedProfiles]);
+
   const handleBulkStop = useCallback(() => {
     if (selectedProfiles.length === 0) return;
     const targets = profiles.filter(
@@ -3218,6 +3227,7 @@ export default function Home() {
                     onBulkCopyCookies={handleBulkCopyCookies}
                     onBulkRun={handleBulkRun}
                     onBulkStop={handleBulkStop}
+                    onBulkRunScript={handleBulkRunScript}
                     onRunAgentTask={
                       agent.entitled ? handleRunAgentTask : undefined
                     }
@@ -3686,6 +3696,14 @@ export default function Home() {
           selectedProfiles={selectedProfilesForExtensionGroup}
           onAssignmentComplete={handleExtensionGroupAssignmentComplete}
           profiles={profiles}
+        />
+
+        <RunScriptDialog
+          isOpen={runScriptProfileIds !== null}
+          onClose={() => {
+            setRunScriptProfileIds(null);
+          }}
+          profileIds={runScriptProfileIds ?? []}
         />
 
         <ProxyAssignmentDialog

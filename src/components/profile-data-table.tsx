@@ -45,6 +45,7 @@ import {
   LuTriangleAlert,
   LuUsers,
   LuWifi,
+  LuWorkflow,
 } from "react-icons/lu";
 import { BulkEditDialog } from "@/components/bulk-edit-dialog";
 import { CookieBotEnrolDialog } from "@/components/cookie-bot-enrol-dialog";
@@ -2212,6 +2213,7 @@ interface ProfilesDataTableProps {
   onBulkCopyCookies?: () => void;
   onBulkRun?: () => void;
   onBulkStop?: () => void;
+  onBulkRunScript?: () => void;
   /** Start an agent task on the selection. Set only when the agent is on. */
   onRunAgentTask?: () => void;
   bulkActionsUnlocked?: boolean;
@@ -2299,6 +2301,7 @@ export function ProfilesDataTable({
   onBulkCopyCookies,
   onBulkRun,
   onBulkStop,
+  onBulkRunScript,
   onRunAgentTask,
   bulkActionsUnlocked = false,
   onBulkExtensionGroupAssignment,
@@ -5126,6 +5129,25 @@ export function ProfilesDataTable({
               disabled={!bulkActionsUnlocked || bulkCounts.stop === 0}
             >
               <LuSquare className="fill-current" />
+            </DataTableActionBarAction>
+            {!bulkActionsUnlocked && (
+              <ProBadge className="pointer-events-none absolute -top-2 -right-2" />
+            )}
+          </span>
+        )}
+        {onBulkRunScript && (
+          <span className="relative inline-flex">
+            <DataTableActionBarAction
+              data-bulk-action="run-script"
+              tooltip={
+                bulkActionsUnlocked
+                  ? t("runScript.action")
+                  : t("profiles.actionBar.proRequired")
+              }
+              onClick={bulkActionsUnlocked ? onBulkRunScript : undefined}
+              disabled={!bulkActionsUnlocked}
+            >
+              <LuWorkflow />
             </DataTableActionBarAction>
             {!bulkActionsUnlocked && (
               <ProBadge className="pointer-events-none absolute -top-2 -right-2" />

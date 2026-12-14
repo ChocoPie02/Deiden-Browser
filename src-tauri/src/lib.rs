@@ -2825,6 +2825,7 @@ pub fn run_with_builder(
         log::warn!("Setting the global event emitter failed err=\"{e}\"");
       }
       agent_tasks::init(&handle);
+      script_builder::schedule::start();
       sync::lease::init(&handle);
 
       #[cfg(all(windows, not(feature = "e2e")))]
@@ -3573,6 +3574,9 @@ pub fn run_with_builder(
       script_builder::commands::list_script_batches,
       script_builder::commands::abort_script_batch,
       script_builder::commands::save_recording_as_script,
+      script_builder::commands::list_script_schedules,
+      script_builder::commands::save_script_schedule,
+      script_builder::commands::delete_script_schedule,
       profile_secrets::list_profile_secrets,
       profile_secrets::set_profile_secret,
       profile_secrets::delete_profile_secret,

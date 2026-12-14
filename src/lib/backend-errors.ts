@@ -59,6 +59,8 @@ export type BackendErrorCode =
   | "SCRIPT_NOT_VALID"
   | "SCRIPT_BATCH_INVALID"
   | "SCRIPT_BATCH_NOT_FOUND"
+  | "SCRIPT_SCHEDULE_INVALID"
+  | "SCRIPT_SCHEDULE_NOT_FOUND"
   | "DNS_BLOCKLIST_INVALID"
   | "WEBRTC_MODE_INVALID"
   | "TEMPLATE_NOT_FOUND"
@@ -657,6 +659,10 @@ export function translateBackendError(t: TFunction, err: unknown): string {
       });
     case "SCRIPT_BATCH_NOT_FOUND":
       return t("backendErrors.scriptBatchNotFound");
+    case "SCRIPT_SCHEDULE_INVALID":
+      return t("backendErrors.scriptScheduleInvalid");
+    case "SCRIPT_SCHEDULE_NOT_FOUND":
+      return t("backendErrors.scriptScheduleNotFound");
     case "DNS_BLOCKLIST_INVALID":
       return t("backendErrors.dnsBlocklistInvalid");
     case "WEBRTC_MODE_INVALID":

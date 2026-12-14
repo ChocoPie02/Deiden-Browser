@@ -2872,7 +2872,9 @@
     "agentModelUrlInvalid": "Enter an http or https API address without a password or query",
     "agentModelNameInvalid": "Enter the model name",
     "agentModelKeyInvalid": "The API key is not valid",
-    "agentStepLimit": "The agent took too many steps without finishing. Try a narrower task"
+    "agentStepLimit": "The agent took too many steps without finishing. Try a narrower task",
+    "scriptScheduleInvalid": "This schedule never runs. Check the cron and the time zone.",
+    "scriptScheduleNotFound": "Schedule not found"
   },
   "rail": {
     "profiles": "Profiles",
@@ -5461,5 +5463,31 @@
     "serverDone": "Connected to {{host}}.",
     "serverAction": "Open Server",
     "stepDone": "Done"
+  },
+  "runScript": {
+    "action": "Run script",
+    "title": "Run a script",
+    "description": "Profiles: {{count}}. Closed profiles open by themselves.",
+    "noScripts": "No scripts yet. Make one on the Scripts page.",
+    "script": "Script",
+    "modeNow": "Now",
+    "modeSchedule": "On a schedule",
+    "time": "Time",
+    "days": "Days",
+    "useCron": "Write a cron instead",
+    "cron": "Cron (minute hour day month weekday)",
+    "timezone": "Times are in {{zone}}. A schedule runs while Deiden is open.",
+    "concurrency": "At once",
+    "stopAfter": "Close the profiles it opened when it ends",
+    "schedules": "Schedules of this script",
+    "enabled": "On",
+    "scheduleProfiles": "Profiles: {{count}}",
+    "next": "next {{when}}",
+    "deleteSchedule": "Delete schedule",
+    "runNow": "Run now",
+    "save": "Save schedule",
+    "started": "Script started. Profiles: {{count}}",
+    "scheduled": "Schedule saved. Next run: {{when}}",
+    "finished": "Script run finished: {{succeeded}} succeeded, {{failed}} failed"
   }
 }

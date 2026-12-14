@@ -2872,7 +2872,9 @@
     "agentModelUrlInvalid": "请输入不含密码或查询参数的 http 或 https API 地址",
     "agentModelNameInvalid": "请输入模型名称",
     "agentModelKeyInvalid": "API 密钥无效",
-    "agentStepLimit": "代理步骤过多仍未完成。请尝试更具体的任务"
+    "agentStepLimit": "代理步骤过多仍未完成。请尝试更具体的任务",
+    "scriptScheduleInvalid": "此定时任务永远不会运行。请检查 cron 和时区。",
+    "scriptScheduleNotFound": "找不到定时任务"
   },
   "rail": {
     "profiles": "配置文件",
@@ -5461,5 +5463,31 @@
     "serverDone": "已连接到 {{host}}。",
     "serverAction": "打开服务器",
     "stepDone": "已完成"
+  },
+  "runScript": {
+    "action": "运行脚本",
+    "title": "运行脚本",
+    "description": "配置文件：{{count}}。已关闭的配置文件会自动打开。",
+    "noScripts": "还没有脚本。请在“脚本”页面创建一个。",
+    "script": "脚本",
+    "modeNow": "立即",
+    "modeSchedule": "定时",
+    "time": "时间",
+    "days": "星期",
+    "useCron": "改用 cron",
+    "cron": "cron（分 时 日 月 星期）",
+    "timezone": "时间按 {{zone}} 计算。定时任务在 Deiden 打开时运行。",
+    "concurrency": "同时运行",
+    "stopAfter": "结束后关闭它打开的配置文件",
+    "schedules": "此脚本的定时任务",
+    "enabled": "启用",
+    "scheduleProfiles": "配置文件：{{count}}",
+    "next": "下次 {{when}}",
+    "deleteSchedule": "删除定时任务",
+    "runNow": "立即运行",
+    "save": "保存定时任务",
+    "started": "脚本已开始。配置文件：{{count}}",
+    "scheduled": "定时任务已保存。下次运行：{{when}}",
+    "finished": "运行结束：成功 {{succeeded}}，失败 {{failed}}"
   }
 }

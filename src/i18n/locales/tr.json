@@ -2872,7 +2872,9 @@
     "agentModelUrlInvalid": "Parola veya sorgu içermeyen bir http ya da https API adresi girin",
     "agentModelNameInvalid": "Model adını girin",
     "agentModelKeyInvalid": "API anahtarı geçerli değil",
-    "agentStepLimit": "Ajan bitirmeden çok fazla adım attı. Daha dar bir görev deneyin"
+    "agentStepLimit": "Ajan bitirmeden çok fazla adım attı. Daha dar bir görev deneyin",
+    "scriptScheduleInvalid": "Bu zamanlama hiç çalışmaz. Cron ve saat dilimini kontrol edin.",
+    "scriptScheduleNotFound": "Zamanlama bulunamadı"
   },
   "rail": {
     "profiles": "Profiller",
@@ -5461,5 +5463,31 @@
     "serverDone": "{{host}} sunucusuna bağlı.",
     "serverAction": "Sunucu'yu aç",
     "stepDone": "Tamamlandı"
+  },
+  "runScript": {
+    "action": "Betik çalıştır",
+    "title": "Betik çalıştır",
+    "description": "Profiller: {{count}}. Kapalı profiller kendiliğinden açılır.",
+    "noScripts": "Henüz betik yok. Betikler sayfasında bir tane oluşturun.",
+    "script": "Betik",
+    "modeNow": "Şimdi",
+    "modeSchedule": "Zamanlanmış",
+    "time": "Saat",
+    "days": "Günler",
+    "useCron": "Bunun yerine cron yaz",
+    "cron": "Cron (dakika saat gün ay haftanın günü)",
+    "timezone": "Saatler {{zone}} saat dilimindedir. Zamanlama Deiden açıkken çalışır.",
+    "concurrency": "Aynı anda",
+    "stopAfter": "Bitince açtığı profilleri kapat",
+    "schedules": "Bu betiğin zamanlamaları",
+    "enabled": "Açık",
+    "scheduleProfiles": "Profiller: {{count}}",
+    "next": "sonraki {{when}}",
+    "deleteSchedule": "Zamanlamayı sil",
+    "runNow": "Şimdi çalıştır",
+    "save": "Zamanlamayı kaydet",
+    "started": "Betik başladı. Profiller: {{count}}",
+    "scheduled": "Zamanlama kaydedildi. Sonraki çalışma: {{when}}",
+    "finished": "Betik bitti: {{succeeded}} başarılı, {{failed}} başarısız"
   }
 }

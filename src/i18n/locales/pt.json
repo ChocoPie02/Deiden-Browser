@@ -2891,7 +2891,9 @@
     "agentModelUrlInvalid": "Digite um endereço http ou https sem senha nem consulta",
     "agentModelNameInvalid": "Digite o nome do modelo",
     "agentModelKeyInvalid": "A chave de API não é válida",
-    "agentStepLimit": "O agente deu passos demais sem terminar. Tente uma tarefa mais específica"
+    "agentStepLimit": "O agente deu passos demais sem terminar. Tente uma tarefa mais específica",
+    "scriptScheduleInvalid": "Este agendamento nunca roda. Verifique o cron e o fuso horário.",
+    "scriptScheduleNotFound": "Agendamento não encontrado"
   },
   "rail": {
     "profiles": "Perfis",
@@ -5516,5 +5518,31 @@
     "serverDone": "Conectado a {{host}}.",
     "serverAction": "Abrir Servidor",
     "stepDone": "Concluído"
+  },
+  "runScript": {
+    "action": "Executar script",
+    "title": "Executar um script",
+    "description": "Perfis: {{count}}. Perfis fechados abrem sozinhos.",
+    "noScripts": "Ainda não há scripts. Crie um na página Scripts.",
+    "script": "Script",
+    "modeNow": "Agora",
+    "modeSchedule": "Agendado",
+    "time": "Hora",
+    "days": "Dias",
+    "useCron": "Escrever um cron",
+    "cron": "Cron (minuto hora dia mês dia da semana)",
+    "timezone": "Horários em {{zone}}. Um agendamento roda enquanto o Deiden está aberto.",
+    "concurrency": "Ao mesmo tempo",
+    "stopAfter": "Fechar no fim os perfis que abriu",
+    "schedules": "Agendamentos deste script",
+    "enabled": "Ativo",
+    "scheduleProfiles": "Perfis: {{count}}",
+    "next": "próxima {{when}}",
+    "deleteSchedule": "Excluir agendamento",
+    "runNow": "Executar agora",
+    "save": "Salvar agendamento",
+    "started": "Script iniciado. Perfis: {{count}}",
+    "scheduled": "Agendamento salvo. Próxima execução: {{when}}",
+    "finished": "Execução concluída: {{succeeded}} com sucesso, {{failed}} com falha"
   }
 }
