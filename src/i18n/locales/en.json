@@ -925,7 +925,8 @@
       "connected": "Connected",
       "disconnected": "Disconnected",
       "syncing": "Syncing...",
-      "error": "Sync error"
+      "error": "Sync error",
+      "tokenRejected": "Token rejected"
     },
     "description": "Connect to a sync server to synchronize your profiles, proxies, and groups across devices.",
     "cloud": {

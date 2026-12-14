@@ -925,7 +925,8 @@
       "connected": "Verbunden",
       "disconnected": "Getrennt",
       "syncing": "Wird synchronisiert...",
-      "error": "Sync-Fehler"
+      "error": "Sync-Fehler",
+      "tokenRejected": "Token abgelehnt"
     },
     "description": "Verbinden Sie sich mit einem Sync-Server, um Ihre Profile, Proxys und Gruppen geräteübergreifend zu synchronisieren.",
     "cloud": {

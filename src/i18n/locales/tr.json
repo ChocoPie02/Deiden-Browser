@@ -925,7 +925,8 @@
       "connected": "Bağlı",
       "disconnected": "Bağlantı Kesildi",
       "syncing": "Eşitleniyor...",
-      "error": "Eşitleme hatası"
+      "error": "Eşitleme hatası",
+      "tokenRejected": "Belirteç reddedildi"
     },
     "description": "Profillerinizi, proxy'lerinizi ve gruplarınızı cihazlar arasında eşitlemek için bir eşitleme sunucusuna bağlanın.",
     "cloud": {

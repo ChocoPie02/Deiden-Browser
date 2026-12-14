@@ -930,7 +930,8 @@
       "connected": "Conectado",
       "disconnected": "Desconectado",
       "syncing": "Sincronizando...",
-      "error": "Error de sincronización"
+      "error": "Error de sincronización",
+      "tokenRejected": "Token rechazado"
     },
     "description": "Conéctate a un servidor de sincronización para sincronizar tus perfiles, proxies y grupos entre dispositivos.",
     "cloud": {

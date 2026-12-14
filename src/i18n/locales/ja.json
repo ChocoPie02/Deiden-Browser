@@ -925,7 +925,8 @@
       "connected": "接続済み",
       "disconnected": "切断",
       "syncing": "同期中...",
-      "error": "同期エラー"
+      "error": "同期エラー",
+      "tokenRejected": "トークンが拒否されました"
     },
     "description": "同期サーバーに接続して、デバイス間でプロファイル、プロキシ、グループを同期します。",
     "cloud": {

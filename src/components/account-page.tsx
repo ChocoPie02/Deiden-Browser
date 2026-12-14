@@ -17,7 +17,7 @@ import { useCloudAuth } from "@/hooks/use-cloud-auth";
 import { translateBackendError } from "@/lib/backend-errors";
 import { showErrorToast, showSuccessToast } from "@/lib/toast-utils";
 import { cn } from "@/lib/utils";
-import type { SyncSettings } from "@/types";
+import type { SyncServerCheck, SyncSettings } from "@/types";
 
 interface AccountPageProps {
   isOpen: boolean;
@@ -25,7 +25,12 @@ interface AccountPageProps {
   subPage?: boolean;
 }
 
-type ConnectionStatus = "unknown" | "testing" | "connected" | "error";
+type ConnectionStatus =
+  | "unknown"
+  | "testing"
+  | "connected"
+  | "error"
+  | "token-rejected";
 
 export function AccountPage({ isOpen, onClose, subPage }: AccountPageProps) {
   const { t } = useTranslation();
@@ -89,6 +94,39 @@ export function AccountPage({ isOpen, onClose, subPage }: AccountPageProps) {
     }
   }, [isOpen, loadSelfHostedSettings]);
 
+  // The backend asks the server, its storage host and, with the token, an
+  // authenticated route: the same client that syncs, so "connected" means
+  // sync can actually run.
+  const checkServer = useCallback(async () => {
+    const result = await invoke<SyncServerCheck>(
+      "check_sync_server_connection",
+      { serverUrl, token: token || null },
+    );
+    const outcome =
+      !result.server_reachable || result.storage_ready === false
+        ? ("error" as const)
+        : result.storage_reachable === false
+          ? ("storage-unreachable" as const)
+          : result.token_accepted === false
+            ? ("token-rejected" as const)
+            : ("connected" as const);
+    setConnectionStatus(outcome === "storage-unreachable" ? "error" : outcome);
+    return { outcome, endpoint: result.storage_endpoint ?? "" };
+  }, [serverUrl, token]);
+
+  const outcomeMessage = useCallback(
+    (
+      outcome: "error" | "storage-unreachable" | "token-rejected",
+      endpoint: string,
+    ) =>
+      outcome === "token-rejected"
+        ? t("sync.config.tokenRejected")
+        : outcome === "storage-unreachable"
+          ? t("sync.config.storageUnreachable", { endpoint })
+          : t("sync.config.serverError"),
+    [t],
+  );
+
   const handleTestConnection = useCallback(async () => {
     if (!serverUrl) {
       showErrorToast(t("sync.config.serverUrlRequired"));
@@ -97,14 +135,11 @@ export function AccountPage({ isOpen, onClose, subPage }: AccountPageProps) {
     setIsTestingConnection(true);
     setConnectionStatus("testing");
     try {
-      const healthUrl = `${serverUrl.replace(/\/$/, "")}/health`;
-      const response = await fetch(healthUrl);
-      if (response.ok) {
-        setConnectionStatus("connected");
+      const { outcome, endpoint } = await checkServer();
+      if (outcome === "connected") {
         showSuccessToast(t("sync.config.connectionSuccess"));
       } else {
-        setConnectionStatus("error");
-        showErrorToast(t("sync.config.serverError"));
+        showErrorToast(outcomeMessage(outcome, endpoint));
       }
     } catch {
       setConnectionStatus("error");
@@ -112,11 +147,20 @@ export function AccountPage({ isOpen, onClose, subPage }: AccountPageProps) {
     } finally {
       setIsTestingConnection(false);
     }
-  }, [serverUrl, t]);
+  }, [serverUrl, t, checkServer, outcomeMessage]);
 
   const handleSaveSelfHosted = useCallback(async () => {
     setIsSavingSelfHosted(true);
     try {
+      // A token the server refuses would save fine and then fail every sync
+      // in the background, so the server is asked before anything is stored.
+      if (serverUrl && token) {
+        const check = await checkServer().catch(() => null);
+        if (check?.outcome === "token-rejected") {
+          showErrorToast(outcomeMessage(check.outcome, check.endpoint));
+          return;
+        }
+      }
       await invoke<SyncSettings>("save_sync_settings", {
         syncServerUrl: serverUrl || null,
         syncToken: token || null,
@@ -136,7 +180,7 @@ export function AccountPage({ isOpen, onClose, subPage }: AccountPageProps) {
     } finally {
       setIsSavingSelfHosted(false);
     }
-  }, [serverUrl, token, t]);
+  }, [serverUrl, token, t, checkServer, outcomeMessage]);
 
   const handleDisconnectSelfHosted = useCallback(async () => {
     setIsSavingSelfHosted(true);
@@ -169,12 +213,14 @@ export function AccountPage({ isOpen, onClose, subPage }: AccountPageProps) {
     testing: "muted",
     connected: "success",
     error: "destructive",
+    "token-rejected": "destructive",
   } as const;
   const connectionLabel = {
     unknown: t("account.selfHosted.statusUnknown"),
     testing: t("appFeedback.checking"),
     connected: t("sync.status.connected"),
     error: t("sync.status.error"),
+    "token-rejected": t("sync.status.tokenRejected"),
   };
 
   return (

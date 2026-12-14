@@ -925,7 +925,8 @@
       "connected": "Đã kết nối",
       "disconnected": "Đã ngắt kết nối",
       "syncing": "Đang đồng bộ...",
-      "error": "Lỗi đồng bộ"
+      "error": "Lỗi đồng bộ",
+      "tokenRejected": "Mã bị từ chối"
     },
     "description": "Kết nối với máy chủ đồng bộ để đồng bộ profile, proxy và nhóm giữa các thiết bị.",
     "cloud": {

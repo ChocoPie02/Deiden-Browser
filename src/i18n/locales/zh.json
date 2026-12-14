@@ -925,7 +925,8 @@
       "connected": "已连接",
       "disconnected": "已断开",
       "syncing": "同步中...",
-      "error": "同步错误"
+      "error": "同步错误",
+      "tokenRejected": "令牌被拒绝"
     },
     "description": "连接到同步服务器以在设备之间同步您的配置文件、代理和分组。",
     "cloud": {
