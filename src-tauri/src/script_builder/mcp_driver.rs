@@ -124,6 +124,7 @@ impl<C: ToolCaller> AutomationDriver for McpToolDriver<C> {
           .await
       }
       (None, Some(selector)) => {
+        self.await_selector(selector).await?;
         self
           .call("click_element", json!({ "selector": selector }))
           .await
@@ -152,6 +153,7 @@ impl<C: ToolCaller> AutomationDriver for McpToolDriver<C> {
           .await
       }
       (None, Some(selector)) => {
+        self.await_selector(selector).await?;
         self
           .call(
             "type_text",
@@ -387,6 +389,20 @@ impl<C: ToolCaller> McpToolDriver<C> {
     )
   }
 
+  /// Gives a CSS selector up to one `wait_for` call to appear, so a click or
+  /// typing right after a navigation does not fail while the page still
+  /// builds. The node's own timeout bounds the whole step; when the element
+  /// never comes, the action itself reports it.
+  async fn await_selector(&self, selector: &str) -> Result<(), DriverError> {
+    let arguments =
+      json!({ "selector": selector, "gone": false, "timeout_ms": TOOL_WAIT_LIMIT_MS });
+    match self.call("wait_for", arguments).await {
+      Ok(_) => Ok(()),
+      Err(failure) if failure.code.as_deref() == Some("TIMEOUT") => Ok(()),
+      Err(failure) => Err(classify(failure, true, DriverError::Engine)),
+    }
+  }
+
   /// One short `wait_for`: whether the text or selector is on the page now.
   async fn seen_now(&self, mut arguments: Value) -> Result<bool, DriverError> {
     arguments["gone"] = json!(false);
@@ -470,18 +486,48 @@ mod tests {
       names,
       [
         "navigate",
+        "wait_for",
         "click_element",
         "click_locator",
         "type_locator",
+        "wait_for",
         "type_text"
       ]
     );
     assert!(calls.iter().all(|(_, args)| args["profile_id"] == "p1"));
-    assert_eq!(calls[2].1["locator"]["nameContains"], "Pass");
-    assert_eq!(calls[3].1["typos"], true);
-    assert_eq!(calls[3].1["clear_first"], true);
-    assert_eq!(calls[4].1["instant"], true);
-    assert_eq!(calls[4].1["clear_first"], false);
+    assert_eq!(calls[1].1["selector"], "#go");
+    assert_eq!(calls[1].1["timeout_ms"], TOOL_WAIT_LIMIT_MS);
+    assert_eq!(calls[3].1["locator"]["nameContains"], "Pass");
+    assert_eq!(calls[4].1["typos"], true);
+    assert_eq!(calls[4].1["clear_first"], true);
+    assert_eq!(calls[5].1["selector"], "#q");
+    assert_eq!(calls[6].1["instant"], true);
+    assert_eq!(calls[6].1["clear_first"], false);
+  }
+
+  #[tokio::test]
+  async fn a_selector_that_never_appears_is_reported_by_the_click() {
+    let tools = FakeTools::default();
+    tools.answers.lock().unwrap().extend([
+      Err(failure("TIMEOUT", "not yet")),
+      Err(failure("TOOL_FAILED", "Element not found: #late")),
+    ]);
+    let mut driver = McpToolDriver::new(&tools, "p1");
+    let error = driver
+      .click(&TargetSpec::selector("#late"))
+      .await
+      .unwrap_err();
+    assert!(matches!(error, DriverError::Engine(message) if message.contains("Element not found")));
+
+    tools
+      .answers
+      .lock()
+      .unwrap()
+      .push(Err(failure("AGENT_PAUSED", "paused")));
+    assert!(matches!(
+      driver.click(&TargetSpec::selector("#late")).await,
+      Err(DriverError::Interrupted(_))
+    ));
   }
 
   #[tokio::test]
