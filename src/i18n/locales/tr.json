@@ -914,7 +914,8 @@
       "settingsSaved": "Eşitleme ayarları kaydedildi",
       "saveFailed": "Ayarlar kaydedilemedi",
       "disconnected": "Eşitleme bağlantısı kesildi",
-      "disconnectFailed": "Bağlantı kesilemedi"
+      "disconnectFailed": "Bağlantı kesilemedi",
+      "tokenRejected": "Sunucu senkronizasyon belirtecini reddetti. Belirteci kontrol edip tekrar deneyin."
     },
     "serverUrl": "Sunucu URL'si",
     "serverUrlPlaceholder": "https://sync.example.com",
@@ -924,7 +925,8 @@
       "connected": "Bağlı",
       "disconnected": "Bağlantı Kesildi",
       "syncing": "Eşitleniyor...",
-      "error": "Eşitleme hatası"
+      "error": "Eşitleme hatası",
+      "tokenRejected": "Belirteç reddedildi"
     },
     "description": "Profillerinizi, proxy'lerinizi ve gruplarınızı cihazlar arasında eşitlemek için bir eşitleme sunucusuna bağlanın.",
     "cloud": {

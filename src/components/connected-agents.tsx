@@ -469,7 +469,9 @@ export function ConnectedAgentsPane({
     }
     switch (tab) {
       case "conversation": {
-        const ready = agentConsole.loaded && remoteKnown;
+        // Remote control's state is unknown when it cannot be read (signed
+        // out, no cloud); that is not "off", so the waiting panel shows.
+        const ready = agentConsole.loaded;
         if (hasSessions) {
           return (
             <AgentConversation

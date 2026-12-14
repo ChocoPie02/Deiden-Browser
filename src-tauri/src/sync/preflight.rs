@@ -45,6 +45,10 @@ pub struct SyncServerCheck {
   /// them (`SYNC_PUBLIC_URL`).
   #[serde(default)]
   pub account_url: Option<String>,
+  /// Whether the server accepted the sync token. `None` when no token was
+  /// given or the server could not be asked.
+  #[serde(default)]
+  pub token_accepted: Option<bool>,
 }
 
 impl SyncServerCheck {
@@ -55,6 +59,7 @@ impl SyncServerCheck {
     self.server_reachable
       && self.storage_ready != Some(false)
       && self.storage_reachable != Some(false)
+      && self.token_accepted != Some(false)
   }
 }
 
@@ -214,8 +219,38 @@ fn storage_host(url: &str) -> Option<String> {
 
 /// Pre-flight a sync server before saving it, and before trusting it to sync.
 #[tauri::command]
-pub async fn check_sync_server_connection(server_url: String) -> Result<SyncServerCheck, String> {
-  Ok(check_sync_server(&server_url).await)
+pub async fn check_sync_server_connection(
+  server_url: String,
+  token: Option<String>,
+) -> Result<SyncServerCheck, String> {
+  let mut check = check_sync_server(&server_url).await;
+  if let Some(token) = token.filter(|t| !t.trim().is_empty()) {
+    if check.server_reachable {
+      check.token_accepted = probe_token(&server_url, token.trim()).await;
+    }
+  }
+  Ok(check)
+}
+
+/// Ask an authenticated route whether the server accepts the token. Only a
+/// 401 or 403 is a rejection; a transport error leaves the answer unknown.
+async fn probe_token(server_url: &str, token: &str) -> Option<bool> {
+  let base = server_url.trim().trim_end_matches('/');
+  let response = probe_client()
+    .post(format!("{base}/v1/objects/stat"))
+    .bearer_auth(token)
+    .json(&serde_json::json!({ "key": "preflight" }))
+    .send()
+    .await
+    .ok()?;
+  let rejected = matches!(response.status().as_u16(), 401 | 403);
+  if rejected {
+    log::warn!(
+      "Sync preflight: token rejected status={}",
+      response.status().as_u16()
+    );
+  }
+  Some(!rejected)
 }
 
 #[cfg(test)]
@@ -234,6 +269,17 @@ mod tests {
       storage_reachable: Some(false),
       storage_error: Some("connection failed: dns error".to_string()),
       account_url: None,
+      token_accepted: None,
+    };
+    assert!(!check.is_usable());
+  }
+
+  #[test]
+  fn rejected_token_is_not_usable() {
+    let check = SyncServerCheck {
+      server_reachable: true,
+      token_accepted: Some(false),
+      ..Default::default()
     };
     assert!(!check.is_usable());
   }
@@ -247,6 +293,7 @@ mod tests {
       storage_reachable: Some(true),
       storage_error: None,
       account_url: None,
+      token_accepted: None,
     };
     assert!(check.is_usable());
   }
@@ -263,6 +310,7 @@ mod tests {
       storage_reachable: None,
       storage_error: None,
       account_url: None,
+      token_accepted: None,
     };
     assert!(check.is_usable());
   }

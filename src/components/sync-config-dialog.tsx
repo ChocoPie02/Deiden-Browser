@@ -86,7 +86,12 @@ export function SyncConfigDialog({
   const [, setLiveProxyUsage] = useState<ProxyUsage | null>(null);
 
   const [connectionStatus, setConnectionStatus] = useState<
-    "unknown" | "testing" | "connected" | "error" | "storage-unreachable"
+    | "unknown"
+    | "testing"
+    | "connected"
+    | "error"
+    | "storage-unreachable"
+    | "token-rejected"
   >("unknown");
   const [storageEndpoint, setStorageEndpoint] = useState<string | null>(null);
   const hasConfig = Boolean(serverUrl && token);
@@ -99,9 +104,10 @@ export function SyncConfigDialog({
   // the client that performs the transfers — same DNS, proxy and TLS trust, so
   // a setup that passes here can actually move bytes.
   const probeServer = useCallback(
-    (url: string) =>
+    (url: string, syncToken: string) =>
       invoke<SyncServerCheck>("check_sync_server_connection", {
         serverUrl: url,
+        token: syncToken || null,
       }),
     [],
   );
@@ -116,15 +122,19 @@ export function SyncConfigDialog({
       setConnectionStatus("storage-unreachable");
       return "storage-unreachable" as const;
     }
+    if (result.token_accepted === false) {
+      setConnectionStatus("token-rejected");
+      return "token-rejected" as const;
+    }
     setConnectionStatus("connected");
     return "connected" as const;
   }, []);
 
   const testConnection = useCallback(
-    async (url: string) => {
+    async (url: string, syncToken: string) => {
       setConnectionStatus("testing");
       try {
-        applyProbeResult(await probeServer(url));
+        applyProbeResult(await probeServer(url, syncToken));
       } catch {
         setStorageEndpoint(null);
         setConnectionStatus("error");
@@ -140,7 +150,7 @@ export function SyncConfigDialog({
       setServerUrl(settings.sync_server_url ?? "");
       setToken(settings.sync_token ?? "");
       if (settings.sync_server_url && settings.sync_token) {
-        void testConnection(settings.sync_server_url);
+        void testConnection(settings.sync_server_url, settings.sync_token);
       }
     } catch (error) {
       console.error("Failed to load sync settings:", error);
@@ -187,10 +197,12 @@ export function SyncConfigDialog({
     setIsTesting(true);
     setConnectionStatus("testing");
     try {
-      const result = await probeServer(serverUrl);
+      const result = await probeServer(serverUrl, token);
       const outcome = applyProbeResult(result);
       if (outcome === "connected") {
         showSuccessToast(t("sync.config.connectionSuccess"));
+      } else if (outcome === "token-rejected") {
+        showErrorToast(t("sync.config.tokenRejected"));
       } else if (outcome === "storage-unreachable") {
         // Deliberately an error, not a warning. Nothing will sync in this
         // state, and reporting it as success is the bug being fixed.
@@ -209,11 +221,18 @@ export function SyncConfigDialog({
     } finally {
       setIsTesting(false);
     }
-  }, [serverUrl, t, probeServer, applyProbeResult]);
+  }, [serverUrl, token, t, probeServer, applyProbeResult]);
 
   const handleSave = useCallback(async () => {
     setIsSaving(true);
     try {
+      if (serverUrl && token) {
+        const check = await probeServer(serverUrl, token).catch(() => null);
+        if (check && applyProbeResult(check) === "token-rejected") {
+          showErrorToast(t("sync.config.tokenRejected"));
+          return;
+        }
+      }
       await invoke<SyncSettings>("save_sync_settings", {
         syncServerUrl: serverUrl || null,
         syncToken: token || null,
@@ -233,7 +252,7 @@ export function SyncConfigDialog({
     } finally {
       setIsSaving(false);
     }
-  }, [serverUrl, token, onClose, t]);
+  }, [serverUrl, token, onClose, t, probeServer, applyProbeResult]);
 
   const handleDisconnect = useCallback(async () => {
     setIsSaving(true);
@@ -545,6 +564,12 @@ export function SyncConfigDialog({
                           endpoint: storageEndpoint ?? "",
                         })}
                       </span>
+                    </div>
+                  )}
+                  {connectionStatus === "token-rejected" && (
+                    <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                      <div className="size-2 rounded-full bg-destructive" />
+                      {t("sync.config.tokenRejected")}
                     </div>
                   )}
                   {connectionStatus === "error" && (

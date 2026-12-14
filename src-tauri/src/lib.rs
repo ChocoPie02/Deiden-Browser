@@ -1874,6 +1874,38 @@ async fn check_vpn_validity(
   check_vpn_validity_core(&vpn_id).await
 }
 
+/// The last line of a worker's failure without its log prefix
+/// (`[time][target][LEVEL] `), short enough for a toast; the whole text is
+/// in the app log.
+fn worker_failure_summary(error: &str) -> String {
+  let line = error
+    .lines()
+    .rev()
+    .map(str::trim)
+    .find(|line| !line.is_empty())
+    .unwrap_or_default();
+  let mut rest = line;
+  while let Some(stripped) = rest.strip_prefix('[') {
+    match stripped.find(']') {
+      Some(end) => rest = stripped[end + 1..].trim_start(),
+      None => break,
+    }
+  }
+  let message = rest.trim();
+  if let Some(start) = message.find("err=\"") {
+    let err = &message[start + 5..];
+    let err = err.strip_suffix('"').unwrap_or(err);
+    if !err.is_empty() {
+      return err.to_string();
+    }
+  }
+  if message.is_empty() {
+    line.to_string()
+  } else {
+    message.to_string()
+  }
+}
+
 pub async fn check_vpn_validity_core(
   vpn_id: &str,
 ) -> Result<crate::proxy_manager::ProxyCheckResult, String> {
@@ -1886,7 +1918,13 @@ pub async fn check_vpn_validity_core(
 
   let vpn_worker = vpn_worker_runner::start_vpn_worker(vpn_id)
     .await
-    .map_err(|e| format!("Failed to start VPN worker: {e}"))?;
+    .map_err(|e| {
+      log::warn!("VPN check could not start the worker vpn={vpn_id} err=\"{e}\"");
+      backend_error_with_detail(
+        "VPN_WORKER_START_FAILED",
+        worker_failure_summary(&e.to_string()),
+      )
+    })?;
 
   let socks_url = format!(
     "socks5://127.0.0.1:{}",
@@ -1902,7 +1940,10 @@ pub async fn check_vpn_validity_core(
       if !had_existing_worker {
         let _ = vpn_worker_runner::stop_vpn_worker(&vpn_worker.id).await;
       }
-      return Err(format!("Failed to start validation proxy: {error_message}"));
+      return Err(backend_error_with_detail(
+        "VPN_WORKER_START_FAILED",
+        error_message,
+      ));
     }
   };
 
@@ -3919,6 +3960,17 @@ pub fn run_with_builder(
 
 #[cfg(test)]
 mod tests {
+
+  #[test]
+  fn worker_failure_summary_keeps_the_message_only() {
+    let raw = "VPN worker process crashed. Log output:\n[2026-12-14 00:01:02.003][vpn][ERROR] Tunnel failed id=abc pid=42 err=\"bad key\"\n";
+    assert_eq!(super::worker_failure_summary(raw), "bad key");
+    assert_eq!(
+      super::worker_failure_summary("[t][x][ERROR] Tunnel failed id=abc"),
+      "Tunnel failed id=abc"
+    );
+    assert_eq!(super::worker_failure_summary("plain"), "plain");
+  }
   use std::fs;
 
   #[test]

@@ -4976,6 +4976,12 @@ export function ProfilesDataTable({
                     if (menuKeepsFocus.current) {
                       event.preventDefault();
                       menuKeepsFocus.current = false;
+                      requestAnimationFrame(() => {
+                        const input =
+                          renameContainerRef.current?.querySelector("input");
+                        input?.focus();
+                        input?.select();
+                      });
                     }
                   }}
                 />

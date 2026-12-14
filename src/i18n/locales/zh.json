@@ -914,7 +914,8 @@
       "settingsSaved": "同步设置已保存",
       "saveFailed": "保存设置失败",
       "disconnected": "已断开同步",
-      "disconnectFailed": "断开连接失败"
+      "disconnectFailed": "断开连接失败",
+      "tokenRejected": "服务器拒绝了同步令牌。请检查令牌后重试。"
     },
     "serverUrl": "服务器 URL",
     "serverUrlPlaceholder": "https://sync.example.com",
@@ -924,7 +925,8 @@
       "connected": "已连接",
       "disconnected": "已断开",
       "syncing": "同步中...",
-      "error": "同步错误"
+      "error": "同步错误",
+      "tokenRejected": "令牌被拒绝"
     },
     "description": "连接到同步服务器以在设备之间同步您的配置文件、代理和分组。",
     "cloud": {

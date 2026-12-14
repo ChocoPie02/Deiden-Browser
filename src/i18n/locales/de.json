@@ -914,7 +914,8 @@
       "settingsSaved": "Sync-Einstellungen gespeichert",
       "saveFailed": "Die Einstellungen konnten nicht gespeichert werden",
       "disconnected": "Synchronisierung getrennt",
-      "disconnectFailed": "Trennen fehlgeschlagen"
+      "disconnectFailed": "Trennen fehlgeschlagen",
+      "tokenRejected": "Der Server hat das Sync-Token abgelehnt. Prüfe das Token und versuche es erneut."
     },
     "serverUrl": "Server-URL",
     "serverUrlPlaceholder": "https://sync.example.com",
@@ -924,7 +925,8 @@
       "connected": "Verbunden",
       "disconnected": "Getrennt",
       "syncing": "Wird synchronisiert...",
-      "error": "Sync-Fehler"
+      "error": "Sync-Fehler",
+      "tokenRejected": "Token abgelehnt"
     },
     "description": "Verbinden Sie sich mit einem Sync-Server, um Ihre Profile, Proxys und Gruppen geräteübergreifend zu synchronisieren.",
     "cloud": {
