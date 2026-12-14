@@ -1892,6 +1892,13 @@ fn worker_failure_summary(error: &str) -> String {
     }
   }
   let message = rest.trim();
+  if let Some(start) = message.find("err=\"") {
+    let err = &message[start + 5..];
+    let err = err.strip_suffix('"').unwrap_or(err);
+    if !err.is_empty() {
+      return err.to_string();
+    }
+  }
   if message.is_empty() {
     line.to_string()
   } else {
@@ -3957,9 +3964,10 @@ mod tests {
   #[test]
   fn worker_failure_summary_keeps_the_message_only() {
     let raw = "VPN worker process crashed. Log output:\n[2026-12-14 00:01:02.003][vpn][ERROR] Tunnel failed id=abc pid=42 err=\"bad key\"\n";
+    assert_eq!(super::worker_failure_summary(raw), "bad key");
     assert_eq!(
-      super::worker_failure_summary(raw),
-      "Tunnel failed id=abc pid=42 err=\"bad key\""
+      super::worker_failure_summary("[t][x][ERROR] Tunnel failed id=abc"),
+      "Tunnel failed id=abc"
     );
     assert_eq!(super::worker_failure_summary("plain"), "plain");
   }
