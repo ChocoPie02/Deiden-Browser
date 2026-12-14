@@ -3,7 +3,7 @@
 
 ## v1.0.1-beta.2 (2026-12-13)
 
-Second beta of v1.0.1, published as a pre-release. See [docs/releases/v1.0.1-beta.2.md](docs/releases/v1.0.1-beta.2.md).
+Second beta of v1.0.1; rebuilt on 2026-12-14 with the fixes from Windows testing. See [docs/releases/v1.0.1-beta.2.md](docs/releases/v1.0.1-beta.2.md).
 
 ### Features
 
@@ -15,6 +15,12 @@ Second beta of v1.0.1, published as a pre-release. See [docs/releases/v1.0.1-bet
 - Server page window title
 - locked Cookie Bot enrol item hidden
 - session restore off while the fingerprint is randomized on launch
+- Scripts page reads flat script nodes; `totp_code` names its key
+- updater orders pre-release versions
+- Server page and sync dialog reject a sync token the server refuses
+- profile details show the group; VPN check errors name the cause
+- Connected agents empty state; rename focus; no web view context menu
+- `deiden-sync` image exposes port 3929; sync tests run on Windows
 
 ## v1.0.1-beta.1 (2026-12-11)
 
