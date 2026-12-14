@@ -2872,7 +2872,9 @@
     "agentModelUrlInvalid": "Gib eine http- oder https-API-Adresse ohne Passwort oder Abfrage ein",
     "agentModelNameInvalid": "Gib den Modellnamen ein",
     "agentModelKeyInvalid": "Der API-Schlüssel ist ungültig",
-    "agentStepLimit": "Der Agent hat zu viele Schritte gebraucht, ohne fertig zu werden. Versuche eine engere Aufgabe"
+    "agentStepLimit": "Der Agent hat zu viele Schritte gebraucht, ohne fertig zu werden. Versuche eine engere Aufgabe",
+    "scriptScheduleInvalid": "Dieser Zeitplan läuft nie. Prüfe Cron und Zeitzone.",
+    "scriptScheduleNotFound": "Zeitplan nicht gefunden"
   },
   "rail": {
     "profiles": "Profile",
@@ -5461,5 +5463,31 @@
     "serverDone": "Verbunden mit {{host}}.",
     "serverAction": "Server öffnen",
     "stepDone": "Erledigt"
+  },
+  "runScript": {
+    "action": "Skript ausführen",
+    "title": "Skript ausführen",
+    "description": "Profile: {{count}}. Geschlossene Profile öffnen sich von selbst.",
+    "noScripts": "Noch keine Skripte. Erstelle eines auf der Seite Skripte.",
+    "script": "Skript",
+    "modeNow": "Jetzt",
+    "modeSchedule": "Nach Zeitplan",
+    "time": "Uhrzeit",
+    "days": "Tage",
+    "useCron": "Stattdessen Cron schreiben",
+    "cron": "Cron (Minute Stunde Tag Monat Wochentag)",
+    "timezone": "Zeiten in {{zone}}. Ein Zeitplan läuft, während Deiden geöffnet ist.",
+    "concurrency": "Gleichzeitig",
+    "stopAfter": "Geöffnete Profile am Ende schließen",
+    "schedules": "Zeitpläne dieses Skripts",
+    "enabled": "An",
+    "scheduleProfiles": "Profile: {{count}}",
+    "next": "nächster {{when}}",
+    "deleteSchedule": "Zeitplan löschen",
+    "runNow": "Jetzt ausführen",
+    "save": "Zeitplan speichern",
+    "started": "Skript gestartet. Profile: {{count}}",
+    "scheduled": "Zeitplan gespeichert. Nächster Lauf: {{when}}",
+    "finished": "Skriptlauf beendet: {{succeeded}} erfolgreich, {{failed}} fehlgeschlagen"
   }
 }

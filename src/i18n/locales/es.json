@@ -2891,7 +2891,9 @@
     "agentModelUrlInvalid": "Introduce una dirección http o https sin contraseña ni consulta",
     "agentModelNameInvalid": "Introduce el nombre del modelo",
     "agentModelKeyInvalid": "La clave de API no es válida",
-    "agentStepLimit": "El agente dio demasiados pasos sin terminar. Prueba con una tarea más concreta"
+    "agentStepLimit": "El agente dio demasiados pasos sin terminar. Prueba con una tarea más concreta",
+    "scriptScheduleInvalid": "Este horario nunca se ejecuta. Revisa el cron y la zona horaria.",
+    "scriptScheduleNotFound": "Horario no encontrado"
   },
   "rail": {
     "profiles": "Perfiles",
@@ -5516,5 +5518,31 @@
     "serverDone": "Conectado a {{host}}.",
     "serverAction": "Abrir Servidor",
     "stepDone": "Hecho"
+  },
+  "runScript": {
+    "action": "Ejecutar script",
+    "title": "Ejecutar un script",
+    "description": "Perfiles: {{count}}. Los perfiles cerrados se abren solos.",
+    "noScripts": "Aún no hay scripts. Crea uno en la página Scripts.",
+    "script": "Script",
+    "modeNow": "Ahora",
+    "modeSchedule": "Programado",
+    "time": "Hora",
+    "days": "Días",
+    "useCron": "Escribir un cron",
+    "cron": "Cron (minuto hora día mes día de la semana)",
+    "timezone": "Las horas están en {{zone}}. Un horario se ejecuta mientras Deiden está abierto.",
+    "concurrency": "A la vez",
+    "stopAfter": "Cerrar al terminar los perfiles que abrió",
+    "schedules": "Horarios de este script",
+    "enabled": "Activo",
+    "scheduleProfiles": "Perfiles: {{count}}",
+    "next": "próxima {{when}}",
+    "deleteSchedule": "Eliminar horario",
+    "runNow": "Ejecutar ahora",
+    "save": "Guardar horario",
+    "started": "Script iniciado. Perfiles: {{count}}",
+    "scheduled": "Horario guardado. Próxima ejecución: {{when}}",
+    "finished": "Ejecución terminada: {{succeeded}} correctas, {{failed}} fallidas"
   }
 }

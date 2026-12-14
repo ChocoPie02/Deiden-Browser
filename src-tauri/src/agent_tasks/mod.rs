@@ -15,7 +15,7 @@ mod briefing;
 pub mod chat;
 pub mod chat_sync;
 mod cloud;
-mod cron;
+pub(crate) mod cron;
 mod engine;
 mod history;
 pub mod host;

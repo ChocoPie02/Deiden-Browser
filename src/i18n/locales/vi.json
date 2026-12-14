@@ -2872,7 +2872,9 @@
     "agentModelUrlInvalid": "Nhập địa chỉ API http hoặc https không có mật khẩu hay truy vấn",
     "agentModelNameInvalid": "Nhập tên mô hình",
     "agentModelKeyInvalid": "Khóa API không hợp lệ",
-    "agentStepLimit": "Tác tử đã đi quá nhiều bước mà chưa xong. Hãy thử một tác vụ hẹp hơn"
+    "agentStepLimit": "Tác tử đã đi quá nhiều bước mà chưa xong. Hãy thử một tác vụ hẹp hơn",
+    "scriptScheduleInvalid": "Lịch này không bao giờ chạy. Hãy kiểm tra cron và múi giờ.",
+    "scriptScheduleNotFound": "Không tìm thấy lịch"
   },
   "rail": {
     "profiles": "Profile",
@@ -5461,5 +5463,31 @@
     "serverDone": "Đã kết nối với {{host}}.",
     "serverAction": "Mở Máy chủ",
     "stepDone": "Xong"
+  },
+  "runScript": {
+    "action": "Chạy script",
+    "title": "Chạy script",
+    "description": "Hồ sơ: {{count}}. Hồ sơ đang đóng sẽ tự mở.",
+    "noScripts": "Chưa có script nào. Hãy tạo một script ở trang Scripts.",
+    "script": "Script",
+    "modeNow": "Ngay bây giờ",
+    "modeSchedule": "Theo lịch",
+    "time": "Giờ",
+    "days": "Ngày",
+    "useCron": "Nhập cron",
+    "cron": "Cron (phút giờ ngày tháng thứ)",
+    "timezone": "Giờ theo {{zone}}. Lịch chạy khi Deiden đang mở.",
+    "concurrency": "Cùng lúc",
+    "stopAfter": "Đóng các hồ sơ đã mở khi chạy xong",
+    "schedules": "Lịch của script này",
+    "enabled": "Bật",
+    "scheduleProfiles": "Hồ sơ: {{count}}",
+    "next": "lần tới {{when}}",
+    "deleteSchedule": "Xóa lịch",
+    "runNow": "Chạy ngay",
+    "save": "Lưu lịch",
+    "started": "Đã bắt đầu script. Hồ sơ: {{count}}",
+    "scheduled": "Đã lưu lịch. Lần chạy tới: {{when}}",
+    "finished": "Chạy xong: {{succeeded}} thành công, {{failed}} thất bại"
   }
 }

@@ -102,3 +102,22 @@ pub fn save_recording_as_script(
     .map_err(|detail| crate::backend_error_with_detail("SCRIPT_INVALID_JSON", detail))?;
   service::save(&default_root(), graph, false)
 }
+
+#[tauri::command]
+pub fn list_script_schedules() -> Result<Vec<super::schedule::ScriptSchedule>, String> {
+  super::schedule::list(&default_root())
+}
+
+/// Create (no id) or replace a schedule that runs a script on profiles.
+#[tauri::command]
+pub fn save_script_schedule(
+  schedule_id: Option<String>,
+  draft: super::schedule::ScheduleDraft,
+) -> Result<super::schedule::ScriptSchedule, String> {
+  super::schedule::save(&default_root(), schedule_id.as_deref(), draft)
+}
+
+#[tauri::command]
+pub fn delete_script_schedule(schedule_id: String) -> Result<(), String> {
+  super::schedule::delete(&default_root(), &schedule_id)
+}

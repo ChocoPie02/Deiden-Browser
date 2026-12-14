@@ -2950,6 +2950,36 @@ test("local scripts save, validate, list and delete, a debug run needs a profile
       await app.invokeError("get_script_batch_status", { batchId: "nope" }),
       /SCRIPT_BATCH_NOT_FOUND/,
     );
+    const draft = {
+      script_id: id,
+      profile_ids: ["00000000-0000-4000-8000-000000000000"],
+      cron: "30 8 * * 1-5",
+      timezone: "Asia/Jakarta",
+      stop_after: true,
+    };
+    assert.match(
+      await app.invokeError("save_script_schedule", {
+        draft: { ...draft, cron: "61 * * * *" },
+      }),
+      /SCRIPT_SCHEDULE_INVALID/,
+    );
+    const schedule = await app.invoke("save_script_schedule", { draft });
+    assert.equal(schedule.enabled, true);
+    assert.ok(schedule.next_fire_at > Date.now() / 1000);
+    const paused = await app.invoke("save_script_schedule", {
+      scheduleId: schedule.id,
+      draft: { ...draft, enabled: false },
+    });
+    assert.equal(paused.next_fire_at, null);
+    assert.equal((await app.invoke("list_script_schedules")).length, 1);
+    await app.invoke("delete_script_schedule", { scheduleId: schedule.id });
+    assert.deepEqual(await app.invoke("list_script_schedules"), []);
+    assert.match(
+      await app.invokeError("delete_script_schedule", {
+        scheduleId: schedule.id,
+      }),
+      /SCRIPT_SCHEDULE_NOT_FOUND/,
+    );
     const recorded = await app.invoke("save_recording_as_script", {
       name: "Recorded login",
       steps: [

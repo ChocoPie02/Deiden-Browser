@@ -2891,7 +2891,9 @@
     "agentModelUrlInvalid": "Saisissez une adresse http ou https sans mot de passe ni requête",
     "agentModelNameInvalid": "Saisissez le nom du modèle",
     "agentModelKeyInvalid": "La clé d’API n’est pas valide",
-    "agentStepLimit": "L’agent a fait trop d’étapes sans terminer. Essayez une tâche plus ciblée"
+    "agentStepLimit": "L’agent a fait trop d’étapes sans terminer. Essayez une tâche plus ciblée",
+    "scriptScheduleInvalid": "Cette planification ne s’exécute jamais. Vérifiez le cron et le fuseau horaire.",
+    "scriptScheduleNotFound": "Planification introuvable"
   },
   "rail": {
     "profiles": "Profils",
@@ -5516,5 +5518,31 @@
     "serverDone": "Connecté à {{host}}.",
     "serverAction": "Ouvrir Serveur",
     "stepDone": "Terminé"
+  },
+  "runScript": {
+    "action": "Exécuter un script",
+    "title": "Exécuter un script",
+    "description": "Profils : {{count}}. Les profils fermés s’ouvrent d’eux-mêmes.",
+    "noScripts": "Aucun script pour l’instant. Créez-en un sur la page Scripts.",
+    "script": "Script",
+    "modeNow": "Maintenant",
+    "modeSchedule": "Planifié",
+    "time": "Heure",
+    "days": "Jours",
+    "useCron": "Écrire un cron",
+    "cron": "Cron (minute heure jour mois jour de semaine)",
+    "timezone": "Heures en {{zone}}. Une planification s’exécute tant que Deiden est ouvert.",
+    "concurrency": "En même temps",
+    "stopAfter": "Fermer à la fin les profils ouverts",
+    "schedules": "Planifications de ce script",
+    "enabled": "Actif",
+    "scheduleProfiles": "Profils : {{count}}",
+    "next": "prochaine {{when}}",
+    "deleteSchedule": "Supprimer la planification",
+    "runNow": "Exécuter maintenant",
+    "save": "Enregistrer la planification",
+    "started": "Script lancé. Profils : {{count}}",
+    "scheduled": "Planification enregistrée. Prochaine exécution : {{when}}",
+    "finished": "Exécution terminée : {{succeeded}} réussies, {{failed}} échouées"
   }
 }

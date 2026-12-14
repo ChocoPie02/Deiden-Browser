@@ -2872,7 +2872,9 @@
     "agentModelUrlInvalid": "비밀번호나 쿼리가 없는 http 또는 https API 주소를 입력하세요",
     "agentModelNameInvalid": "모델 이름을 입력하세요",
     "agentModelKeyInvalid": "API 키가 올바르지 않습니다",
-    "agentStepLimit": "에이전트가 끝내지 못한 채 너무 많은 단계를 거쳤습니다. 더 좁은 작업으로 시도하세요"
+    "agentStepLimit": "에이전트가 끝내지 못한 채 너무 많은 단계를 거쳤습니다. 더 좁은 작업으로 시도하세요",
+    "scriptScheduleInvalid": "이 예약은 실행되지 않습니다. cron과 시간대를 확인하세요.",
+    "scriptScheduleNotFound": "예약을 찾을 수 없습니다"
   },
   "rail": {
     "profiles": "프로필",
@@ -5461,5 +5463,31 @@
     "serverDone": "{{host}}에 연결됨.",
     "serverAction": "서버 열기",
     "stepDone": "완료"
+  },
+  "runScript": {
+    "action": "스크립트 실행",
+    "title": "스크립트 실행",
+    "description": "프로필: {{count}}. 닫힌 프로필은 자동으로 열립니다.",
+    "noScripts": "아직 스크립트가 없습니다. 스크립트 페이지에서 만드세요.",
+    "script": "스크립트",
+    "modeNow": "지금",
+    "modeSchedule": "예약",
+    "time": "시간",
+    "days": "요일",
+    "useCron": "cron으로 입력",
+    "cron": "cron (분 시 일 월 요일)",
+    "timezone": "시간은 {{zone}} 기준입니다. 예약은 Deiden이 열려 있는 동안 실행됩니다.",
+    "concurrency": "동시 실행",
+    "stopAfter": "끝나면 연 프로필 닫기",
+    "schedules": "이 스크립트의 예약",
+    "enabled": "사용",
+    "scheduleProfiles": "프로필: {{count}}",
+    "next": "다음 {{when}}",
+    "deleteSchedule": "예약 삭제",
+    "runNow": "지금 실행",
+    "save": "예약 저장",
+    "started": "스크립트를 시작했습니다. 프로필: {{count}}",
+    "scheduled": "예약을 저장했습니다. 다음 실행: {{when}}",
+    "finished": "실행 완료: 성공 {{succeeded}}, 실패 {{failed}}"
   }
 }
